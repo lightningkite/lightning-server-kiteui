@@ -22,7 +22,7 @@ import kotlin.uuid.Uuid
  * listeners concurrently with the UI's calculations.  That race showed up as a ReactiveReentrancyException after
  * entering the login code.
  */
-class AuthResultThreadTest {
+class AuthReactivesThreadTest {
     private val checked = CompletableDeferred<ProofsCheckResult<String>>()
 
     private val subject = object : AuthClientEndpoints<HasId<String>, String> {
@@ -62,5 +62,32 @@ class AuthResultThreadTest {
     fun reAuthComponent() = uiTest {
         val component = ReAuthComponent(endpoints, subjectId = "id", knownDeviceLocalStorageName = null) {}
         assertAuthResultReportsOnTheUiThread(component.proofs, component.authResult)
+    }
+
+    @Test
+    fun securityComponent() {
+        val answered = CompletableDeferred<Unit>()
+        val resumedOn = ArrayList<Thread>()
+        val backupCode = object : ProofClientEndpoints.BackupCode {
+            override suspend fun established(): Boolean {
+                answered.await()
+                resumedOn += Thread.currentThread()
+                return true
+            }
+            override suspend fun proveBackupCode(input: IdentificationAndPassword): Proof = TODO()
+            override suspend fun clearCodes() = TODO()
+            override suspend fun resetCodes(): List<String> = TODO()
+        }
+        uiTest(content = {
+            val component = SecurityComponent(endpoints, subjectId = "id") { SecurityComponent.Elevated() }
+            component.elevated.value = SecurityComponent.Elevated(backupCode = backupCode)
+            component.render(this)
+        }) {
+            val uiThread = Thread.currentThread()
+            Thread { answered.complete(Unit) }.apply { start(); join() }
+            waitFor(description = "the backup codes to be checked") { resumedOn.isNotEmpty() }
+
+            assertEquals(listOf(uiThread), resumedOn)
+        }
     }
 }

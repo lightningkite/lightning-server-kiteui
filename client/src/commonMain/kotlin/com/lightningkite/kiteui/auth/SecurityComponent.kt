@@ -19,6 +19,7 @@ import com.lightningkite.reactive.context.*
 import com.lightningkite.reactive.core.*
 import com.lightningkite.services.database.*
 import com.lightningkite.services.database.optics.notNull
+import kotlinx.coroutines.Dispatchers
 import kotlin.time.Clock.System.now
 import kotlin.uuid.Uuid
 
@@ -61,7 +62,8 @@ public open class SecurityComponent(
     public val elevated: Signal<Elevated?> = Signal(null)
     private val changed = BasicListenable()
 
-    private val totpSecrets = rememberSuspending {
+    // Made outside any view, so they name the main thread: see [AuthComponent.authResult].
+    private val totpSecrets = rememberSuspending(Dispatchers.Main.immediate) {
         rerunOn(changed)
         val totp = elevated()?.totp ?: return@rememberSuspending emptyList()
         elevatedCall {
@@ -72,7 +74,7 @@ public open class SecurityComponent(
         }
     }
 
-    private val webAuthNCredentials = rememberSuspending {
+    private val webAuthNCredentials = rememberSuspending(Dispatchers.Main.immediate) {
         rerunOn(changed)
         val webAuthN = elevated()?.webAuthN ?: return@rememberSuspending emptyList()
         elevatedCall {
@@ -80,7 +82,7 @@ public open class SecurityComponent(
         }
     }
 
-    private val backupCodesEstablished = rememberSuspending {
+    private val backupCodesEstablished = rememberSuspending(Dispatchers.Main.immediate) {
         rerunOn(changed)
         val backupCode = elevated()?.backupCode ?: return@rememberSuspending false
         elevatedCall { backupCode.established() }
