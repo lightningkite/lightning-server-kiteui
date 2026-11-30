@@ -71,6 +71,11 @@ kotlin {
                 srcDir(file("build/generated/ksp/common/commonTest/kotlin"))
             }
         }
+        getByName("jvmTest") {
+            dependencies {
+                implementation(kui.test.utilities)
+            }
+        }
     }
     compilerOptions {
         optIn.add("kotlin.time.ExperimentalTime")

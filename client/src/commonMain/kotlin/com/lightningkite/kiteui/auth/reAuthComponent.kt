@@ -10,6 +10,7 @@ import com.lightningkite.lightningserver.sessions.ProofsCheckResult
 import com.lightningkite.lightningserver.sessions.proofs.*
 import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.core.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlin.time.Clock.System.now
 import kotlin.time.Duration
@@ -91,13 +92,15 @@ public open class ReAuthComponent(
      * Server validation result for the current set of proofs.
      * Automatically re-checks whenever proofs change.
      * Contains available next proof options, strength requirements, and ready-to-login status.
+     *
+     * Like the others here, it names the main thread: see [AuthComponent.authResult].
      */
-    public val authResult: Reactive<ProofsCheckResult<out Comparable<*>>?> = rememberSuspending {
+    public val authResult: Reactive<ProofsCheckResult<out Comparable<*>>?> = rememberSuspending(Dispatchers.Main.immediate) {
         subject.checkProofs(proofs().also { if (it.isEmpty()) return@rememberSuspending null })
     }
 
     /** Server's authentication requirements for this user */
-    public val requirements: Reactive<AuthRequirements> = rememberSuspending { subject.authRequirements() }
+    public val requirements: Reactive<AuthRequirements> = rememberSuspending(Dispatchers.Main.immediate) { subject.authRequirements() }
 
     /**
      * Calculates the list of currently available proof methods based on:
@@ -108,7 +111,7 @@ public open class ReAuthComponent(
      *
      * This list updates reactively as authentication progresses.
      */
-    public val proofOptions: Reactive<List<Pair<ProofComponent, ProofOption>>> = rememberSuspending {
+    public val proofOptions: Reactive<List<Pair<ProofComponent, ProofOption>>> = rememberSuspending(Dispatchers.Main.immediate) {
 
         // Track which proof methods have already been used
         val solved = proofs().mapTo(HashSet()) { it.via }
