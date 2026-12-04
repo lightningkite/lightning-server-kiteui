@@ -54,6 +54,7 @@ import com.lightningkite.kiteui.views.l2.toast
 import com.lightningkite.services.database.Condition
 import com.lightningkite.services.database.ConditionSerializer
 import com.lightningkite.services.database.HasId
+import com.lightningkite.services.database.ModelPermissions
 import com.lightningkite.services.database._id
 import com.lightningkite.lightningserver.db.ModelCache
 import com.lightningkite.lightningserver.db.RefreshPolicy
@@ -147,6 +148,9 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page {
                 }
             }
         }
+        val permissions = remember {
+            loadedPermissions()[collectionName] as? ModelPermissions<UnknownModel> ?: ModelPermissions()
+        }
         val hasActions = remember { adminServer().itemActions[collectionName].orEmpty().isNotEmpty() }
         val currentId = remember { item()._id }
         rowCollapsingToColumn(SIDEBAR_BREAKPOINT) {
@@ -186,7 +190,7 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page {
                                 }
                             }
                         }
-                        danger.button {
+                        shownWhen { permissions().delete(item.published()) }.danger.button {
                             text("Delete")
                             onClick {
                                 val name = mc.serializer.defaultTitleFields().joinToString(" ") { it.get(item.published()).toString() }
@@ -240,7 +244,7 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page {
                                 }
                             }
                         }
-                        shownWhen { item.published()._id == item()._id }.important.button {
+                        shownWhen { item.published()._id == item()._id && permissions().update(item.published()) }.important.button {
                             text("Save")
                             ::enabled { item.changesMade() }
                             onClick {

@@ -234,7 +234,7 @@ class CollectionAdminPage(val collectionName: String) : Page {
                     liveControls(collectionName, live, mc)
                     renderBulkActionsMenu()
 
-                    link {
+                    shownWhen { loadedPermissions()[collectionName]?.create != Condition.Never }.link {
                         icon(Icon.add, "Add New")
                         to = {
                             NewItemAdminPage(collectionName).apply {

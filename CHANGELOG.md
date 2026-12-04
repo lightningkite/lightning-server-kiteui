@@ -12,6 +12,10 @@
 - **`DataClassRenderer` is now built on the same field rendering**; generated forms look as before.
 - **Fixed `ForeignKeyRenderer.view` and `cellView` crashing** on a reference declared only on a typed ID class.
 - Admin: new setting "Fields in Declared Order".
+- **Fields now follow the server's permissions.** `TypeInfo` gained `permissions: suspend () -> ModelPermissions<T>`, defaulting to `cache().uncached.permissions()`. For a record held in a `Draft`, `FormModule.visibility` hides fields the read mask hides and makes fields read-only that the record's `update` or `updateRestrictions` won't let you change (read-only while permissions load; annotation rules only if they fail to load). Any other record is treated as new and stays editable. The rule itself is **`ModelPermissions.fieldVisibility(saved, path)`**.
+- **Nullable, value-class and sealed renderers pass `location` on**, so fields nested inside them follow permissions too.
+- **A bare `Uuid` field is no longer hidden by default** (breaking); a field with no annotation rule is editable. Annotate it `@AdminHidden` to hide it.
+- Admin: Save, Delete and Add New are shown only when the permissions allow updating, deleting or creating.
 
 ### Networking
 

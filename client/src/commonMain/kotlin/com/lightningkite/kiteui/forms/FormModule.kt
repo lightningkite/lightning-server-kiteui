@@ -14,18 +14,24 @@ import com.lightningkite.kiteui.views.l2.dialog
 import com.lightningkite.kiteui.views.direct.icon
 import com.lightningkite.kiteui.views.themed
 import com.lightningkite.reactive.context.reactive
+import com.lightningkite.reactive.core.AppScope
 import com.lightningkite.reactive.core.Constant
+import com.lightningkite.reactive.core.Draft
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.Signal
-import com.lightningkite.services.data.serialNameFQN
+import com.lightningkite.reactive.core.remember
+import com.lightningkite.reactive.extensions.asyncReactive
+import com.lightningkite.services.database.ModelPermissions
 import com.lightningkite.services.database.SerializableAnnotation
+import com.lightningkite.services.database.VirtualInstance
 import com.lightningkite.services.database.optics.AnyOptic
 import com.lightningkite.services.database.optics.Field
 import com.lightningkite.services.database.optics.fields
 import com.lightningkite.services.database.serializableAnnotations
 import com.lightningkite.services.files.ServerFile
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.InternalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.modules.EmptySerializersModule
 import kotlinx.serialization.modules.SerializersModule
@@ -149,27 +155,61 @@ public class FormModule {
         }
     }
 
-    /** Whether [path] of [record] is hidden, read-only or editable: annotation rules, and from step 2, permissions. */
+    /**
+     * Whether [path] of [record] is hidden, read-only or editable: the more restrictive of the annotation rules and the
+     * type's [TypeInfo.permissions].  Permissions apply to a saved record, which is a [Draft]'s published value; any
+     * other [record] is being created.  Fields are read-only while the permissions load.
+     */
+    @OptIn(InternalSerializationApi::class)
     public fun <T> visibility(record: Reactive<T>, path: AnyOptic<T>): Reactive<FieldVisibility> {
-        // [record] goes unused until permissions decide visibility too.
-        return Constant(annotationVisibility(path))
+        val byAnnotation = annotationVisibility(path)
+        if (byAnnotation == FieldVisibility.HIDDEN || record !is Draft<*>) return Constant(byAnnotation)
+        @Suppress("UNCHECKED_CAST")
+        val published = (record as Draft<T>).published
+        val generatedOwner = (path.fields.first() as? Field.Generated<*, *>)?.parent?.descriptor?.serialName
+        // Reads only the published value, so typing into the draft doesn't recalculate; remember skips unchanged results.
+        return remember {
+            val saved = published()
+            val typeName = generatedOwner
+                ?: (saved as? VirtualInstance)?.type?.descriptor?.serialName
+                ?: return@remember byAnnotation
+            val permissions = permissionsOf(typeName) ?: return@remember byAnnotation
+            if (permissions.state { !it.ready }) return@remember minOf(byAnnotation, FieldVisibility.READ)
+            @Suppress("UNCHECKED_CAST")
+            val loaded = permissions() as ModelPermissions<T>? ?: return@remember byAnnotation
+            val byPermissions = try {
+                loaded.fieldVisibility(saved, path)
+            } catch (e: Exception) {
+                println("WARN: Could not apply the permissions of $typeName to ${path.fields.joinToString(".") { it.name }}; it follows annotations only. $e")
+                return@remember byAnnotation
+            }
+            minOf(byAnnotation, byPermissions)
+        }
     }
 
+    // Per module, not copied by copy(): a copy may be given a different typeInfo.  A null value means none could be loaded.
+    private val permissionsByType = HashMap<String, Reactive<ModelPermissions<*>?>>()
+
+    private fun permissionsOf(typeName: String): Reactive<ModelPermissions<*>?>? =
+        permissionsByType.getOrPut(typeName) {
+            val info = typeInfo(typeName) ?: return null
+            AppScope.asyncReactive {
+                try {
+                    info.permissions()
+                } catch (e: Exception) {
+                    println("WARN: Could not load the permissions of $typeName; its fields follow annotations only. $e")
+                    null
+                }
+            }
+        }
+
     /** The most restrictive of [visibilitySettings] over every field [path] passes through. */
-    private fun annotationVisibility(path: AnyOptic<*>): FieldVisibility {
-        val byAnnotation = path.fields
+    private fun annotationVisibility(path: AnyOptic<*>): FieldVisibility =
+        path.fields
             .flatMap { it.serializableAnnotations + it.serializer.serializableAnnotations }
             .mapNotNull { visibilitySettings[it.fqn] }
             .minOrNull()
-        if (byAnnotation != null) return byAnnotation
-
-        val leaf = path.fields.last()
-        val leafAnnotations = leaf.serializableAnnotations + leaf.serializer.serializableAnnotations
-        val isBareUuid = leaf.serializer.descriptor.serialNameFQN() == "com.lightningkite.Uuid"
-                && leafAnnotations.none { it.fqn == Annotations.References || it.fqn == Annotations.MultipleReferences }
-        return if (isBareUuid) visibilitySettings[Annotations.AdminHidden] ?: FieldVisibility.HIDDEN
-        else FieldVisibility.EDIT
-    }
+            ?: FieldVisibility.EDIT
 
     /**
      * Generate a unique key for storing renderer selection.

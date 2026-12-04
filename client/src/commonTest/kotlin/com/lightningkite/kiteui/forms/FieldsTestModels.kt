@@ -9,6 +9,7 @@ import kotlin.uuid.Uuid
 @Queryable
 data class FieldsTestAddress(
     val city: String = "",
+    val street: String = "",
     @AdminHidden val gateCode: String = "",
 )
 

@@ -55,7 +55,7 @@ public object MySealedRenderer : Renderer<Any> {
                         val selectedType = type()
                         clearChildren()
                         val subSerializer = selectedType.serializer as KSerializer<Any>
-                        val subContext = RenderContext(subSerializer, context.fieldAnnotations)
+                        val subContext = RenderContext(subSerializer, context.fieldAnnotations, context.location)
                         val subValue = value.lens(
                             get = { if (selectedType.isInstance(it)) it else subSerializer.default() },
                             set = { it }
@@ -82,7 +82,7 @@ public object MySealedRenderer : Renderer<Any> {
                     text(selectedType.serializer.displayName)
                     space()
                     val subSerializer = selectedType.serializer as KSerializer<Any>
-                    val subContext = RenderContext(subSerializer, context.fieldAnnotations)
+                    val subContext = RenderContext(subSerializer, context.fieldAnnotations, context.location)
                     val subValue = value.lens {
                         if (selectedType.isInstance(it)) it else subSerializer.default()
                     }

@@ -30,7 +30,7 @@ public object WrapperRenderer : Renderer<Any> {
     override fun form(context: RenderContext<Any>, value: MutableReactive<Any>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
         val wrapper = context.serializer as WrappingSerializer<Any, Any?>
         val innerSerializer = wrapper.getDeferred() as KSerializer<Any?>
-        val innerContext = RenderContext(innerSerializer, context.fieldAnnotations)
+        val innerContext = RenderContext(innerSerializer, context.fieldAnnotations, context.location)
         val innerRenderer = module.select(innerContext)
 
         val innerValue = value.lens(
@@ -45,7 +45,7 @@ public object WrapperRenderer : Renderer<Any> {
     override fun view(context: RenderContext<Any>, value: Reactive<Any>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
         val wrapper = context.serializer as WrappingSerializer<Any, Any?>
         val innerSerializer = wrapper.getDeferred() as KSerializer<Any?>
-        val innerContext = RenderContext(innerSerializer, context.fieldAnnotations)
+        val innerContext = RenderContext(innerSerializer, context.fieldAnnotations, context.location)
         val innerRenderer = module.select(innerContext)
 
         val innerValue = value.lens { wrapper.inner(it) }
@@ -57,7 +57,7 @@ public object WrapperRenderer : Renderer<Any> {
     override fun cellView(context: RenderContext<Any>, value: Reactive<Any>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
         val wrapper = context.serializer as WrappingSerializer<Any, Any?>
         val innerSerializer = wrapper.getDeferred() as KSerializer<Any?>
-        val innerContext = RenderContext(innerSerializer, context.fieldAnnotations)
+        val innerContext = RenderContext(innerSerializer, context.fieldAnnotations, context.location)
         val innerRenderer = module.select(innerContext)
 
         val innerValue = value.lens { wrapper.inner(it) }
@@ -69,7 +69,7 @@ public object WrapperRenderer : Renderer<Any> {
     override fun cellForm(context: RenderContext<Any>, value: MutableReactive<Any>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
         val wrapper = context.serializer as WrappingSerializer<Any, Any?>
         val innerSerializer = wrapper.getDeferred() as KSerializer<Any?>
-        val innerContext = RenderContext(innerSerializer, context.fieldAnnotations)
+        val innerContext = RenderContext(innerSerializer, context.fieldAnnotations, context.location)
         val innerRenderer = module.select(innerContext)
 
         val innerValue = value.lens(

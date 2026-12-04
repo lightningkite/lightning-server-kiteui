@@ -1,0 +1,150 @@
+package com.lightningkite.kiteui.forms
+
+import com.lightningkite.kiteui.testing.uiTest
+import com.lightningkite.kiteui.views.ElementWriter
+import com.lightningkite.kiteui.views.direct.col
+import com.lightningkite.reactive.context.awaitOnce
+import com.lightningkite.reactive.core.Draft
+import com.lightningkite.reactive.core.MutableReactive
+import com.lightningkite.reactive.core.Reactive
+import com.lightningkite.reactive.core.Signal
+import com.lightningkite.reactive.lensing.validation.validated
+import com.lightningkite.services.database.Condition
+import com.lightningkite.services.database.Mask
+import com.lightningkite.services.database.Modification
+import com.lightningkite.services.database.ModelPermissions
+import com.lightningkite.services.database.eq
+import com.lightningkite.services.database.optics.notNull
+import com.lightningkite.services.database.updateRestrictions
+import kotlinx.coroutines.CompletableDeferred
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class PermissionsRenderingTest {
+    private val saved = Signal(FieldsTestRacer(bib = 7, name = "Ann", club = "Striders", address = FieldsTestAddress(city = "Provo", street = "Main St")))
+    private val draft = Draft(saved)
+    private val racer = draft.validated()
+
+    /** Names of the String fields whose editors were built, in order. */
+    private val editorsBuilt = mutableListOf<String>()
+
+    private fun module(permissions: suspend () -> ModelPermissions<FieldsTestRacer>) = FormModule().apply {
+        defaults()
+        register(Selector(type = "kotlin.String"), object : Renderer<String> {
+            override fun priority(context: RenderContext<String>, module: FormModule): Float = 2f
+            override fun form(context: RenderContext<String>, value: MutableReactive<String>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
+                val editor = StringRenderer.form(context, value, module)
+                return {
+                    editorsBuilt += context.location!!.path.fields.last().name
+                    editor()
+                }
+            }
+            override fun view(context: RenderContext<String>, value: Reactive<String>, module: FormModule) =
+                StringRenderer.view(context, value, module)
+        })
+        typeInfo = { name ->
+            if (name == FieldsTestRacer.serializer().descriptor.serialName) TypeInfo(
+                FieldsTestRacer.serializer(),
+                cache = { error("cache not exercised") },
+                page = { null },
+                renderToString = { "" },
+                permissions = permissions,
+            ) else null
+        }
+    }
+
+    private fun allowAllBut(edit: ModelPermissions<FieldsTestRacer>.() -> ModelPermissions<FieldsTestRacer>) =
+        ModelPermissions.allowAll<FieldsTestRacer>().edit()
+
+    @Test
+    fun aMaskedFieldIsAbsent() = uiTest(content = {
+        val module = module {
+            allowAllBut { copy(readMask = Mask(listOf(Condition<FieldsTestRacer> { it.bib eq 8 } to Modification<FieldsTestRacer> { it.name assign "" }))) }
+        }
+        with(module) { col { field(racer, FieldsTestRacer.name); field(racer, FieldsTestRacer.bib) } }
+    }) {
+        waitFor(description = "the bib to render") { snapshot().contains("\"Bib\"") }
+        assertTrue(!snapshot().contains("Ann"), snapshot())
+    }
+
+    @Test
+    fun aRestrictedFieldIsAViewAndAnUnrestrictedOneAnEditor() = uiTest(content = {
+        val module = module { allowAllBut { copy(updateRestrictions = updateRestrictions { it.name.cannotBeModified() }) } }
+        with(module) { col { field(racer, FieldsTestRacer.name); field(racer, FieldsTestRacer.address.notNull.city) } }
+    }) {
+        waitFor(description = "the city to be editable") { findWithAction("Provo", "setValue") != null }
+        assertTrue(snapshot().contains("Ann"), snapshot())
+        assertNull(findWithAction("Ann", "setValue"), snapshot())
+    }
+
+    @Test
+    fun fieldsAreReadOnlyUntilPermissionsLoad() {
+        val loaded = CompletableDeferred<ModelPermissions<FieldsTestRacer>>()
+        uiTest(content = {
+            with(module { loaded.await() }) { field(racer, FieldsTestRacer.name) }
+        }) {
+            waitFor(description = "the name to show") { snapshot().contains("Ann") }
+            assertNull(findWithAction("Ann", "setValue"), snapshot())
+            loaded.complete(ModelPermissions.allowAll())
+            waitFor(description = "the name to become editable") { findWithAction("Ann", "setValue") != null }
+        }
+    }
+
+    @Test
+    fun failingToLoadPermissionsLeavesTheFormEditable() = uiTest(content = {
+        with(module { error("no permissions endpoint") }) { field(racer, FieldsTestRacer.name) }
+    }) {
+        waitFor(description = "the name to be editable") { findWithAction("Ann", "setValue") != null }
+    }
+
+    @Test
+    fun aRecordThatIsNotADraftIsNew() = uiTest(content = {
+        val newRacer = saved.validated()
+        with(module { ModelPermissions() }) { field(newRacer, FieldsTestRacer.name) }
+    }) {
+        waitFor(description = "the name to be editable") { findWithAction("Ann", "setValue") != null }
+    }
+
+    @Test
+    fun aLockedFieldUnderANullableDataClassIsLockedWhileItsSiblingStaysEditable() = uiTest(content = {
+        val module = module { allowAllBut { copy(updateRestrictions = updateRestrictions { it.address.notNull.city.cannotBeModified() }) } }
+        with(module) { field(racer, FieldsTestRacer.address) }
+    }) {
+        waitFor(description = "the street to be editable") { findWithAction("Main St", "setValue") != null }
+        assertTrue(snapshot().contains("Provo"), snapshot())
+        assertNull(findWithAction("Provo", "setValue"), snapshot())
+    }
+
+    @Test
+    fun aMaskedFieldUnderANullableDataClassIsHiddenWhileItsSiblingStaysEditable() = uiTest(content = {
+        val module = module {
+            allowAllBut { copy(readMask = Mask(listOf(Condition<FieldsTestRacer> { it.bib eq 8 } to Modification<FieldsTestRacer> { it.address.notNull.city assign "" }))) }
+        }
+        with(module) { field(racer, FieldsTestRacer.address) }
+    }) {
+        waitFor(description = "the street to be editable") { findWithAction("Main St", "setValue") != null }
+        assertTrue(!snapshot().contains("Provo"), snapshot())
+    }
+
+    @Test
+    fun editingAndSavingRebuildOnlyWhatChanged() = uiTest(content = {
+        val module = module { allowAllBut { copy(updateRestrictions = updateRestrictions { it.name requires (it.bib eq 7) }) } }
+        with(module) { col { field(racer, FieldsTestRacer.name); field(racer, FieldsTestRacer.address.notNull.city) } }
+    }) {
+        waitFor(description = "the name to be editable") { findWithAction("Ann", "setValue") != null }
+        assertEquals(listOf("name", "city"), editorsBuilt)
+
+        setValue(findWithAction("Ann", "setValue")!!.path, "Bea")
+        waitFor(description = "the draft to change") { draft.state.getOrNull()?.name == "Bea" }
+        assertEquals(listOf("name", "city"), editorsBuilt, "typing must not rebuild an editor")
+
+        draft.set(draft.awaitOnce().copy(bib = 8))
+        draft.publish()
+        waitFor(description = "the name to become read-only") { findWithAction("Bea", "setValue") == null }
+        assertNotNull(findWithAction("Provo", "setValue"), snapshot())
+        assertEquals(listOf("name", "city"), editorsBuilt, "saving must rebuild only the field whose visibility changed")
+    }
+}

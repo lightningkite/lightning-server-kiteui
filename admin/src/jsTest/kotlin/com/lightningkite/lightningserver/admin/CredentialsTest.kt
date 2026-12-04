@@ -179,23 +179,24 @@ class CredentialsTest {
     }
 
     @Test
-    fun adminSettings_destructuring() {
+    fun adminSettings_keepsEachSetting() {
         val now = Clock.System.now()
         val settings = AdminSettings(
             showHiddenFields = true,
             editAllFields = true,
             showAlternativeEditOptions = true,
+            fieldsInDeclaredOrder = true,
             showEndpoints = true,
             unlockDestructiveActions = now,
             liveData = false
         )
-        val (showHidden, editAll, showAlt, showEndpoints, unlock, live) = settings
-        assertTrue(showHidden)
-        assertTrue(editAll)
-        assertTrue(showAlt)
-        assertTrue(showEndpoints)
-        assertEquals(now, unlock)
-        assertFalse(live)
+        assertTrue(settings.showHiddenFields)
+        assertTrue(settings.editAllFields)
+        assertTrue(settings.showAlternativeEditOptions)
+        assertTrue(settings.fieldsInDeclaredOrder)
+        assertTrue(settings.showEndpoints)
+        assertEquals(now, settings.unlockDestructiveActions)
+        assertFalse(settings.liveData)
     }
 
     // ============================================

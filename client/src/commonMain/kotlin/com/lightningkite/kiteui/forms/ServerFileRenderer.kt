@@ -17,6 +17,7 @@ import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.Signal
 import com.lightningkite.services.database.HasId
+import com.lightningkite.services.database.ModelPermissions
 import com.lightningkite.services.files.ServerFile
 import kotlinx.serialization.KSerializer
 
@@ -140,7 +141,9 @@ public class TypeInfo<T : HasId<ID>, ID : Comparable<ID>>(
     public val serializer: KSerializer<T>,
     public val cache: () -> com.lightningkite.lightningserver.db.ModelCache<T, ID>,
     public val page: (ID) -> (() -> Page)?,
-    public val renderToString: suspend (ID) -> String
+    public val renderToString: suspend (ID) -> String,
+    /** What the signed-in user may do with this type. Defaults to asking the server through [cache]. */
+    public val permissions: suspend () -> ModelPermissions<T> = { cache().uncached.permissions() },
 )
 
 public fun FormModule.registerServerFile() {

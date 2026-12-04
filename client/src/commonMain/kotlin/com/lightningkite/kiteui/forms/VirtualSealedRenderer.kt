@@ -53,7 +53,7 @@ public object VirtualSealedRenderer : Renderer<VirtualSealedInstance> {
                         current = { tt() },
                         views = { selectedType ->
                             val subSerializer = ser.serializableOptions[selectedType.index].serializer
-                            val subContext = RenderContext(subSerializer, context.fieldAnnotations)
+                            val subContext = RenderContext(subSerializer, context.fieldAnnotations, context.location)
                             val subValue = value.lens(
                                 get = { v ->
                                     if (v.option.index == selectedType.index) v.value
@@ -82,7 +82,7 @@ public object VirtualSealedRenderer : Renderer<VirtualSealedInstance> {
                         current = { tt() },
                         views = { selectedType ->
                             val subSerializer = ser.serializableOptions[selectedType.index].serializer
-                            val subContext = RenderContext(subSerializer, context.fieldAnnotations)
+                            val subContext = RenderContext(subSerializer, context.fieldAnnotations, context.location)
                             val subValue = value.lens(
                                 get = { v ->
                                     if (v.option.index == selectedType.index) v.value

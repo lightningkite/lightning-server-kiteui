@@ -13,6 +13,8 @@ import com.lightningkite.reactive.core.remember
 import com.lightningkite.reactive.lensing.lens
 import com.lightningkite.services.database.default
 import com.lightningkite.services.database.nullElement
+import com.lightningkite.services.database.optics.Optic
+import com.lightningkite.services.database.optics.notNull
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 
@@ -35,7 +37,7 @@ public object NullableRenderer : Renderer<Any?> {
     override fun form(context: RenderContext<Any?>, value: MutableReactive<Any?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
         val innerSerializer = context.serializer.nullElement() as? KSerializer<Any>
             ?: return { /* No inner serializer found */ }
-        val innerContext = RenderContext(innerSerializer, context.fieldAnnotations)
+        val innerContext = RenderContext(innerSerializer, context.fieldAnnotations, context.location?.notNull())
         val innerRenderer = module.select(innerContext)
 
         return {
@@ -83,7 +85,7 @@ public object NullableRenderer : Renderer<Any?> {
     override fun view(context: RenderContext<Any?>, value: Reactive<Any?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
         val innerSerializer = context.serializer.nullElement() as? KSerializer<Any>
             ?: return { text("—") }
-        val innerContext = RenderContext(innerSerializer, context.fieldAnnotations)
+        val innerContext = RenderContext(innerSerializer, context.fieldAnnotations, context.location?.notNull())
         val innerRenderer = module.select(innerContext)
 
         return {
@@ -107,7 +109,7 @@ public object NullableRenderer : Renderer<Any?> {
     override fun cellView(context: RenderContext<Any?>, value: Reactive<Any?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
         val innerSerializer = context.serializer.nullElement() as? KSerializer<Any>
             ?: return { text("—") }
-        val innerContext = RenderContext(innerSerializer, context.fieldAnnotations)
+        val innerContext = RenderContext(innerSerializer, context.fieldAnnotations, context.location?.notNull())
         val innerRenderer = module.select(innerContext)
 
         return {
@@ -148,6 +150,9 @@ public object NullableRenderer : Renderer<Any?> {
         label: String,
         description: String?
     ): ElementWriter.CanAddTheme.() -> Unit = { fieldWithoutBorder(label, description) { view(context, value, module)() } }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <R> FieldLocation<R>.notNull(): FieldLocation<R> = FieldLocation(record, (path as Optic<R, Any?>).notNull)
 }
 
 public fun FormModule.registerNullable() {

@@ -68,7 +68,7 @@ public object NormalSealedRenderer : Renderer<Any> {
                         current = { tt() },
                         views = { selectedType ->
                             val subSerializer = selectedType.serializer as KSerializer<Any>
-                            val subContext = RenderContext(subSerializer, context.fieldAnnotations)
+                            val subContext = RenderContext(subSerializer, context.fieldAnnotations, context.location)
                             val subValue = value.lens(
                                 get = { if (serializer.serializableOptionsIdentify(it) == selectedType) it else subSerializer.default() },
                                 set = { it }
@@ -95,7 +95,7 @@ public object NormalSealedRenderer : Renderer<Any> {
                         current = { tt() },
                         views = { selectedType ->
                             val subSerializer = selectedType.serializer as KSerializer<Any>
-                            val subContext = RenderContext(subSerializer, context.fieldAnnotations)
+                            val subContext = RenderContext(subSerializer, context.fieldAnnotations, context.location)
                             val subValue = value.lens {
                                 if (selectedType == serializer.serializableOptionsIdentify(it)) it else subSerializer.default()
                             }
