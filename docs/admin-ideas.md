@@ -1,0 +1,116 @@
+# Admin usability ideas
+
+Goal: the generic admin should be nearly as usable as an app we would build by hand, with as little model
+annotating as possible. These ideas come from comparing hand-built screens to their models in tcg-accounting,
+usbe-ar26299, lightning-time-tracker, human-relay and instaclub.
+
+Two rules for everything here:
+- Infer from types, permissions, indexes and data first; annotations only override.
+- Metadata never breaks anything. What the admin can't understand it warns about in the console and skips.
+
+Status: **planned** has an approved design, **open** is recorded and may be picked up, **declined** was
+considered and turned down (with the reason).
+
+## Planned
+
+| Idea | Where |
+|---|---|
+| Field-level rendering: `field(on, path)` / `fields(on, paths)` | forms |
+| Server permissions hide and lock individual fields | forms |
+| Validation issues under each field, shown after leaving it or a submit attempt | forms, kiteui |
+| Table with weighted/fixed columns, sticky columns, stacked narrow layout, computed columns | kiteui L2, forms |
+| Simple condition editor (field, operator by type, value) and condition chips | forms |
+| Reverse relations on the parent, inline when few and a counted link when many; `@Reverse` names them | service-abstractions, forms, admin |
+| Record actions from custom endpoints, inferred, or declared with `actsOn` | lightning-server, admin |
+| Detail page reads first; pencil to edit; Save/Cancel bar; unsaved-changes guard; record header | admin |
+| `@Status` fields shown as chips beside the title and in lists | service-abstractions, forms |
+| "Add" from a related-records section, prefilled with the parent | admin |
+| Export as shown: each column's renderer supplies spreadsheet text | forms, admin |
+| Saved views (filter, sort, columns) in local storage; pinned ones on Home with live counts | admin |
+| Statistics page: group by references, click a group to open its rows | admin |
+| Optional embedded objects as "Add …" / "Remove" instead of a checkbox | forms |
+| `LocalDateRange` and `ClosedLocalDateRange` types with editors | service-abstractions, forms |
+
+## Open
+
+### Views of a collection
+- **Board view.** Columns per value of an enum field; dropping a card changes the value; count per column;
+  show/hide columns; optional second grouping inside columns. Offered beside the table for any model with an
+  enum. (time tracker's main screen)
+- **Master-detail on wide screens.** List beside the open record, selection in the URL; list then detail on a
+  phone. (human-relay; usbe shows parent and child pages side by side app-wide)
+- **Cards or gallery instead of rows** when a model has an image, a title and a description. (usbe, instaclub)
+- **Tree view** for a self-reference or an ID that contains its parent's ID: lazy expand, add child on a node,
+  deep-link to a node. (usbe, time tracker)
+- **Map view** when a model has a coordinate. (TCG locations, time tracker trips)
+- **Calendar or deadline feed** from date fields. (usbe)
+- **Bulk selection.** Select rows or "all matching the filter", then run an action. (usbe, TCG)
+- **Inline quick-add row** when creating needs only one or two values. (human-relay)
+- **Last child or child count as a column** on the parent's list. (human-relay, instaclub)
+- **Hide from my list**, per user. (usbe)
+
+### Finding things
+- **Command palette.** One shortcut searches every collection's title fields and the navigation. (time tracker)
+- **Keyboard shortcuts** for search, list movement and open. (time tracker)
+- **"Mine" filter** for any field referencing the user model, also as a saved-view preset. (usbe, time tracker)
+- **Tenant scoping.** A reference repeated on most models (organization) becomes "pick one, then every list is
+  filtered to it", with navigation grouped under it. (human-relay, TCG)
+- **Navigation entries that are pre-filtered lists.** Covered by pinned saved views. (usbe)
+- **Recently viewed and favourites.** (time tracker)
+
+### On a record
+- **Change history.** Before and after per change, who and when; a per-user "recent actions" page. Needs a
+  log endpoint on the model. (usbe on about 20 screens, time tracker)
+- **Status from a date range.** Upcoming / Active / Past chip and filter. (usbe, TCG)
+- **Activity feed.** Time-stamped child records on the parent as a feed instead of a table. (human-relay,
+  time tracker)
+- **Members panel for join tables.** Two references and a role: pick the user by email, choose the role,
+  remove. (human-relay, instaclub, TCG)
+- **Attach existing records** to a parent through a nullable reference, beside "Add new". (time tracker)
+- **Smaller create form.** Ask only for required and unchangeable fields, then open the full page. (usbe, TCG)
+- **Duplicate / create from this record.** (human-relay, TCG "copy placement")
+- **Danger zone.** Destructive actions in their own section, with the consequences spelled out from the
+  reverse relations. (human-relay)
+- **Secrets.** Endpoint results shown once with Copy; masked-but-writable fields as "replace" inputs.
+  (human-relay, instaclub)
+- **Rollups.** Sum of a child field against a parent target ("60% of estimate"). (time tracker)
+- **State banner and submit checklist.** List what blocks submitting, with links to each problem. (usbe)
+- **Pending request with Accept / Reject.** (instaclub, TCG requests)
+
+### Editors and display by type
+- Duration with units; choice of "1h30m" or "1:30". (instaclub, time tracker)
+- Colour swatch for colour strings; icon preview. (instaclub)
+- Map pin for coordinates. (instaclub)
+- Time zone picker. (instaclub)
+- Image gallery editor for sets of files: thumbnails, max count, camera on mobile, upload progress.
+  (instaclub, usbe)
+- Small option sets as chips or cards instead of a dropdown, with unavailable options disabled. (instaclub)
+- Sets of references as chips with a searchable "+". (usbe, TCG)
+- Markdown editor. (usbe)
+- HTML shown sandboxed; URLs as links; image URLs as previews; maps as key = value. (human-relay)
+- Enum on/off and rename per organization (`Set<Enum>` plus a name map). (time tracker)
+- Ordered enums offered only up to the editor's own level. (usbe)
+
+### Small touches
+- Relative times ("3 min ago", countdowns to a deadline). (instaclub, human-relay)
+- Copy buttons on IDs, tokens and links. (human-relay, usbe)
+- "Not set" for nulls. (usbe)
+- Initials avatar when a person has no image. (instaclub, time tracker)
+- Empty states that say what to do, taken from the model's description. (human-relay)
+- Live lists wherever the endpoint has updates. (human-relay)
+- Autosave as an option. (time tracker)
+- CSV import with a downloadable template, per-row errors, and matching on unique fields. (usbe)
+- Charts chosen from the column types on the statistics page. (usbe)
+- Theme and logo from the tenant's own fields. (instaclub)
+- Label and help text lookup for translation. (TCG; set aside for now)
+
+## Declined
+
+- **Dated history** (current card, history table, "new version" for date-ranged child records): too specific
+  to one project.
+- **Searching text fields that aren't visible columns:** search should relate to what is on screen.
+- **Defaulting lists to "active only" from a field named `archived`:** not inferred from names.
+- **"Blank means none" for optional sections:** silently discards a half-filled section.
+- **Hiding bare Uuid fields:** the rule never worked and was removed.
+- **Matrix editors and multi-record wizards** (attendance grid, placement wizard, send preview): where
+  hand-built screens were mostly bespoke.
