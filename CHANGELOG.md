@@ -16,6 +16,9 @@
 - **Nullable, value-class and sealed renderers pass `location` on**, so fields nested inside them follow permissions too.
 - **A bare `Uuid` field is no longer hidden by default** (breaking); a field with no annotation rule is editable. Annotate it `@AdminHidden` to hide it.
 - Admin: Save, Delete and Add New are shown only when the permissions allow updating, deleting or creating.
+- **Added `SimpleConditionRenderer`**, now the default editor for a `Condition<T>` on a data class (`ConditionRenderer`, "Fill In The Blank", remains the alternative and the editor for other types). It shows the condition as a list of filters, one row each: a field (nested ones included, indexed fields offered first), an operator for the field's type (text: contains / is; enums, booleans, IDs: is / is one of; numbers and dates: at least / at most / is; lists: contains; nullable fields also is set / is not set) and a value edited with the field's normal renderer. Parts it can't express (an `Or`, `Not`, regex, …) show read-only with a remove button and are otherwise never changed. Registered by `registerCondition()`.
+- **Added `conditionChips(condition)`**: each part of a condition as a removable chip, worded with `friendly()`.
+- Admin: the filter menu has its own Simple / Advanced switch, remembered for the session, and the summary under the toolbar shows the filter as chips.
 
 ### Networking
 

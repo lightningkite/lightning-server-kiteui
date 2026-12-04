@@ -267,4 +267,5 @@ public object ConditionRenderer : Renderer<Condition<Any?>> {
 
 public fun FormModule.registerCondition() {
     register(Selector(type = "com.lightningkite.services.database.Condition"), ConditionRenderer)
+    register(Selector(type = "com.lightningkite.services.database.Condition"), SimpleConditionRenderer)
 }

@@ -30,10 +30,15 @@ import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.context.reactive
 import com.lightningkite.reactive.core.*
 import com.lightningkite.reactive.extensions.debounce
+import com.lightningkite.reactive.extensions.equalTo
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+
+/** Whether filter menus show the "Fill In The Blank" editor instead of the simple one, for the rest of the session. */
+private val advancedFilter = Signal(false)
 
 private val refreshIcon = Icon(1.5.rem, 1.5.rem, 0, -960, 960, 960, listOf("M480-160q-134 0-227-93t-93-227q0-134 93-227t227-93q69 0 132 28.5T720-690v-110h80v280H520v-80h168q-32-56-87.5-88T480-720q-100 0-170 70t-70 170q0 100 70 170t170 70q77 0 139-44t87-116h84q-28 106-114 173t-196 67Z"))
 
@@ -246,16 +251,30 @@ class CollectionAdminPage(val collectionName: String) : Page {
             }
         }
 
+        @Suppress("UNCHECKED_CAST")
         private fun ViewWriter.renderFilterButton() {
             menuButton {
                 dynamicTheme { if (condition() != Condition.Always) SelectedSemantic else null }
                 icon(Icon.filterList, "Filter")
                 requireClick = true
                 opensMenu {
-                    form(forms, Condition.And.serializer(mc.serializer), condition.lens(
-                        get = { it as? Condition.And ?: Condition.And(listOf(it)) },
-                        set = { it }
-                    ))
+                    col {
+                        row {
+                            radioToggleButton { text("Simple"); checked bind advancedFilter.equalTo(false) }
+                            radioToggleButton { text("Advanced"); checked bind advancedFilter.equalTo(true) }
+                        }
+                        swapping(current = { advancedFilter() }) { advanced ->
+                            if (advanced) form(forms, Condition.And.serializer(mc.serializer), condition.lens(
+                                get = { it as? Condition.And ?: Condition.And(listOf(it)) },
+                                set = { it }
+                            ))
+                            else SimpleConditionRenderer.form(
+                                RenderContext(Condition.serializer(mc.serializer) as KSerializer<Condition<Any?>>),
+                                condition as MutableReactive<Condition<Any?>>,
+                                forms,
+                            )()
+                        }
+                    }
                 }
             }
         }
@@ -350,35 +369,33 @@ class CollectionAdminPage(val collectionName: String) : Page {
 
         private fun ViewWriter.renderSummary() {
             row {
-                subtext {
+                centered.subtext {
                     val itemCount = rememberSuspending {
                         val q = query.invoke()
                         mc.uncached.count(q.condition)
                     }
                     ::content {
-                        buildString {
-                            val c = condition()
-                            val ts = textSearch()
-                            val hasTextSearch = ts.isNotBlank()
-                            val hasFilter = c != Condition.Always
+                        val c = condition()
+                        val ts = textSearch()
+                        val hasTextSearch = ts.isNotBlank()
+                        val hasFilter = c != Condition.Always
 
-                            when {
-                                c == Condition.Never -> append("Showing NO ITEMS ")
-                                !hasTextSearch && !hasFilter -> append("Showing all ${counted(itemCount())}")
-                                hasTextSearch && !hasFilter -> append("Showing ${counted(itemCount())} matching \"$ts\"")
-                                !hasTextSearch && hasFilter -> append("Showing ${counted(itemCount())} where ${c.friendly()}")
-                                else -> append("Showing ${counted(itemCount())} matching \"$ts\" where ${c.friendly()}")
-                            }
-
-                            val s = sort()
-                            if (s.isNotEmpty()) {
-                                append(", sorted by ")
-                                s.forEach {
-                                    append(it.field.properties.joinToString("'s ") { it.displayName })
-                                    if (it.ascending) append(" ascending")
-                                    else append(" descending")
-                                }
-                            }
+                        when {
+                            c == Condition.Never -> "Showing NO ITEMS where"
+                            !hasTextSearch && !hasFilter -> "Showing all ${counted(itemCount())}"
+                            hasTextSearch && !hasFilter -> "Showing ${counted(itemCount())} matching \"$ts\""
+                            !hasTextSearch && hasFilter -> "Showing ${counted(itemCount())} where"
+                            else -> "Showing ${counted(itemCount())} matching \"$ts\" where"
+                        }
+                    }
+                }
+                centered.conditionChips(condition)
+                centered.subtext {
+                    ::content {
+                        val s = sort()
+                        if (s.isEmpty()) ""
+                        else ", sorted by " + s.joinToString(", ") {
+                            it.field.properties.joinToString("'s ") { it.displayName } + if (it.ascending) " ascending" else " descending"
                         }
                     }
                 }
