@@ -67,7 +67,7 @@ public object HorizontalListRenderer : Renderer<List<Any?>> {
     @Suppress("UNCHECKED_CAST")
     override fun form(context: RenderContext<List<Any?>>, value: MutableReactive<List<Any?>>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         val elementSerializer = context.serializer.listElement() as KSerializer<Any?>
-        val elementContext = RenderContext(elementSerializer)
+        val elementContext = context.elementContext(elementSerializer)
 
         // Get all compatible renderers for element type - by Claude
         val elementRenderers = module.selectAll(elementContext)
@@ -149,7 +149,7 @@ public object HorizontalListRenderer : Renderer<List<Any?>> {
     @Suppress("UNCHECKED_CAST")
     override fun view(context: RenderContext<List<Any?>>, value: Reactive<List<Any?>>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         val elementSerializer = context.serializer.listElement() as KSerializer<Any?>
-        val elementContext = RenderContext(elementSerializer)
+        val elementContext = context.elementContext(elementSerializer)
 
         // Get all compatible renderers for element type - by Claude
         val elementRenderers = module.selectAll(elementContext)

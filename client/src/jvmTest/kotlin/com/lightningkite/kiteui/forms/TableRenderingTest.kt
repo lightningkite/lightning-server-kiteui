@@ -1,0 +1,87 @@
+package com.lightningkite.kiteui.forms
+
+import com.lightningkite.kiteui.models.rem
+import com.lightningkite.kiteui.testing.UiTestScope
+import com.lightningkite.kiteui.testing.uiTest
+import com.lightningkite.kiteui.views.ElementWriter
+import com.lightningkite.kiteui.views.direct.col
+import com.lightningkite.kiteui.views.direct.sizeConstraints
+import com.lightningkite.kiteui.views.direct.text
+import com.lightningkite.kiteui.views.l2.TableColumn
+import com.lightningkite.kiteui.views.l2.table
+import com.lightningkite.reactive.context.invoke
+import com.lightningkite.reactive.core.Constant
+import com.lightningkite.reactive.core.Signal
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/**
+ * [renderTable]'s rows are recycled, and the recycler lays out nothing on the JVM, so these tests see its header and
+ * empty state only.  Cells are checked through [tableColumn] in a plain table; rows, links and paging are checked in
+ * the browser.
+ */
+class TableRenderingTest {
+    private val module = FormModule().apply { defaults() }
+    private val racers = listOf(FieldsTestRacer(bib = 7, name = "Ann", club = "Striders"), FieldsTestRacer(bib = 9, name = "Bob", club = "Pacers"))
+    private val columns = Signal(listOf(FieldsTestRacer.name, FieldsTestRacer.club).map { ColumnInfo(it, module) })
+
+    private fun ElementWriter.table(
+        items: List<FieldsTestRacer>,
+        extraColumns: List<TableColumn<FieldsTestRacer>> = emptyList(),
+    ) = col {
+        debugName = "page"
+        sizeConstraints(height = 30.rem).renderTable(
+            module = module,
+            innerSerializer = FieldsTestRacer.serializer(),
+            items = Constant(Constant(items)),
+            columns = columns,
+            extraColumns = extraColumns,
+        )
+    }
+
+    private suspend fun UiTestScope.buttons(): List<String> =
+        snapshot("page").lines().filter { it.contains(": Button [click]") }.map { it.trim().substringBefore(":") }
+
+    @Test
+    fun headersShowColumnNamesWithTheirControls() = uiTest(content = { table(racers) }) {
+        val snapshot = snapshot("page")
+        assertTrue(snapshot.indexOf("\"Name\"") in 0 until snapshot.indexOf("\"Club\""), snapshot)
+        // A remove button per column, then the add-column button.
+        assertEquals(3, buttons().size, snapshot)
+        assertFalse(snapshot.contains("No items"), snapshot)
+    }
+
+    @Test
+    fun cellsShowEachRowsValues() = uiTest(content = {
+        col {
+            debugName = "page"
+            table(Constant(racers), Constant(columns.value.map { it.tableColumn(module) }))
+        }
+    }) {
+        for (cell in listOf("Ann", "Striders", "Bob", "Pacers")) assertTextVisible(cell, "page")
+    }
+
+    @Test
+    fun removingAColumn() = uiTest(content = { table(racers) }) {
+        click(buttons()[1])
+        waitFor(description = "the club column to be removed") { columns.value.map { it.path } == listOf(FieldsTestRacer.name) }
+        waitFor(description = "the club header to disappear") { !snapshot("page").contains("\"Club\"") }
+        assertTextVisible("Name", "page")
+    }
+
+    @Test
+    fun extraColumnsComeAfterTheDataColumns() = uiTest(content = {
+        table(racers, extraColumns = listOf(TableColumn.custom({ "Next bib" }, 6.rem) { row -> text { ::content { "${row().bib + 1}" } } }))
+    }) {
+        val snapshot = snapshot("page")
+        assertTrue(snapshot.indexOf("\"Club\"") in 0 until snapshot.indexOf("\"Next bib\""), snapshot)
+    }
+
+    @Test
+    fun emptyListShowsTheEmptyState() = uiTest(content = { table(emptyList()) }) {
+        assertTextVisible("No items", "page")
+        assertTextVisible("Name", "page")
+    }
+}

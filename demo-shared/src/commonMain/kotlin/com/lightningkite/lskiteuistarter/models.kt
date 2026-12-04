@@ -157,3 +157,16 @@ data class Document(
     val attachments: List<ServerFile> = emptyList(),
     val createdAt: Instant = Clock.System.now(),
 ) : HasId<Uuid>
+
+/**
+ * Demonstrates field-level permissions in the admin (see StaffMemberEndpoints): non-admins see every staff member
+ * but not their salary, may edit only their own record, and nobody can change a badge once issued.
+ */
+@Queryable
+data class StaffMember(
+    override val _id: Uuid = Uuid.random(),
+    val name: String = "",
+    val badge: String = "",
+    val salary: Int = 0,
+    @References(User::class) val user: Uuid? = null,
+) : HasId<Uuid>

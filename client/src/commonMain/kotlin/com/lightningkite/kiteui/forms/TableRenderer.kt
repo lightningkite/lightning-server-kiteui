@@ -8,7 +8,9 @@ import com.lightningkite.kiteui.models.DropTargetDelegate
 import com.lightningkite.kiteui.navigation.Page
 import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.direct.*
-import com.lightningkite.kiteui.views.l2.children
+import com.lightningkite.kiteui.views.l2.TableColumn
+import com.lightningkite.kiteui.views.l2.TableRowContainer
+import com.lightningkite.kiteui.views.l2.tableRecycler
 import com.lightningkite.kiteui.views.direct.icon
 import com.lightningkite.kiteui.views.fieldTheme
 import com.lightningkite.reactive.context.invoke
@@ -171,30 +173,32 @@ public data class ColumnInfo<T>(
     public fun columnWidth(formModule: FormModule): Double = renderer(formModule).columnWidth(ctx, formModule) ?: 8.0
 }
 
+/** A table column showing [ColumnInfo.path] with its renderer's [Renderer.cellView], as wide as [ColumnInfo.columnWidth]. */
+@Suppress("UNCHECKED_CAST")
+public fun <T> ColumnInfo<T>.tableColumn(module: FormModule): TableColumn<T> = TableColumn(
+    name = { path.fields.joinToString(" ") { it.displayName } },
+    sizing = TableColumn.Sizing.Fixed(columnWidth(module).rem),
+    render = { row -> renderer(module).cellView(ctx, row.lens(path as Optic<Any?, Any?>), module)() },
+)
+
 /**
- * Renders a table view of items.
+ * A recycled table of [items], one column per entry of [columns], which the viewer can reorder by dragging headers,
+ * remove, add to, and (with [FormModule.enableRendererSwitching]) re-render.
  *
- * This is a reusable function that can be called directly for more control.
- * Supports both `Reactive<List<T>>` and `Reactive<LimitReadable<T>>` for pagination.
- *
- * @param module FormModule for renderer selection
- * @param innerSerializer Serializer for the element type
- * @param items Reactive containing a Reactive list of items. Can be `Reactive<Reactive<List<T>>>`
- *              or `Reactive<LimitReadable<T>>` for automatic pagination.
- * @param columns Mutable list of visible columns
- * @param linkTo Optional function to make rows clickable links
- * @param action Optional function called when rows are clicked
- *
- * by Claude - updated to support double-wrapped reactive pattern for LimitReadable support
+ * @param items The list to show.  When it is a [LimitReactiveList], its limit is raised as the viewer scrolls.
+ * @param linkTo Makes each row a link.
+ * @param action Makes each row a button, used when [linkTo] is null.
+ * @param extraColumns Computed columns, shown after [columns] and not editable by the viewer.
  */
 @Suppress("UNCHECKED_CAST")
-public fun <T> ElementWriter.CanAddScrolling.renderTable(
+public fun <T> ElementWriter.CanAddTheme.renderTable(
     module: FormModule,
     innerSerializer: KSerializer<T>,
     items: Reactive<Reactive<List<T>>>,
     columns: MutableReactive<List<ColumnInfo<T>>>,
     linkTo: ((T) -> () -> Page)? = null,
-    action: (suspend (T) -> Unit)? = null
+    action: (suspend (T) -> Unit)? = null,
+    extraColumns: List<TableColumn<T>> = emptyList(),
 ) {
     val properties = innerSerializer.fields as? Array<Field<T, Any?>>
     if (properties == null) {
@@ -202,150 +206,111 @@ public fun <T> ElementWriter.CanAddScrolling.renderTable(
         return
     }
 
-    // Cache contexts for performance - by Claude
-    val contextCache = HashMap<Optic<T, Any?>, RenderContext<Any?>>()
-    // Per-column renderer selections (keyed by column path string) - by Claude
-    val columnRendererSelections = HashMap<String, Signal<Renderer<Any?>>>()
-
-    scrollingHorizontally.col {
-        // Dynamic width based on columns and selected renderers - by Claude
-        expanding.dynamicSizeConstraints {
-            val totalWidth = columns().sumOf { it.columnWidth(module) } + 5.0
-            SizeConstraints(width = totalWidth.rem)
-        }.col {
-            // Header row - by Claude
-            row {
-                themed(ListSemantic).rowOfExpensive(columns) { col ->
-                    sizeConstraints(width = col.columnWidth(module).rem).important.row {
-                        val mimeType = "x-lskui/column"
-                        val colSer = ColumnInfo.serializer(innerSerializer)
-                        dragData = DragData(label = col.toString(), mimeType = mimeType, data = DefaultJson.encodeToString(colSer, col))
-                        dropTargetDelegate = object: DropTargetDelegate {
-                            override fun drop(event: DragEvent): Boolean {
-                                return event.data[mimeType]?.let { colStr ->
-                                    val otherCol = DefaultJson.decodeFromString(colSer, colStr)
-                                    launch {
-                                        columns set columns()
-                                            .let {
-                                                val t = it.toMutableList()
-                                                val myOldIndex = t.indexOf(col)
-                                                val otherOldIndex = t.indexOf(otherCol)
-                                                t.removeAt(otherOldIndex)
-                                                if (myOldIndex < otherOldIndex) t.add(t.indexOf(col), otherCol)
-                                                else t.add(t.indexOf(col) + 1, otherCol)
-                                                t
-                                            }
-                                    }
-                                    true
-                                } ?: false
+    fun ElementWriter.CanAddTheme.headerControls(col: ColumnInfo<T>, name: ReactiveContext.() -> String) = row {
+        val mimeType = "x-lskui/column"
+        val colSer = ColumnInfo.serializer(innerSerializer)
+        dragData = DragData(label = col.toString(), mimeType = mimeType, data = DefaultJson.encodeToString(colSer, col))
+        dropTargetDelegate = object : DropTargetDelegate {
+            override fun drop(event: DragEvent): Boolean {
+                return event.data[mimeType]?.let { colStr ->
+                    val otherCol = DefaultJson.decodeFromString(colSer, colStr)
+                    launch {
+                        columns set columns()
+                            .let {
+                                val t = it.toMutableList()
+                                val myOldIndex = t.indexOf(col)
+                                val otherOldIndex = t.indexOf(otherCol)
+                                t.removeAt(otherOldIndex)
+                                if (myOldIndex < otherOldIndex) t.add(t.indexOf(col), otherCol)
+                                else t.add(t.indexOf(col) + 1, otherCol)
+                                t
                             }
-                        }
-                        centered.expanding.text(col.path.fields.joinToString(" ") { it.displayName })
-
-                        centered.row {
-                            gap = 0.px
-                            // Renderer switcher (if enabled and multiple options) - by Claude
-                            if (module.enableRendererSwitching) {
-                                subrendererSelector(
-                                    selectedRenderer = Constant(col.renderer(module)).withWrite { v ->
-                                        columns set columns().map {
-                                            if(it == col) col.copy(rendererSelected = v.name)
-                                            else it
-                                        }
-                                    },
-                                    elementRenderers = module.selectAll(col.ctx)
-                                )
-                            }
-
-                            button {
-                                centered.icon(Icon.close.copy(width = 1.rem, height = 1.rem), "Remove Column")
-                                onClick {
-                                    columns set (columns() - col)
-                                }
-                            }
-                        }
                     }
-                }
-
-                // Add column button
-                button {
-                    centered.icon(Icon.add.copy(width = 1.rem, height = 1.rem), "Add Column")
-                    onClick {
-                        context.dialog { closer ->
-                            col {
-                                h3("Columns")
-                                val search = Signal("")
-                                fieldTheme.textInput {
-                                    hint = "Search fields"
-                                    content bind search
-                                }
-                                // A ceiling rather than a fixed height, so a short list doesn't leave a gap
-                                // and a long one scrolls instead of running out of the dialog.
-                                sizeConstraints(maxHeight = 30.rem, minWidth = 16.rem).scrolling.col {
-                                    // Show available properties to add
-                                    (properties as Array<Field<T, *>>)
-                                        .walkDataClassPathsLimitedRecursion(innerSerializer)
-                                        .forEach { path ->
-                                            val name = path.fields.joinToString(" - ") { it.displayName }
-                                            shownWhen { name.contains(search(), ignoreCase = true) }.toggleButton {
-                                                text(name)
-                                                checked bind columns.contains(ColumnInfo(path, module))
-                                            }
-                                        }
-                                }
-                                button {
-                                    centered.text("Close")
-                                    onClick { closer() }
-                                }
-                            }
-                        }
-                    }
-                }
+                    true
+                } ?: false
             }
-
-            // Table body, with the empty state laid over it so it sits in the table rather than below it
-            expanding.frame {
-                themed(ListSemantic).recyclerView {
-                    // Handle LimitReadable pagination - by Claude
-                    reactive {
-                        val innerItems = items()
-                        if (innerItems is LimitReactiveList<T>) {
-                            if (innerItems.limit < lastIndex() + 50) {
-                                innerItems.limit = lastIndex() + 100
-                                // TODO: Modify to load using the suspend mode
-                            }
+        }
+        centered.expanding.text {
+            ellipsis = true
+            ::content { name() }
+        }
+        centered.row {
+            gap = 0.px
+            if (module.enableRendererSwitching) {
+                subrendererSelector(
+                    selectedRenderer = Constant(col.renderer(module)).withWrite { v ->
+                        columns set columns().map {
+                            if (it == col) col.copy(rendererSelected = v.name)
+                            else it
                         }
-                    }
-
-                    // by Claude - items is double-wrapped: Reactive<Reactive<List<T>>>
-                    // Use remember { items()() } to unwrap both layers into a single tracked reactive
-                    children(remember { items()() }, id = { (it as? HasId<*>)?._id ?: it }) { itemReactive ->
-                        fun ElementWriter.CanAddTheme.rowContent() = themed(ListSemantic).rowOfExpensive(columns) { col ->
-                            col.renderer(module).cellView(col.ctx, itemReactive.lens(col.path as Optic<Any?, Any?>), module).invoke(
-                                sizeConstraints(width = col.columnWidth(module).rem).padded
-                            )
-                        }
-
-                        if (linkTo != null) {
-                            card.unpadded.link {
-                                rowContent()
-                                ::to { linkTo(itemReactive()) }
-                            }
-                        } else if (action != null) {
-                            card.unpadded.button {
-                                rowContent()
-                                onClick { action(itemReactive()) }
-                            }
-                        } else {
-                            card.unpadded.rowContent()
-                        }
-                    }
-                }
-                // by Claude - unwrap double-nested reactive
-                centered.shownWhen { items()().isEmpty() }.subtext("No items")
+                    },
+                    elementRenderers = module.selectAll(col.ctx)
+                )
+            }
+            button {
+                centered.icon(Icon.close.copy(width = 1.rem, height = 1.rem), "Remove Column")
+                onClick { columns set (columns() - col) }
             }
         }
     }
+
+    val addColumn = TableColumn<T>(name = { "" }, sizing = TableColumn.Sizing.Fixed(3.rem), header = {
+        button {
+            centered.icon(Icon.add.copy(width = 1.rem, height = 1.rem), "Add Column")
+            onClick {
+                context.dialog { closer ->
+                    col {
+                        h3("Columns")
+                        val search = Signal("")
+                        fieldTheme.textInput {
+                            hint = "Search fields"
+                            content bind search
+                        }
+                        // A ceiling rather than a fixed height, so a short list doesn't leave a gap
+                        // and a long one scrolls instead of running out of the dialog.
+                        sizeConstraints(maxHeight = 30.rem, minWidth = 16.rem).scrolling.col {
+                            (properties as Array<Field<T, *>>)
+                                .walkDataClassPathsLimitedRecursion(innerSerializer)
+                                .forEach { path ->
+                                    val name = path.fields.joinToString(" - ") { it.displayName }
+                                    shownWhen { name.contains(search(), ignoreCase = true) }.toggleButton {
+                                        text(name)
+                                        checked bind columns.contains(ColumnInfo(path, module))
+                                    }
+                                }
+                        }
+                        button {
+                            centered.text("Close")
+                            onClick { closer() }
+                        }
+                    }
+                }
+            }
+        }
+    }, render = {})
+
+    val tableColumns = remember {
+        columns().map { col ->
+            val plain = col.tableColumn(module)
+            TableColumn(name = plain.name, sizing = plain.sizing, header = { headerControls(col, plain.name) }, render = plain.render)
+        } + extraColumns + addColumn
+    }
+
+    val rowContainer: TableRowContainer<T> = when {
+        linkTo != null -> com.lightningkite.kiteui.views.l2.linkTo { linkTo(it)() }
+        action != null -> { item -> button { onClick { action(item()) } } }
+        else -> { _ -> this }
+    }
+    tableRecycler(
+        data = remember { items()() },
+        id = { (it as? HasId<*>)?._id ?: it },
+        columns = tableColumns,
+        rowContainer = rowContainer,
+        onLastVisible = { index ->
+            val list = items.state.raw as? LimitReactiveList<T>
+            if (list != null && list.limit < index + 50) list.limit = index + 100
+        },
+    )
 }
 
 public fun FormModule.registerTable() {

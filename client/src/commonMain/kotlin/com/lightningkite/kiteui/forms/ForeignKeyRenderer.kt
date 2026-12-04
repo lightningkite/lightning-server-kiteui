@@ -19,6 +19,7 @@ import com.lightningkite.reactive.core.remember
 import com.lightningkite.services.data.serialNameFQN
 import com.lightningkite.services.database.*
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.descriptors.StructureKind
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -56,6 +57,8 @@ public object ForeignKeyRenderer : Renderer<Any?> {
         // Only match if we have a @References annotation (on field or type) and typeInfo is available
         val anno = context.getReferencesAnno() ?: return -1f
         if (context.hasAnnotation(IS_PRIMARY_KEY_FQN)) return -1f
+        // On a collection the reference describes each element, which the collection's renderer picks a key for.
+        if (context.serializer.descriptor.kind == StructureKind.LIST) return -1f
 
         val typeName = anno.values["references"]
             ?.let { it as? SerializableAnnotationValue.ClassValue }

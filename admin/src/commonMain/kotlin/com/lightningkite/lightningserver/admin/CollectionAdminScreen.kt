@@ -368,7 +368,7 @@ class CollectionAdminPage(val collectionName: String) : Page {
             "$count " + (if (count == 1) mc.serializer.displayName else mc.serializer.displayName.pluralize()).lowercase()
 
         private fun ViewWriter.renderSummary() {
-            row {
+            rowWrapping {
                 centered.subtext {
                     val itemCount = rememberSuspending {
                         val q = query.invoke()

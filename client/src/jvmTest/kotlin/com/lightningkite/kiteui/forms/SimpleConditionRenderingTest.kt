@@ -1,5 +1,8 @@
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.kiteui.navigation.PageNavigator
+import com.lightningkite.kiteui.navigation.Routes
+import com.lightningkite.kiteui.navigation.pageNavigator
 import com.lightningkite.kiteui.testing.UiTestScope
 import com.lightningkite.kiteui.testing.uiTest
 import com.lightningkite.reactive.core.Signal
@@ -7,6 +10,7 @@ import com.lightningkite.services.database.Condition
 import com.lightningkite.services.database.contains
 import com.lightningkite.services.database.eq
 import com.lightningkite.services.database.gte
+import com.lightningkite.services.database.inside
 import com.lightningkite.services.database.lte
 import com.lightningkite.services.database.or
 import kotlinx.serialization.builtins.serializer
@@ -14,6 +18,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.uuid.Uuid
+import kotlinx.coroutines.delay
 
 class SimpleConditionRenderingTest {
     private val module = FormModule().apply { defaults() }
@@ -85,6 +91,48 @@ class SimpleConditionRenderingTest {
             val expected = Condition.And(listOf(Condition<FilterTestRecord> { it.bib gte 0 }))
             waitFor(description = "a bib filter to be added") { condition.value == expected }
             waitFor(description = "the new row to show") { snapshot().contains("\"at least\"") }
+        }
+    }
+
+    @Test
+    fun aFieldWithNoDefaultAddsNoFilterAndDoesNotThrow() {
+        val condition = Signal<Condition<FilterTestEntry>>(Condition.Always)
+        uiTest(content = { form(module, condition) }) {
+            click(findClickable("Add filter").first().path)
+            waitFor(description = "the field list to open") { findClickable("Bib").isNotEmpty() }
+            click(findClickable("Bib").first().path)
+            waitFor(description = "the field list to close") { findClickable("Bib").isEmpty() }
+            assertEquals(Condition.Always, condition.value)
+            // Other fields still work.  A button ignores a second click within 500ms of its first.
+            delay(600)
+            click(findClickable("Add filter").first().path)
+            waitFor(description = "the field list to reopen") { findClickable("Name").isNotEmpty() }
+            click(findClickable("Name").first().path)
+            waitFor(description = "a name filter to be added") { condition.value != Condition.Always }
+        }
+    }
+
+    @Test
+    fun isOneOfOnAReferenceUsesReferencePickers() {
+        val captain = Uuid.random()
+        val module = FormModule().apply {
+            defaults()
+            typeInfo = { name ->
+                if (name == FkTestUser.serializer().descriptor.serialName) TypeInfo(
+                    FkTestUser.serializer(),
+                    cache = { error("cache not exercised") },
+                    page = { null },
+                    renderToString = { "Captain $it" },
+                ) else null
+            }
+        }
+        val condition = Signal<Condition<RefTestTeam>>(Condition.And(listOf(Condition { it.captain inside setOf(captain) })))
+        uiTest(content = {
+            // The picker links to the picked record, and a link needs a navigator to render.
+            context.pageNavigator = PageNavigator { Routes(parsers = emptyList(), renderers = emptyMap()) }
+            form(module, condition)
+        }) {
+            waitFor(description = "the picker to name the captain") { snapshot().contains("Captain $captain") }
         }
     }
 

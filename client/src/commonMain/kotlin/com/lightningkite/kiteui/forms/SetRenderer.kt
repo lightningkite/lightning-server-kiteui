@@ -49,7 +49,7 @@ public object SetRenderer : Renderer<Set<Any?>> {
     @Suppress("UNCHECKED_CAST")
     override fun form(context: RenderContext<Set<Any?>>, value: MutableReactive<Set<Any?>>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         val elementSerializer = context.serializer.listElement() as KSerializer<Any?>
-        val elementContext = RenderContext(elementSerializer)
+        val elementContext = context.elementContext(elementSerializer)
 
         // Get all compatible renderers for element type - by Claude
         val elementRenderers = module.selectAll(elementContext)
@@ -110,7 +110,7 @@ public object SetRenderer : Renderer<Set<Any?>> {
     @Suppress("UNCHECKED_CAST")
     override fun view(context: RenderContext<Set<Any?>>, value: Reactive<Set<Any?>>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         val elementSerializer = context.serializer.listElement() as KSerializer<Any?>
-        val elementContext = RenderContext(elementSerializer)
+        val elementContext = context.elementContext(elementSerializer)
 
         // Get all compatible renderers for element type - by Claude
         val elementRenderers = module.selectAll(elementContext)

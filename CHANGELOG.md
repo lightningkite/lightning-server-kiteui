@@ -19,6 +19,14 @@
 - **Added `SimpleConditionRenderer`**, now the default editor for a `Condition<T>` on a data class (`ConditionRenderer`, "Fill In The Blank", remains the alternative and the editor for other types). It shows the condition as a list of filters, one row each: a field (nested ones included, indexed fields offered first), an operator for the field's type (text: contains / is; enums, booleans, IDs: is / is one of; numbers and dates: at least / at most / is; lists: contains; nullable fields also is set / is not set) and a value edited with the field's normal renderer. Parts it can't express (an `Or`, `Not`, regex, …) show read-only with a remove button and are otherwise never changed. Registered by `registerCondition()`.
 - **Added `conditionChips(condition)`**: each part of a condition as a removable chip, worded with `friendly()`.
 - Admin: the filter menu has its own Simple / Advanced switch, remembered for the session, and the summary under the toolbar shows the filter as chips.
+- **`renderTable` is now built on KiteUI's `tableRecycler`.** It keeps reordering by dragging headers, removing and adding columns, renderer switching, paging a `LimitReactiveList` as you scroll, the empty state and row links/actions. Each column is as wide as its renderer's `columnWidth`, so a wide table scrolls sideways. Narrower than 40rem the rows stack as label/value pairs, and the column controls, which live in the header, are not shown.
+- **`renderTable` is now an extension on `ElementWriter.CanAddTheme`** (was `CanAddScrolling`; breaking): the table applies its own theme and scrolling, so it can't follow a scrolling modifier.
+- **Added `renderTable(extraColumns = ...)`**: computed `TableColumn`s shown after the data columns.
+- **Added `ColumnInfo.tableColumn(module)`**: a column as a KiteUI `TableColumn`, rendered with the renderer's `cellView`.
+- **Adding a simple filter never throws**: on a field whose type has no default value it logs a warning and adds no row.
+- **"Is one of" on a reference field picks references.** Set, List and horizontal-list editors pass the field's `@References`/`@MultipleReferences` on to their elements (other field annotations, like `@MaxSize`, still describe the collection), and `ForeignKeyRenderer` no longer claims a collection itself, so a `@MultipleReferences` list is now a list of reference pickers.
+- **`conditionChips` wraps** onto more lines instead of overflowing; so does the admin's summary line.
+- Demo: a `StaffMember` model whose salary is masked from non-admins, whose badge can never change, and which non-admins may edit only for themselves.
 
 ### Networking
 

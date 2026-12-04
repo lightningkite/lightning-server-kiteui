@@ -24,6 +24,7 @@ import com.lightningkite.services.database.or
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlin.jvm.JvmInline
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -46,6 +47,20 @@ data class FilterTestRecord(
     val score: Int? = null,
     val address: FieldsTestAddress? = null,
     val home: FieldsTestAddress = FieldsTestAddress(),
+) : HasId<Uuid>
+
+/** A bib can't be zero, so a filter on it has no zero default to start from. */
+@Serializable
+@JvmInline
+value class FilterTestBib(val number: Int) {
+    init { require(number > 0) { "Bibs start at 1" } }
+}
+
+@Queryable
+data class FilterTestEntry(
+    override val _id: Uuid = Uuid.random(),
+    val name: String = "",
+    val bib: FilterTestBib = FilterTestBib(1),
 ) : HasId<Uuid>
 
 @Suppress("UNCHECKED_CAST")

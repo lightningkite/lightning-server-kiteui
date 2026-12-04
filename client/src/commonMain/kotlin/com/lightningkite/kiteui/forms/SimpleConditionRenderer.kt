@@ -123,9 +123,15 @@ public object SimpleConditionRenderer : Renderer<Condition<Any?>> {
                             shownWhen { label.contains(search(), ignoreCase = true) }.button {
                                 text(label)
                                 onClick {
-                                    val operator = path.serializer.filterOperators().first()
-                                    parts set (parts() + FilterRow(path, operator, path.defaultValue(operator)).toCondition())
                                     picking.value = false
+                                    val operator = path.serializer.filterOperators().first()
+                                    val startingValue = try {
+                                        path.defaultValue(operator)
+                                    } catch (e: Exception) {
+                                        println("WARN: Can't filter on ${type.descriptor.serialName}.${path.fields.joinToString(".") { it.name }}: no default ${operator.label} value to start from. $e")
+                                        return@onClick
+                                    }
+                                    parts set (parts() + FilterRow(path, operator, startingValue).toCondition())
                                 }
                             }
                         }
@@ -164,10 +170,10 @@ public object SimpleConditionRenderer : Renderer<Condition<Any?>> {
     }
 }
 
-/** Each part of an And as a removable chip, worded with friendly(). */
+/** Each part of an And as a removable chip, worded with friendly(), wrapping onto more lines as needed. */
 public fun <T> ElementWriter.CanAddTheme.conditionChips(condition: MutableReactive<Condition<T>>) {
     val parts = condition.lens(get = { it.parts() }, set = { it.joined() })
-    rowOf(parts) { part ->
+    renderListIn(ElementWriter::rowWrapping, parts) { part ->
         card.row {
             gap = 0.25.rem
             centered.text { ::content { part().friendly() } }

@@ -60,4 +60,11 @@ public data class RenderContext<T>(
         annotation(fqn)?.values?.get(param)?.let { it as? SerializableAnnotationValue.BooleanValue }?.value
 }
 
+/**
+ * The context for one element of this collection.  A reference on a collection field says what each element points
+ * at, so it carries over; every other field annotation (@MaxSize, @Description, ...) describes the collection and stays.
+ */
+internal fun RenderContext<*>.elementContext(elementSerializer: KSerializer<Any?>): RenderContext<Any?> =
+    RenderContext(elementSerializer, fieldAnnotations.filter { it.fqn == Annotations.References || it.fqn == Annotations.MultipleReferences })
+
 public class FieldLocation<R>(public val record: Reactive<R>, public val path: Optic<R, *>)

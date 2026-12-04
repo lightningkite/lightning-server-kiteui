@@ -83,6 +83,7 @@ object Server : ServerBuilder() {
     val fcmTokens = path.path("fcmTokens") module FcmTokenEndpoints
     val race = path.path("race") module RaceEndpoints
     val documents = path.path("documents") module DocumentEndpoints
+    val staffMembers = path.path("staff-members") module StaffMemberEndpoints
 
     val multiplex = path.path("multiplex") bind MultiplexWebSocketHandler()
     val base = path bind QueryParamWebSocketHandler()
