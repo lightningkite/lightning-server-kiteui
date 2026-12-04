@@ -11,6 +11,8 @@ import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.Constant
 import com.lightningkite.services.data.nowLocal
+import com.lightningkite.optics.lensWithBuffer
+import com.lightningkite.reactive.lensing.validation.validated
 import kotlinx.datetime.*
 import kotlin.time.Instant
 
@@ -24,16 +26,15 @@ public object InstantRenderer : Renderer<Instant> {
         value: MutableReactive<Instant>,
         module: FormModule
     ): ElementWriter.CanAddTheme.() -> Unit = {
+        val typed = value.validated().lensWithBuffer<Instant, LocalDateTime?>(
+            read = { it.toLocalDateTime(TimeZone.currentSystemDefault()) },
+            build = { it?.toInstant(TimeZone.currentSystemDefault()) ?: throw IllegalArgumentException("Enter a date and time") },
+        )
         fieldTheme.unpadded.row {
-            expanding.padded.localDateTimeField {
-                content bind value.lens(
-                    get = { it.toLocalDateTime(TimeZone.currentSystemDefault()) },
-                    modify = { old, new -> new?.toInstant(TimeZone.currentSystemDefault()) ?: old }
-                )
-            }
+            expanding.padded.localDateTimeField { content bind typed }
             padded.button {
                 centered.text("Now")
-                action = Action("Now") { value set kotlin.time.Clock.System.now() }
+                action = Action("Now") { typed set kotlin.time.Clock.System.nowLocal().dateTime }
             }
         }
     }
@@ -102,16 +103,15 @@ public object LocalDateTimeRenderer : Renderer<LocalDateTime> {
         value: MutableReactive<LocalDateTime>,
         module: FormModule
     ): ElementWriter.CanAddTheme.() -> Unit = {
+        val typed = value.validated().lensWithBuffer<LocalDateTime, LocalDateTime?>(
+            read = { it },
+            build = { it ?: throw IllegalArgumentException("Enter a date and time") },
+        )
         fieldTheme.unpadded.row {
-            expanding.padded.localDateTimeField {
-                content bind value.lens(
-                    get = { it },
-                    modify = { old, new -> new ?: old }
-                )
-            }
+            expanding.padded.localDateTimeField { content bind typed }
             padded.button {
                 centered.text("Now")
-                action = Action("Now") { value set kotlin.time.Clock.System.nowLocal().dateTime }
+                action = Action("Now") { typed set kotlin.time.Clock.System.nowLocal().dateTime }
             }
         }
     }
@@ -175,16 +175,15 @@ public object LocalDateRenderer : Renderer<LocalDate> {
         value: MutableReactive<LocalDate>,
         module: FormModule
     ): ElementWriter.CanAddTheme.() -> Unit = {
+        val typed = value.validated().lensWithBuffer<LocalDate, LocalDate?>(
+            read = { it },
+            build = { it ?: throw IllegalArgumentException("Enter a date") },
+        )
         fieldTheme.unpadded.row {
-            expanding.padded.localDateField {
-                content bind value.lens(
-                    get = { it },
-                    modify = { old, new -> new ?: old }
-                )
-            }
+            expanding.padded.localDateField { content bind typed }
             padded.button {
                 centered.text("Today")
-                action = Action("Today") { value set kotlin.time.Clock.System.nowLocal().date }
+                action = Action("Today") { typed set kotlin.time.Clock.System.nowLocal().date }
             }
         }
     }
@@ -248,16 +247,15 @@ public object LocalTimeRenderer : Renderer<LocalTime> {
         value: MutableReactive<LocalTime>,
         module: FormModule
     ): ElementWriter.CanAddTheme.() -> Unit = {
+        val typed = value.validated().lensWithBuffer<LocalTime, LocalTime?>(
+            read = { it },
+            build = { it ?: throw IllegalArgumentException("Enter a time") },
+        )
         fieldTheme.unpadded.row {
-            expanding.padded.localTimeField {
-                content bind value.lens(
-                    get = { it },
-                    modify = { old, new -> new ?: old }
-                )
-            }
+            expanding.padded.localTimeField { content bind typed }
             padded.button {
                 centered.text("Now")
-                action = Action("Now") { value set kotlin.time.Clock.System.nowLocal().time }
+                action = Action("Now") { typed set kotlin.time.Clock.System.nowLocal().time }
             }
         }
     }

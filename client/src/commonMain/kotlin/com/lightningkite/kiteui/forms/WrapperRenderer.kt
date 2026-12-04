@@ -2,6 +2,7 @@
 
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.reactive.lensing.validation.IssueTracking
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
@@ -94,7 +95,7 @@ public object WrapperRenderer : Renderer<Any> {
         module: FormModule,
         label: String,
         description: String?
-    ): ElementWriter.CanAddTheme.() -> Unit = { fieldWithoutBorder(label, description) { form(context, value, module)() } }
+    ): ElementWriter.CanAddTheme.() -> Unit = { fieldWithoutBorder(label, description, validate = value as? IssueTracking) { form(context, value, module)() } }
 
     override fun labeledView(
         context: RenderContext<Any>,

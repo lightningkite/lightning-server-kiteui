@@ -2,6 +2,7 @@
 
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.reactive.lensing.validation.IssueTracking
 import com.lightningkite.kiteui.models.Icon
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.*
@@ -156,7 +157,7 @@ public object SimpleConditionRenderer : Renderer<Condition<Any?>> {
         label: String,
         description: String?
     ): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldWithoutBorder(label, description) { form(context, value, module)() }
+        fieldWithoutBorder(label, description, validate = value as? IssueTracking) { form(context, value, module)() }
     }
 
     override fun labeledView(
@@ -173,7 +174,14 @@ public object SimpleConditionRenderer : Renderer<Condition<Any?>> {
 /** Each part of an And as a removable chip, worded with friendly(), wrapping onto more lines as needed. */
 public fun <T> ElementWriter.CanAddTheme.conditionChips(condition: MutableReactive<Condition<T>>) {
     val parts = condition.lens(get = { it.parts() }, set = { it.joined() })
-    renderListIn(ElementWriter::rowWrapping, parts) { part ->
+    // Hidden while empty, so it leaves no gap in the row it sits in.
+    val chipRow: ElementWriter.(RowWrapping.() -> Unit) -> RowWrapping = { setup ->
+        rowWrapping {
+            ::shown { parts().isNotEmpty() }
+            setup()
+        }
+    }
+    renderListIn(chipRow, parts) { part ->
         card.row {
             gap = 0.25.rem
             centered.text { ::content { part().friendly() } }

@@ -30,3 +30,18 @@ public fun <T> ModelPermissions<T>.fieldVisibility(saved: T?, path: AnyOptic<T>)
     if (updateRestrictions.mode == UpdateRestrictions.Mode.Whitelist && !whitelisted) return FieldVisibility.READ
     return FieldVisibility.EDIT
 }
+
+/**
+ * Why the server would refuse saving [edited]'s value at [path] over [saved]: the [UpdateRestrictions.Part.limitedTo]
+ * of rules on the field or a field containing it that [edited] doesn't meet.  Null when it would accept it, including
+ * when the value is unchanged, since a save sends only what changed.
+ */
+internal fun <T> ModelPermissions<T>.limitedToIssue(saved: T, edited: T, path: AnyOptic<T>): String? {
+    if (path.get(saved) == path.get(edited)) return null
+    val fields = path.fields
+    val broken = updateRestrictions.fields.filter { rule ->
+        fields.take(rule.property.fields.size) == rule.property.fields && !rule.limitedTo(edited)
+    }
+    if (broken.isEmpty()) return null
+    return "Must be: " + broken.joinToString(" and ") { it.limitedTo.friendly() }
+}

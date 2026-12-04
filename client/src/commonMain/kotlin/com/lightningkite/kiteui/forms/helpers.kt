@@ -15,6 +15,11 @@ import com.lightningkite.kiteui.views.direct.icon
 import com.lightningkite.kiteui.views.l2.LabelGapSemantic
 import com.lightningkite.kiteui.views.l2.LabelSemantic
 import com.lightningkite.kiteui.views.themed
+import com.lightningkite.kiteui.views.l2.submitAttempted
+import com.lightningkite.kiteui.reactive.issueText
+import com.lightningkite.reactive.context.invoke
+import com.lightningkite.reactive.lensing.validation.IssueTracking
+import com.lightningkite.reactive.lensing.validation.issues
 import com.lightningkite.reactive.core.Constant
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
@@ -26,10 +31,11 @@ import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.InvocationKind
 import kotlin.contracts.contract
 
-// by Claude
+/** A label over [content], drawn without an input's border, and [validate]'s issues under it once the form is submitted. */
 @OptIn(ExperimentalContracts::class)
-internal inline fun ElementWriter.fieldWithoutBorder(label: String, description: String? = null, content: ViewWriter.() -> Unit) {
+internal inline fun ElementWriter.fieldWithoutBorder(label: String, description: String? = null, validate: IssueTracking? = null, content: ViewWriter.() -> Unit) {
     contract { callsInPlace(content, InvocationKind.EXACTLY_ONCE) }
+    val submitAttempted = context.submitAttempted
     col {
         themeChoice += LabelGapSemantic
         row {
@@ -40,6 +46,7 @@ internal inline fun ElementWriter.fieldWithoutBorder(label: String, description:
             }
         }
         content()
+        if (validate != null) issueText(validate.issues, shownWhen = { submitAttempted() })
         errorText()
     }
 }

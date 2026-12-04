@@ -85,6 +85,12 @@ import com.lightningkite.kiteui.forms.displayName
 import com.lightningkite.kiteui.forms.labeledForm
 import com.lightningkite.kiteui.views.card
 import com.lightningkite.kiteui.views.l2.toast
+import com.lightningkite.kiteui.views.l2.submitAttempted
+import com.lightningkite.kiteui.views.themed
+import com.lightningkite.kiteui.models.ErrorSemantic
+import com.lightningkite.reactive.context.awaitOnce
+import com.lightningkite.reactive.lensing.validation.issues
+import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.kiteui.navigation.*
 import com.lightningkite.kiteui.views.ElementWriter
 
@@ -118,6 +124,7 @@ class NewItemAdminPage(val collectionName: String) : Page {
     private val mc = remember { mcOrNull()!! }
 
     override fun ElementWriter.CanAddTheme.render() {
+        context.submitAttempted = Signal(false)
         col {
             reactive {
                 clearChildren()
@@ -138,6 +145,7 @@ class NewItemAdminPage(val collectionName: String) : Page {
     }
 
     private fun RowOrCol.renderContent() {
+        val submitAttempted = context.submitAttempted
         val item = asyncReactive {
             val coerceCondition = conditionString.value?.let {
                 try {
@@ -153,7 +161,7 @@ class NewItemAdminPage(val collectionName: String) : Page {
                     mc().serializer.default().coerce(coerceCondition)
                 }
             )
-        }.flatten()
+        }.flatten().validated()
         scrolling.col {
             card.col {
                 reactive {
@@ -161,7 +169,10 @@ class NewItemAdminPage(val collectionName: String) : Page {
                     val forms = adminFormModuleCreate()
                     val mc = mc()
                     labeledForm(forms, mc.serializer, item, "New ${mc.serializer.displayName}")
-                    atEnd.row {
+                    shownWhen { submitAttempted() && item.issues().isNotEmpty() }.themed(ErrorSemantic).text {
+                        ::content { item.issues().joinToString("\n") { it.description } }
+                    }
+                    atEnd.rowWrapping {
                         card.button {
                             text("Cancel")
                             onClick { pageNavigator.replace(CollectionAdminPage(collectionName)) }
@@ -169,6 +180,8 @@ class NewItemAdminPage(val collectionName: String) : Page {
                         important.button {
                             text("Create")
                             onClick {
+                                submitAttempted.value = true
+                                if (item.issues.awaitOnce().isNotEmpty()) return@onClick
                                 // add() throws on failure, which is shown to the user; insert()!! crashed.
                                 val created = mc.insert(item())
                                 context.toast("${mc.serializer.displayName} created")

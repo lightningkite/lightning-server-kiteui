@@ -27,6 +27,16 @@
 - **"Is one of" on a reference field picks references.** Set, List and horizontal-list editors pass the field's `@References`/`@MultipleReferences` on to their elements (other field annotations, like `@MaxSize`, still describe the collection), and `ForeignKeyRenderer` no longer claims a collection itself, so a `@MultipleReferences` list is now a list of reference pickers.
 - **`conditionChips` wraps** onto more lines instead of overflowing; so does the admin's summary line.
 - Demo: a `StaffMember` model whose salary is masked from non-admins, whose badge can never change, and which non-admins may edit only for themselves.
+- **Fields report validation issues.** Each field `field`/`fields` edits reports on its own `MutableValidated` node what the new **`FormModule.validators`** (`AnnotationValidators`, checking `@MaxLength`, `@MaxSize`, `@IntegerRange`, `@FloatRange` and `@ExpectedPattern`) find wrong with it, and, for a saved record, why its permissions' `updateRestrictions` `limitedTo` would refuse the new value ("Must be: salary >= 0"). Each issue's `description` starts with the field's label. Issues are reported only while the editor is shown, and are recalculated as you type without rebuilding the editor.
+- **`Renderer.labeledForm`'s default shows the value's issues** when it is a `MutableValidated`, using KiteUI's `field(label, validate)`: under the input once the form's `context.submitAttempted` is `true`. The other labeled editors (nullable, reference, value-class) show them the same way. A plain `MutableReactive`, as the `form(module, serializer, value)` helpers take, shows no issues unless you make it validated.
+- **Number, date, time, ID, email and phone editors report text they can't read** ("Enter a whole number", "Enter a date", "Not a valid ID", …) instead of silently keeping the last value. `lensWithBuffer`'s issue now leaves the form along with the editor that made it.
+- **A saved record's `_id` is read-only** (breaking for forms that edited it); set the new **`FormModule.savedIdsEditable`** to allow it. A new record's ID stays editable.
+- **A read-only field shows its value as plain text** under its label, not inside an input's border.
+- **Number views are formatted as their inputs are** (`64,000`), in tables and read-only fields alike.
+- **Table cells are empty where the row's permissions mask the field**, rather than showing the server's placeholder.
+- **`conditionChips` takes no room when there are no chips.**
+- Admin: Save, Create, and an item action's Run stay enabled; clicking them with issues shows each field's issue under it and a list above the buttons, and sends nothing. The ID of an existing record is read-only unless "Edit Unrecommended Fields" is on, which keeps "Re-create and Delete" reachable. The detail page's buttons wrap on narrow screens.
+- Demo: `StaffMember.name` has a `@MaxLength(30)` and a salary must be at least zero.
 
 ### Networking
 

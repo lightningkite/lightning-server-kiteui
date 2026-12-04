@@ -1,8 +1,20 @@
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.kiteui.models.Icon
+import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.ElementWriter
+import com.lightningkite.kiteui.views.direct.col
+import com.lightningkite.kiteui.views.direct.icon
+import com.lightningkite.kiteui.views.direct.row
+import com.lightningkite.kiteui.views.direct.text
+import com.lightningkite.kiteui.views.direct.textPopover
+import com.lightningkite.kiteui.views.l2.LabelGapSemantic
+import com.lightningkite.kiteui.views.l2.LabelSemantic
+import com.lightningkite.kiteui.views.l2.field
+import com.lightningkite.kiteui.views.themed
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
+import com.lightningkite.reactive.lensing.validation.IssueTracking
 
 /**
  * Renders values of type [T] in various modes: form, view, and cell variants.
@@ -143,6 +155,8 @@ public interface Renderer<T> {
      *
      * Default uses standard field() layout (label above, control below).
      * If description is provided, shows an info icon that displays the description on click.
+     * When [value] tracks issues, they show under the control once the user has tried to submit the form
+     * (KiteUI's `field(label, validate)`).
      * Override for types that prefer different layouts (e.g., Boolean as inline row).
      *
      * @param context Type and annotation information
@@ -161,13 +175,25 @@ public interface Renderer<T> {
         label: String,
         description: String? = context.description
     ): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldWithDescription(label, description) { form(context, value, module)() }
+        when {
+            value !is IssueTracking -> fieldWithDescription(label, description) { form(context, value, module)() }
+            description == null -> field(label, validate = value) { form(context, value, module)() }
+            else -> col {
+                themeChoice += LabelGapSemantic
+                row {
+                    gap = 0.25.rem
+                    themed(LabelSemantic).text(label)
+                    textPopover(description).icon(Icon.info.resize(1.rem), "Info")
+                }
+                field(validate = value) { form(context, value, module)() }
+            }
+        }
     }
 
     /**
      * Render a read-only view with its label.
      *
-     * Default uses standard field() layout (label above, content below).
+     * Default shows the label above the value as plain text, without an input's border.
      * If description is provided, shows an info icon that displays the description on click.
      * Override for types that prefer different layouts.
      *
@@ -187,7 +213,7 @@ public interface Renderer<T> {
         label: String,
         description: String? = context.description
     ): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldWithDescription(label, description) { view(context, value, module)() }
+        fieldWithoutBorder(label, description) { view(context, value, module)() }
     }
 }
 

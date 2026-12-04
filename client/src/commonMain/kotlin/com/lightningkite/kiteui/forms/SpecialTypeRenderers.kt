@@ -1,5 +1,6 @@
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.reactive.lensing.validation.IssueTracking
 import com.lightningkite.kiteui.models.Align
 import com.lightningkite.services.data.Acceleration
 import com.lightningkite.services.data.Area
@@ -23,7 +24,6 @@ import com.lightningkite.kiteui.views.centered
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.kiteui.views.fieldTheme
-import com.lightningkite.kiteui.views.l2.errorText
 import com.lightningkite.kiteui.views.direct.icon
 import com.lightningkite.reactive.context.reactive
 import com.lightningkite.reactive.core.Constant
@@ -35,8 +35,10 @@ import com.lightningkite.reactive.extensions.commaString
 import com.lightningkite.services.data.Cents
 import com.lightningkite.services.data.Cents.Companion.cents
 import com.lightningkite.services.data.Cents.Companion.dollars
-import com.lightningkite.services.data.toEmailAddress
 import com.lightningkite.services.data.toPhoneNumber
+import com.lightningkite.optics.asString
+import com.lightningkite.optics.lensWithBuffer
+import com.lightningkite.reactive.lensing.validation.validated
 import kotlin.collections.listOf
 import kotlin.math.abs
 import kotlin.math.floor
@@ -51,22 +53,15 @@ import kotlin.uuid.Uuid
 public object UuidRenderer : Renderer<Uuid> {
     override val name: String = "Uuid"  // by Claude
     override fun form(context: RenderContext<Uuid>, value: MutableReactive<Uuid>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
+        val typed = value.validated().lensWithBuffer(
+            read = { it.toString() },
+            build = { Uuid.parseOrNull(it.trim()) ?: throw IllegalArgumentException("Not a valid ID") },
+        )
         row {
-            expanding.textInput {
-                content bind value.lens(
-                    get = { it.toString() },
-                    modify = { old, new ->
-                        try {
-                            Uuid.parse(new)
-                        } catch (e: Exception) {
-                            old
-                        }
-                    }
-                )
-            }
+            expanding.textInput { content bind typed }
             button {
                 icon(Icon.sync, "Regenerate")
-                onClick { value set Uuid.random() }
+                onClick { typed set Uuid.random().toString() }
             }
         }
     }
@@ -83,15 +78,7 @@ public object UuidRenderer : Renderer<Uuid> {
 public object EmailAddressRenderer : Renderer<EmailAddress> {
     override val name: String = "Email"  // by Claude
     override fun form(context: RenderContext<EmailAddress>, value: MutableReactive<EmailAddress>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        col {
-            textInput {
-                content bind value.lens(
-                    get = { it.raw },
-                    set = { it.toEmailAddress() }
-                )
-            }
-            errorText()
-        }
+        textInput { content bind value.validated().asString() }
     }
 
     override fun view(context: RenderContext<EmailAddress>, value: Reactive<EmailAddress>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
@@ -121,15 +108,8 @@ public object EmailAddressRenderer : Renderer<EmailAddress> {
 public object PhoneNumberRenderer : Renderer<PhoneNumber> {
     override val name: String = "Phone"  // by Claude
     override fun form(context: RenderContext<PhoneNumber>, value: MutableReactive<PhoneNumber>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        col {
-            textInput {
-                content bind value.lens(
-                    get = { it.raw },
-                    set = { it.toPhoneNumber() }
-                )
-            }
-            errorText()
-        }
+        // Not asString(), which shows only the last ten digits and so would drop a non-US country code.
+        textInput { content bind value.validated().lensWithBuffer(read = { it.raw }, build = { it.toPhoneNumber() }) }
     }
 
     override fun view(context: RenderContext<PhoneNumber>, value: Reactive<PhoneNumber>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
@@ -190,7 +170,7 @@ public object GeoCoordinateRenderer : Renderer<GeoCoordinate> {
         label: String,
         description: String?
     ): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldWithoutBorder(label, description) { form(context, value, module)() }
+        fieldWithoutBorder(label, description, validate = value as? IssueTracking) { form(context, value, module)() }
     }
 
     override fun labeledView(

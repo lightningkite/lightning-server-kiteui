@@ -160,12 +160,13 @@ data class Document(
 
 /**
  * Demonstrates field-level permissions in the admin (see StaffMemberEndpoints): non-admins see every staff member
- * but not their salary, may edit only their own record, and nobody can change a badge once issued.
+ * but not their salary, may edit only their own record, and nobody can change a badge once issued.  The form checks
+ * the name's length and that a salary isn't set below zero.
  */
 @Queryable
 data class StaffMember(
     override val _id: Uuid = Uuid.random(),
-    val name: String = "",
+    @MaxLength(30) val name: String = "",
     val badge: String = "",
     val salary: Int = 0,
     @References(User::class) val user: Uuid? = null,

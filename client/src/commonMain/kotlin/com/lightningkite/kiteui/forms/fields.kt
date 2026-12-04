@@ -8,10 +8,16 @@ import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.optics.lens
 import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.core.Reactive
+import com.lightningkite.reactive.lensing.validation.Issue
 import com.lightningkite.reactive.lensing.validation.MutableValidated
+import com.lightningkite.reactive.lensing.validation.auditReactive
+import com.lightningkite.services.database.VirtualInstance
+import com.lightningkite.services.database.optics.AnyOptic
 import com.lightningkite.services.database.optics.Field
 import com.lightningkite.services.database.optics.Optic
+import com.lightningkite.services.database.validation.AnnotationValidators
 import kotlinx.serialization.InternalSerializationApi
+import kotlinx.serialization.KSerializer
 
 /** One labeled field: an editor when editable, a view when read-only, nothing when hidden. */
 context(form: FormModule)
@@ -77,15 +83,49 @@ private fun FormModule.visibilityAt(location: FieldLocation<*>): Reactive<FieldV
     return visibility(typed.record, typed.path)
 }
 
+@Suppress("UNCHECKED_CAST")
+private fun FormModule.limitedToIssueAt(location: FieldLocation<*>): Reactive<String?> {
+    val typed = location as FieldLocation<Any?>
+    return limitedToIssueAt(typed.record, typed.path)
+}
+
+/** The serializer of the type [record] is, which declares this path's first field and so its annotations. */
+@OptIn(InternalSerializationApi::class)
+@Suppress("UNCHECKED_CAST")
+private fun <T> Optic<T, *>.ownerSerializer(record: T): KSerializer<T>? =
+    ((fields.firstOrNull() as? Field.Generated<*, *>)?.parent ?: (record as? VirtualInstance)?.type) as KSerializer<T>?
+
+/**
+ * The issue [AnnotationValidators.validateSkipSuspending] reported at [path], or at an element of the collection
+ * [path] is.  Issues further inside belong to the fields there, which report them themselves.
+ */
+internal fun Map<String, String>.issueFor(path: AnyOptic<*>): String? {
+    val key = path.fields.joinToString(".") { it.name }
+    return this[key] ?: entries.firstOrNull { (at, _) -> at.startsWith("$key.") && at.removePrefix("$key.").all { it.isDigit() } }?.value
+}
+
+/**
+ * Edits [field] of [on], reporting on its node, while the editor is shown, what [FormModule.validators] find wrong with
+ * it and why its permissions' update restrictions would refuse it.
+ */
 internal fun <T> ElementWriter.CanAddTheme.editableField(form: FormModule, on: MutableValidated<T>, field: FormField<T>) {
     @Suppress("UNCHECKED_CAST")
     val value = on.lens(field.path as Optic<T, Any?>)
     val visibility = form.visibilityAt(field.location)
+    val limitedToIssue = form.limitedToIssueAt(field.location)
+    // One audit for both: an audit's issue is seen above it, not by the audits and lenses made from it.
+    val checked = value.auditReactive(checkForSetOnIssue = false) {
+        val record = on()
+        val annotationIssue = field.path.ownerSerializer(record)?.let { form.annotationIssues(it, record).issueFor(field.path) }
+        val problems = listOfNotNull(annotationIssue, limitedToIssue())
+        if (problems.isEmpty()) null
+        else Issue(problems.joinToString("\n"), "${field.label}: ${problems.joinToString("; ")}")
+    }
     swapView {
         ::shown { visibility() != FieldVisibility.HIDDEN }
         swapping(current = { visibility() }) {
             when (it) {
-                FieldVisibility.EDIT -> fieldEditor(form, field, value)
+                FieldVisibility.EDIT -> fieldEditor(form, field, checked)
                 FieldVisibility.READ -> fieldView(form, field, value)
                 FieldVisibility.HIDDEN -> {}
             }

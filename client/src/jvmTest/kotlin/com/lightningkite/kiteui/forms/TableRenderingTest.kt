@@ -12,6 +12,11 @@ import com.lightningkite.kiteui.views.l2.table
 import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.core.Constant
 import com.lightningkite.reactive.core.Signal
+import com.lightningkite.services.database.Condition
+import com.lightningkite.services.database.Mask
+import com.lightningkite.services.database.ModelPermissions
+import com.lightningkite.services.database.Modification
+import com.lightningkite.services.database.eq
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -83,5 +88,43 @@ class TableRenderingTest {
     fun emptyListShowsTheEmptyState() = uiTest(content = { table(emptyList()) }) {
         assertTextVisible("No items", "page")
         assertTextVisible("Name", "page")
+    }
+
+    @Test
+    fun aCellTheRowsPermissionsHideIsEmpty() = uiTest(content = {
+        // Club is masked unless the bib is 7, so Ann's shows and Bob's doesn't.
+        val masked = FormModule().apply {
+            defaults()
+            typeInfo = { name ->
+                if (name == FieldsTestRacer.serializer().descriptor.serialName) TypeInfo(
+                    FieldsTestRacer.serializer(),
+                    cache = { error("cache not exercised") },
+                    page = { null },
+                    renderToString = { "" },
+                    permissions = {
+                        ModelPermissions.allowAll<FieldsTestRacer>().copy(
+                            readMask = Mask(listOf(Condition<FieldsTestRacer> { it.bib eq 7 } to Modification<FieldsTestRacer> { it.club assign "" }))
+                        )
+                    },
+                ) else null
+            }
+        }
+        col {
+            debugName = "page"
+            table(Constant(racers), Constant(columns.value.map { it.tableColumn(masked) }))
+        }
+    }) {
+        waitFor(description = "Bob's club to be hidden") { !snapshot("page").contains("Pacers") }
+        for (cell in listOf("Ann", "Striders", "Bob")) assertTextVisible(cell, "page")
+    }
+
+    @Test
+    fun numberCellsAreFormattedAsTheirEditorIs() = uiTest(content = {
+        col {
+            debugName = "page"
+            table(Constant(listOf(FieldsTestRacer(bib = 1234))), Constant(listOf(ColumnInfo(FieldsTestRacer.bib, module).tableColumn(module))))
+        }
+    }) {
+        assertTextVisible("1,234", "page")
     }
 }

@@ -3,6 +3,11 @@ package com.lightningkite.kiteui.forms
 import com.lightningkite.kiteui.models.Align
 import com.lightningkite.kiteui.models.Icon
 import com.lightningkite.kiteui.models.rem
+import com.lightningkite.kiteui.models.TextFormat
+import com.lightningkite.kiteui.models.reformat
+import com.lightningkite.kiteui.models.toStringNoExponential
+import com.lightningkite.optics.lensWithBuffer
+import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.centered
 import com.lightningkite.kiteui.views.direct.*
@@ -157,15 +162,15 @@ public object IntRenderer : Renderer<Int> {
     override fun form(context: RenderContext<Int>, value: MutableReactive<Int>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         fieldTheme.numberInput {
             align = Align.End
-            content bind value.lens(
-                get = { it.toDouble() },
-                modify = { old, new -> new?.toInt() ?: old }
+            content bind value.validated().lensWithBuffer<Int, Double?>(
+                read = { it.toDouble() },
+                build = { it?.takeIf { it % 1.0 == 0.0 }?.toInt() ?: throw IllegalArgumentException("Enter a whole number") },
             )
         }
     }
 
     override fun view(context: RenderContext<Int>, value: Reactive<Int>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { value().toString() } }
+        text { ::content { TextFormat.Integer.reformat(value().toString()) } }
     }
 
     override fun cellForm(context: RenderContext<Int>, value: MutableReactive<Int>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
@@ -185,7 +190,7 @@ public object NullableIntRenderer : Renderer<Int?> {
     }
 
     override fun view(context: RenderContext<Int?>, value: Reactive<Int?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { value()?.toString() ?: "—" } }
+        text { ::content { value()?.let { TextFormat.Integer.reformat(it.toString()) } ?: "—" } }
     }
 
     override fun cellForm(context: RenderContext<Int?>, value: MutableReactive<Int?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
@@ -197,15 +202,15 @@ public object LongRenderer : Renderer<Long> {
     override fun form(context: RenderContext<Long>, value: MutableReactive<Long>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         fieldTheme.numberInput {
             align = Align.End
-            content bind value.lens(
-                get = { it.toDouble() },
-                modify = { old, new -> new?.toLong() ?: old }
+            content bind value.validated().lensWithBuffer<Long, Double?>(
+                read = { it.toDouble() },
+                build = { it?.takeIf { it % 1.0 == 0.0 }?.toLong() ?: throw IllegalArgumentException("Enter a whole number") },
             )
         }
     }
 
     override fun view(context: RenderContext<Long>, value: Reactive<Long>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { value().toString() } }
+        text { ::content { TextFormat.Integer.reformat(value().toString()) } }
     }
 
     override fun cellForm(context: RenderContext<Long>, value: MutableReactive<Long>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
@@ -225,7 +230,7 @@ public object NullableLongRenderer : Renderer<Long?> {
     }
 
     override fun view(context: RenderContext<Long?>, value: Reactive<Long?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { value()?.toString() ?: "—" } }
+        text { ::content { value()?.let { TextFormat.Integer.reformat(it.toString()) } ?: "—" } }
     }
 
     override fun cellForm(context: RenderContext<Long?>, value: MutableReactive<Long?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
@@ -237,15 +242,15 @@ public object DoubleRenderer : Renderer<Double> {
     override fun form(context: RenderContext<Double>, value: MutableReactive<Double>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         fieldTheme.numberInput {
             align = Align.End
-            content bind value.lens(
-                get = { it },
-                modify = { old, new -> new ?: old }
+            content bind value.validated().lensWithBuffer<Double, Double?>(
+                read = { it },
+                build = { it ?: throw IllegalArgumentException("Enter a number") },
             )
         }
     }
 
     override fun view(context: RenderContext<Double>, value: Reactive<Double>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { value().toString() } }
+        text { ::content { TextFormat.Decimal.reformat(value().toStringNoExponential()) } }
     }
 
     override fun cellForm(context: RenderContext<Double>, value: MutableReactive<Double>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
@@ -262,7 +267,7 @@ public object NullableDoubleRenderer : Renderer<Double?> {
     }
 
     override fun view(context: RenderContext<Double?>, value: Reactive<Double?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { value()?.toString() ?: "—" } }
+        text { ::content { value()?.let { TextFormat.Decimal.reformat(it.toStringNoExponential()) } ?: "—" } }
     }
 
     override fun cellForm(context: RenderContext<Double?>, value: MutableReactive<Double?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)

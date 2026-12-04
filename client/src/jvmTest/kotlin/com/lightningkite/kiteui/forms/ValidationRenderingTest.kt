@@ -1,0 +1,137 @@
+package com.lightningkite.kiteui.forms
+
+import com.lightningkite.kiteui.testing.uiTest
+import com.lightningkite.kiteui.views.ElementWriter
+import com.lightningkite.kiteui.views.direct.col
+import com.lightningkite.kiteui.views.l2.submitAttempted
+import com.lightningkite.reactive.context.awaitOnce
+import com.lightningkite.reactive.core.Draft
+import com.lightningkite.reactive.core.MutableReactive
+import com.lightningkite.reactive.core.Reactive
+import com.lightningkite.reactive.core.Signal
+import com.lightningkite.reactive.lensing.validation.issues
+import com.lightningkite.reactive.lensing.validation.validated
+import com.lightningkite.services.database.ModelPermissions
+import com.lightningkite.services.database.neq
+import com.lightningkite.services.database.optics.notNull
+import com.lightningkite.services.database.updateRestrictions
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ValidationRenderingTest {
+    private val tooLong = "A name far too long to fit"
+    private val saved = Signal(FieldsTestRacer(bib = 7, name = tooLong, address = FieldsTestAddress(city = "Provo")))
+    private val draft = Draft(saved)
+    private val racer = draft.validated()
+    private lateinit var submitAttempted: Signal<Boolean>
+
+    /** Names of the String fields whose editors were built, in order. */
+    private val editorsBuilt = mutableListOf<String>()
+
+    private fun module(permissions: ModelPermissions<FieldsTestRacer> = ModelPermissions.allowAll()) = FormModule().apply {
+        defaults()
+        register(Selector(type = "kotlin.String"), object : Renderer<String> {
+            override fun priority(context: RenderContext<String>, module: FormModule): Float = 2f
+            override fun form(context: RenderContext<String>, value: MutableReactive<String>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
+                val editor = StringRenderer.form(context, value, module)
+                return {
+                    editorsBuilt += context.location!!.path.fields.last().name
+                    editor()
+                }
+            }
+            override fun view(context: RenderContext<String>, value: Reactive<String>, module: FormModule) =
+                StringRenderer.view(context, value, module)
+        })
+        typeInfo = { name ->
+            if (name == FieldsTestRacer.serializer().descriptor.serialName) TypeInfo(
+                FieldsTestRacer.serializer(),
+                cache = { error("cache not exercised") },
+                page = { null },
+                renderToString = { "" },
+                permissions = { permissions },
+            ) else null
+        }
+    }
+
+    private fun ElementWriter.form(module: FormModule) = col {
+        submitAttempted = context.submitAttempted
+        with(module) {
+            field(racer, FieldsTestRacer.name)
+            field(racer, FieldsTestRacer.address.notNull.city)
+            field(racer, FieldsTestRacer.bib)
+        }
+    }
+
+    @Test
+    fun anIssueShowsUnderItsFieldOnceSubmittedAndGoesWhenFixed() = uiTest(content = { form(module()) }) {
+        val input = assertNotNull(findWithAction(tooLong, "setValue"), snapshot())
+        assertTrue(!snapshot().contains("Too long"), "no issue before a submit attempt:\n${snapshot()}")
+
+        submitAttempted.value = true
+        waitForText("Too long")
+        val snapshot = snapshot()
+        assertTrue(snapshot.indexOf("Too long") in snapshot.indexOf(tooLong)..snapshot.indexOf("\"City\""), "the issue is under the name:\n$snapshot")
+        assertEquals(1, Regex("Too long|Out of range").findAll(snapshot).count(), "other fields have none:\n$snapshot")
+        assertEquals(listOf("Name: Too long; maximum 20 characters allowed"), racer.issues.awaitOnce().map { it.description })
+
+        setValue(input.path, "Ann")
+        waitFor(description = "the issue to go") { !snapshot().contains("Too long") }
+        assertEquals(emptyList(), racer.issues.awaitOnce())
+    }
+
+    @Test
+    fun typingDoesNotRebuildTheEditor() = uiTest(content = { form(module()) }) {
+        assertEquals(listOf("name", "city"), editorsBuilt)
+        submitAttempted.value = true
+        setValue(findWithAction(tooLong, "setValue")!!.path, "Ann")
+        waitFor(description = "the draft to change") { draft.state.getOrNull()?.name == "Ann" }
+        setValue(findWithAction("Ann", "setValue")!!.path, tooLong)
+        waitForText("Too long")
+        assertEquals(listOf("name", "city"), editorsBuilt)
+    }
+
+    @Test
+    fun aValueItsUpdateRestrictionsRefuseShowsWhy() = uiTest(content = {
+        form(module(ModelPermissions.allowAll<FieldsTestRacer>().copy(updateRestrictions = updateRestrictions { it.address.notNull.city.mustBe { it neq "Orem" } })))
+    }) {
+        submitAttempted.value = true
+        waitFor(description = "the city to be editable") { findWithAction("Provo", "setValue") != null }
+        assertTrue(!snapshot().contains("Must be"), snapshot())
+        setValue(findWithAction("Provo", "setValue")!!.path, "Orem")
+        waitForText("Must be: address city isn't Orem")
+    }
+
+    @Test
+    fun textThatIsNotAnIdShowsAnIssue() {
+        val id = saved.value._id.toString()
+        uiTest(content = {
+            col {
+                submitAttempted = context.submitAttempted
+                with(module()) { field(saved.validated(), FieldsTestRacer._id) }
+            }
+        }) {
+            submitAttempted.value = true
+            setValue(findWithAction(id, "setValue")!!.path, "not an id")
+            waitForText("Not a valid ID")
+            assertEquals(id, saved.value._id.toString(), "the last valid ID stays in the record")
+        }
+    }
+
+    @Test
+    fun aSavedRecordsIdIsReadOnlyAndANewOnesIsEditable() {
+        val id = saved.value._id.toString()
+        uiTest(content = { with(module()) { field(racer, FieldsTestRacer._id) } }) {
+            waitForText(id)
+            assertNull(findWithAction(id, "setValue"), snapshot())
+        }
+        uiTest(content = { with(module().apply { savedIdsEditable = true }) { field(racer, FieldsTestRacer._id) } }) {
+            waitFor(description = "the id to be editable") { findWithAction(id, "setValue") != null }
+        }
+        uiTest(content = { with(module()) { field(saved.validated(), FieldsTestRacer._id) } }) {
+            waitFor(description = "the id to be editable") { findWithAction(id, "setValue") != null }
+        }
+    }
+}

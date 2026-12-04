@@ -10,6 +10,10 @@ import com.lightningkite.kiteui.reactive.Action
 import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.l2.dialog
+import com.lightningkite.kiteui.views.l2.submitAttempted
+import com.lightningkite.reactive.context.awaitOnce
+import com.lightningkite.reactive.lensing.validation.issues
+import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.lightningserver.networking.lightningServer
 import com.lightningkite.lightningserver.typed.LightningServerKSchema
 import com.lightningkite.lightningserver.typed.LightningServerKSchemaEndpoint
@@ -111,6 +115,8 @@ fun ViewWriter.itemActionButtons(collectionName: String, itemId: String) {
 @Suppress("UNCHECKED_CAST")
 private fun ViewWriter.itemActionDialog(collectionName: String, itemId: String, itemAction: ItemAction, server: ExternalLightningServer, forms: FormModule) = dialog { close ->
     col {
+        val submitAttempted = Signal(false)
+        context.submitAttempted = submitAttempted
         h3(itemAction.title)
         itemAction.endpoint.description.takeIf { it.isNotBlank() && it != itemAction.endpoint.summary }?.let { text(it) }
         subtext("${itemAction.endpoint.method} ${itemAction.endpoint.path}")
@@ -118,7 +124,8 @@ private fun ViewWriter.itemActionDialog(collectionName: String, itemId: String, 
         val inSerializer = itemAction.endpoint.input.serializer(server.registry, mapOf()) as KSerializer<Any?>
         val outSerializer = itemAction.endpoint.output.serializer(server.registry, mapOf()) as KSerializer<Any?>
         val input = Signal(if (itemAction.hasInput) inSerializer.default() else null)
-        if (itemAction.hasInput) form(forms, inSerializer, input)
+        val checkedInput = input.validated()
+        if (itemAction.hasInput) form(forms, inSerializer, checkedInput)
 
         val result = Signal<ActionResult?>(null)
         // Shown here rather than left to the button, which otherwise just stops, saying nothing.
@@ -142,6 +149,12 @@ private fun ViewWriter.itemActionDialog(collectionName: String, itemId: String, 
             important.button {
                 text("Run")
                 action = Action("Run") {
+                    submitAttempted.value = true
+                    val issues = checkedInput.issues.awaitOnce()
+                    if (issues.isNotEmpty()) {
+                        error.value = issues.joinToString("\n") { it.description }
+                        return@Action
+                    }
                     error.value = null
                     try {
                         val model = server.models.getValue(collectionName)

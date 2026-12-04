@@ -11,6 +11,7 @@ import com.lightningkite.lskiteuistarter.UserAuth.RoleCache.userRole
 import com.lightningkite.services.database.Condition
 import com.lightningkite.services.database.ModelPermissions
 import com.lightningkite.services.database.eq
+import com.lightningkite.services.database.gte
 import com.lightningkite.services.database.mask
 import com.lightningkite.services.database.or
 import com.lightningkite.services.database.updateRestrictions
@@ -30,6 +31,7 @@ object StaffMemberEndpoints : ServerBuilder() {
                 updateRestrictions = updateRestrictions {
                     it.badge.cannotBeModified()
                     it.salary requires admin
+                    it.salary.mustBe { it gte 0 }
                     it.user requires admin
                 },
                 delete = admin,

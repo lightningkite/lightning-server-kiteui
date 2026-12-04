@@ -51,6 +51,11 @@ import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.direct.icon
 import com.lightningkite.kiteui.views.l2.toast
+import com.lightningkite.kiteui.views.l2.submitAttempted
+import com.lightningkite.kiteui.models.ErrorSemantic
+import com.lightningkite.reactive.context.awaitOnce
+import com.lightningkite.reactive.lensing.validation.issues
+import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.services.database.Condition
 import com.lightningkite.services.database.ConditionSerializer
 import com.lightningkite.services.database.HasId
@@ -94,6 +99,7 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page {
     }
 
     override fun ElementWriter.CanAddTheme.render() {
+        context.submitAttempted = Signal(false)
         scrolling.col {
             reactive {
                 clearChildren()
@@ -114,6 +120,7 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page {
     }
 
     private fun RowOrCol.renderContent() {
+        val submitAttempted = context.submitAttempted
         val tracked = remember {
             val mc = mc()
             val actualId = DefaultUriFormat.decodeFromString(mc.serializer._id().serializer, itemId)
@@ -125,7 +132,7 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page {
             val mc = mc()
             val actualId = DefaultUriFormat.decodeFromString(mc.serializer._id().serializer, itemId)
             tracked().notNull(mc.serializer._id().setCopy(mc.serializer.default(), actualId))
-        }.flatten())
+        }.flatten()).validated()
         val related = remember {
             val myTypeName = mc().serializer.descriptor.serialNameFQN()
             val permissions = loadedPermissions()
@@ -170,7 +177,10 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page {
                         return@reactive
                     }
                     labeledForm(forms, mc.serializer, item, "Edit ${mc.serializer.displayName}")
-                    atEnd.row {
+                    shownWhen { submitAttempted() && item.issues().isNotEmpty() }.themed(ErrorSemantic).text {
+                        ::content { item.issues().joinToString("\n") { it.description } }
+                    }
+                    atEnd.rowWrapping {
                         liveControls(collectionName, live, mc)
                         shownForQuery(MediaQuery.MaxWidth(SIDEBAR_BREAKPOINT)).frame {
                             shownWhen { hasActions() || related().isNotEmpty() }.menuButton {
@@ -227,6 +237,8 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page {
                             text("Re-create and Delete")
                             ::enabled { item.changesMade() }
                             onClick {
+                                submitAttempted.value = true
+                                if (item.issues.awaitOnce().isNotEmpty()) return@onClick
                                 confirmDanger("Re-create and Delete", "Are you sure you want to recreate this item with a new ID and then delete the old one?  This DOES COUNT as a creation followed by a deletion.") {
                                     val mc = mc()
                                     val actualId =
@@ -248,6 +260,8 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page {
                             text("Save")
                             ::enabled { item.changesMade() }
                             onClick {
+                                submitAttempted.value = true
+                                if (item.issues.awaitOnce().isNotEmpty()) return@onClick
                                 item.publish()
                                 toast {
                                     row {

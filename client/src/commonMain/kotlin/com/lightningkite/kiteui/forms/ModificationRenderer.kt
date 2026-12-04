@@ -3,6 +3,7 @@
 
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.reactive.lensing.validation.IssueTracking
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.card
@@ -217,7 +218,7 @@ public object ModificationRenderer : Renderer<Modification<Any?>> {
         label: String,
         description: String?
     ): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldWithoutBorder(label, description) { form(context, value, module)() }
+        fieldWithoutBorder(label, description, validate = value as? IssueTracking) { form(context, value, module)() }
     }
 
     override fun labeledView(

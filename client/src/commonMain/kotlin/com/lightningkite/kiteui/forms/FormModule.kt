@@ -29,6 +29,7 @@ import com.lightningkite.services.database.optics.AnyOptic
 import com.lightningkite.services.database.optics.Field
 import com.lightningkite.services.database.optics.fields
 import com.lightningkite.services.database.serializableAnnotations
+import com.lightningkite.services.database.validation.AnnotationValidators
 import com.lightningkite.services.files.ServerFile
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.InternalSerializationApi
@@ -134,6 +135,15 @@ public class FormModule {
 
     public var fieldOrder: FieldOrder = FieldOrder.Importance
 
+    /** Checks @MaxLength, @MaxSize, @IntegerRange, @FloatRange, @ExpectedPattern. */
+    public var validators: AnnotationValidators = AnnotationValidators()
+
+    /**
+     * Whether a saved record's `_id` can be edited.  Changing it makes a different record, so by default it is
+     * read-only once saved; while creating, it is always editable.
+     */
+    public var savedIdsEditable: Boolean = false
+
     public fun copy(): FormModule = FormModule().also {
         it.renderers.addAll(renderers)
         it.fileUpload = fileUpload
@@ -143,6 +153,8 @@ public class FormModule {
         it.enableRendererSwitching = enableRendererSwitching
         it.rendererSelections.putAll(rendererSelections)
         it.fieldOrder = fieldOrder
+        it.validators = validators
+        it.savedIdsEditable = savedIdsEditable
     }
 
     /** The fields of a type that annotations don't hide, in [fieldOrder]. */
@@ -158,33 +170,76 @@ public class FormModule {
     /**
      * Whether [path] of [record] is hidden, read-only or editable: the more restrictive of the annotation rules and the
      * type's [TypeInfo.permissions].  Permissions apply to a saved record, which is a [Draft]'s published value; any
-     * other [record] is being created.  Fields are read-only while the permissions load.
+     * other [record] is being created.  Fields are read-only while the permissions load, and a saved record's `_id`
+     * is read-only unless [savedIdsEditable].
      */
-    @OptIn(InternalSerializationApi::class)
     public fun <T> visibility(record: Reactive<T>, path: AnyOptic<T>): Reactive<FieldVisibility> {
-        val byAnnotation = annotationVisibility(path)
-        if (byAnnotation == FieldVisibility.HIDDEN || record !is Draft<*>) return Constant(byAnnotation)
+        if (record !is Draft<*>) return Constant(annotationVisibility(path))
         @Suppress("UNCHECKED_CAST")
-        val published = (record as Draft<T>).published
-        val generatedOwner = (path.fields.first() as? Field.Generated<*, *>)?.parent?.descriptor?.serialName
-        // Reads only the published value, so typing into the draft doesn't recalculate; remember skips unchanged results.
+        return savedVisibility((record as Draft<T>).published, path)
+    }
+
+    /** [visibility] of [path] on a record that is saved as [saved]. */
+    internal fun <T> savedVisibility(saved: Reactive<T>, path: AnyOptic<T>): Reactive<FieldVisibility> {
+        val byAnnotation = annotationVisibility(path)
+        if (byAnnotation == FieldVisibility.HIDDEN) return Constant(byAnnotation)
+        val isOwnId = path.fields.singleOrNull()?.name == "_id"
+        val byRules = if (isOwnId && !savedIdsEditable) minOf(byAnnotation, FieldVisibility.READ) else byAnnotation
+        // Reads only the saved value, so typing into a draft doesn't recalculate; remember skips unchanged results.
         return remember {
-            val saved = published()
-            val typeName = generatedOwner
-                ?: (saved as? VirtualInstance)?.type?.descriptor?.serialName
-                ?: return@remember byAnnotation
-            val permissions = permissionsOf(typeName) ?: return@remember byAnnotation
-            if (permissions.state { !it.ready }) return@remember minOf(byAnnotation, FieldVisibility.READ)
+            val saved = saved()
+            val permissions = permissionsAt(saved, path) ?: return@remember byRules
+            if (permissions.state { !it.ready }) return@remember minOf(byRules, FieldVisibility.READ)
             @Suppress("UNCHECKED_CAST")
-            val loaded = permissions() as ModelPermissions<T>? ?: return@remember byAnnotation
+            val loaded = permissions() as ModelPermissions<T>? ?: return@remember byRules
             val byPermissions = try {
                 loaded.fieldVisibility(saved, path)
             } catch (e: Exception) {
-                println("WARN: Could not apply the permissions of $typeName to ${path.fields.joinToString(".") { it.name }}; it follows annotations only. $e")
-                return@remember byAnnotation
+                println("WARN: Could not apply permissions to ${path.fields.joinToString(".") { it.name }}; it follows annotations only. $e")
+                return@remember byRules
             }
-            minOf(byAnnotation, byPermissions)
+            minOf(byRules, byPermissions)
         }
+    }
+
+    /**
+     * Why [record]'s value at [path] can't be saved by the type's update restrictions (see [limitedToIssue]), or null.
+     * Only a saved record, a [Draft], has restrictions; nothing is reported while its permissions load.
+     */
+    internal fun <T> limitedToIssueAt(record: Reactive<T>, path: AnyOptic<T>): Reactive<String?> {
+        if (record !is Draft<*>) return Constant(null)
+        @Suppress("UNCHECKED_CAST")
+        val published = (record as Draft<T>).published
+        return remember {
+            val saved = published()
+            val permissions = permissionsAt(saved, path) ?: return@remember null
+            if (permissions.state { !it.ready }) return@remember null
+            @Suppress("UNCHECKED_CAST")
+            val loaded = permissions() as ModelPermissions<T>? ?: return@remember null
+            try {
+                loaded.limitedToIssue(saved, record(), path)
+            } catch (e: Exception) {
+                println("WARN: Could not check the update restrictions on ${path.fields.joinToString(".") { it.name }}. $e")
+                null
+            }
+        }
+    }
+
+    /** [validators]' issues with [value], keyed by dotted path; none, with a warning, when they can't be checked. */
+    internal fun <T> annotationIssues(serializer: KSerializer<T>, value: T): Map<String, String> = try {
+        validators.validateSkipSuspending(serializer, value)
+    } catch (e: Exception) {
+        println("WARN: Could not check the annotations of ${serializer.descriptor.serialName}. $e")
+        emptyMap()
+    }
+
+    /** The permissions of the type that [path] starts at, which [saved] is; null when that type has none. */
+    @OptIn(InternalSerializationApi::class)
+    private fun permissionsAt(saved: Any?, path: AnyOptic<*>): Reactive<ModelPermissions<*>?>? {
+        val typeName = (path.fields.firstOrNull() as? Field.Generated<*, *>)?.parent?.descriptor?.serialName
+            ?: (saved as? VirtualInstance)?.type?.descriptor?.serialName
+            ?: return null
+        return permissionsOf(typeName)
     }
 
     // Per module, not copied by copy(): a copy may be given a different typeInfo.  A null value means none could be loaded.

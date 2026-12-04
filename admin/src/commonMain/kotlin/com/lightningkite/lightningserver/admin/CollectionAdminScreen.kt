@@ -390,11 +390,10 @@ class CollectionAdminPage(val collectionName: String) : Page {
                     }
                 }
                 centered.conditionChips(condition)
-                centered.subtext {
+                // The row's gap separates this from what's before it, so it starts with no comma.
+                centered.shownWhen { sort().isNotEmpty() }.subtext {
                     ::content {
-                        val s = sort()
-                        if (s.isEmpty()) ""
-                        else ", sorted by " + s.joinToString(", ") {
+                        "sorted by " + sort().joinToString(", ") {
                             it.field.properties.joinToString("'s ") { it.displayName } + if (it.ascending) " ascending" else " descending"
                         }
                     }

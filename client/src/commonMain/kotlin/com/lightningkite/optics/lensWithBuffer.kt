@@ -30,7 +30,8 @@ public fun <T, E> MutableValidated<T>.lensWithBuffer(
     read: (T) -> E,
     build: (E) -> T,
 ): MutableValidated<E> {
-    val source = this
+    // A lens's node is in the tree only while something listens to it, so the issue goes when the field's editor does.
+    val source = lens(get = { it }, set = { it })
     val buffer = MutableRemember(stopListeningWhenOverridden = false) { read(source()) }
 
     return object : MutableValidated<E>, Reactive<E> by buffer {

@@ -177,6 +177,7 @@ val adminFormModule = remember {
             it.visibilitySettings.keys.forEach { fqn ->
                 it.visibilitySettings[fqn] = FieldVisibility.EDIT
             }
+            it.savedIdsEditable = true
         }
         if (settings.showAlternativeEditOptions) {
             it.enableRendererSwitching = true

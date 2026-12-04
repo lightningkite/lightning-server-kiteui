@@ -173,12 +173,21 @@ public data class ColumnInfo<T>(
     public fun columnWidth(formModule: FormModule): Double = renderer(formModule).columnWidth(ctx, formModule) ?: 8.0
 }
 
-/** A table column showing [ColumnInfo.path] with its renderer's [Renderer.cellView], as wide as [ColumnInfo.columnWidth]. */
+/**
+ * A table column showing [ColumnInfo.path] with its renderer's [Renderer.cellView], as wide as [ColumnInfo.columnWidth].
+ * A cell is empty where the row's permissions hide the field, as the server sends a placeholder there.
+ */
 @Suppress("UNCHECKED_CAST")
 public fun <T> ColumnInfo<T>.tableColumn(module: FormModule): TableColumn<T> = TableColumn(
     name = { path.fields.joinToString(" ") { it.displayName } },
     sizing = TableColumn.Sizing.Fixed(columnWidth(module).rem),
-    render = { row -> renderer(module).cellView(ctx, row.lens(path as Optic<Any?, Any?>), module)() },
+    render = { row ->
+        val visibility = module.savedVisibility(row, path)
+        frame {
+            ::shown { visibility() != FieldVisibility.HIDDEN }
+            renderer(module).cellView(ctx, row.lens(path as Optic<Any?, Any?>), module)()
+        }
+    },
 )
 
 /**
