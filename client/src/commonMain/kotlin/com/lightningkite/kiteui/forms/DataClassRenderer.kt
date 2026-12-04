@@ -8,44 +8,21 @@ import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.ViewWriter
 import com.lightningkite.kiteui.views.centered
 import com.lightningkite.kiteui.views.direct.*
-import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.kiteui.views.direct.icon
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.lensing.lens
+import com.lightningkite.reactive.lensing.validation.validated
+import com.lightningkite.services.database.SerializableAnnotation
 import com.lightningkite.services.database.SerializableAnnotationValue
 import com.lightningkite.services.database.optics.Field
+import com.lightningkite.services.database.optics.Optic
 import com.lightningkite.services.database.optics.fields
 import com.lightningkite.services.data.titleCase
-import com.lightningkite.services.database.SerializableAnnotation
-import com.lightningkite.services.database.serializableAnnotations
 import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.StructureKind
 
-/** Maximum combined width (in rem) of fields rendered side-by-side. */
-private const val MAX_ROW_WIDTH = 50.0
-
-/** Maximum number of fields rendered side-by-side. */
-private const val MAX_ROW_FIELDS = 4
-
-/** Width (in rem) assumed for a field whose renderer gives no width hint. */
-private const val UNKNOWN_FIELD_WIDTH = 10.0
-
-/** Extra rem of screen the page needs beyond the fields themselves before a row can stay horizontal. */
-private const val ROW_SCREEN_MARGIN = 10.0
-
-/**
- * Renderer for data classes (objects with serializable properties).
- *
- * Fields are laid out vertically, except that a set of fields may share a row when they fit:
- * - Fields sharing a `@Group` annotation.
- * - Every field of a short data class, when none of them declare a `@Group`.
- *
- * A shared row collapses back to a column on screens too narrow to hold it.
- *
- * by Claude
- */
+/** Renders a data class as [FormModule.defaultFields], laid out as [fields] does. */
 public object DataClassRenderer : Renderer<Any> {
     override val name: String = "Fields"
 
@@ -62,13 +39,9 @@ public object DataClassRenderer : Renderer<Any> {
         value: MutableReactive<Any>,
         module: FormModule
     ): ElementWriter.CanAddTheme.() -> Unit {
-        val rows = fieldRows(context, module)
-        return {
-            renderRows(rows) { field ->
-                if (field.property.fieldVisibility(module) == FieldVisibility.EDIT) renderFieldForm(field, value, module)
-                else renderFieldView(field, value, module)
-            }
-        }
+        val fields = childFields(context, value, module)
+        val editable = value.validated()
+        return { fieldRows(module, fields) { editableField(module, editable, it) } }
     }
 
     override fun view(
@@ -76,9 +49,26 @@ public object DataClassRenderer : Renderer<Any> {
         value: Reactive<Any>,
         module: FormModule
     ): ElementWriter.CanAddTheme.() -> Unit {
-        val rows = fieldRows(context, module)
-        return { renderRows(rows) { field -> renderFieldView(field, value, module) } }
+        val fields = childFields(context, value, module)
+        return { fieldRows(module, fields) { readOnlyField(module, value, it) } }
     }
+
+    /**
+     * The fields to show of [value], each located in the record being edited: the record that holds [value] when the
+     * context says where it sits, otherwise [value] itself, which stays the caller's reactive (a `Draft`, say) rather
+     * than a wrapper of it.
+     */
+    private fun childFields(context: RenderContext<Any>, value: Reactive<Any>, module: FormModule): List<FormField<Any>> {
+        val ownerSerialName = context.serializer.descriptor.serialName
+        return module.defaultFields(context.serializer).map { field ->
+            val location = context.location?.child(field) ?: FieldLocation(value, field)
+            FormField(field, field.displayName, location, ownerSerialName)
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <R> FieldLocation<R>.child(field: Field<*, *>): FieldLocation<R> =
+        FieldLocation(record, (path as Optic<R, Any?>) + (field as Field<Any?, Any?>))
 
     override fun cellView(
         context: RenderContext<Any>,
@@ -95,9 +85,11 @@ public object DataClassRenderer : Renderer<Any> {
                 ?: it.firstOrNull()
         } ?: return { text { ::content { value().toString() } } }
 
-        val field = titleProp.asField(context.serializer.descriptor.serialName, module)
+        @Suppress("UNCHECKED_CAST")
+        val title = titleProp as Field<Any, Any?>
+        val titleContext = RenderContext(title.serializer, title.serializableAnnotationsWithPkAnnotationIfId(context.serializer.descriptor.serialName))
         return {
-            module.cellView(field.context, value.lens { field.property.get(it) })()
+            module.cellView(titleContext, value.lens { title.get(it) })()
         }
     }
 
@@ -133,127 +125,11 @@ public object DataClassRenderer : Renderer<Any> {
     }
 }
 
-// ===== Layout =====
-
-/** A property together with everything needed to render and size it. */
-private class FormField(
-    val property: Field<Any, Any?>,
-    val context: RenderContext<Any?>,
-    val width: Double,
-)
-
-@Suppress("UNCHECKED_CAST")
-private fun Field<*, *>.asField(ownerSerialName: String, module: FormModule): FormField {
-    val property = this as Field<Any, Any?>
-    val context = RenderContext(property.serializer, property.serializableAnnotationsWithPkAnnotationIfId(ownerSerialName))
-    return FormField(property, context, module.columnWidth(context) ?: UNKNOWN_FIELD_WIDTH)
-}
-
-private fun List<FormField>.fitsInOneRow(): Boolean =
-    size <= MAX_ROW_FIELDS && sumOf { it.width } <= MAX_ROW_WIDTH
-
-/**
- * Splits the visible fields into the rows they should be rendered in, most important first.
- *
- * A short data class becomes a single row; otherwise `@Group` members share a row when they fit.
- */
-private fun fieldRows(context: RenderContext<Any>, module: FormModule): List<List<FormField>> {
-    val ownerSerialName = context.serializer.descriptor.serialName
-    val fields = context.serializer.fields.orEmpty()
-        .filter { it.fieldVisibility(module) != FieldVisibility.HIDDEN }
-        .sortedBy { it.importance }
-        .map { it.asField(ownerSerialName, module) }
-    if (fields.isEmpty()) return emptyList()
-
-    // A short class with no explicit grouping goes on one row; an explicit @Group is honored instead
-//    if (fields.none { it.property.group != null } && fields.fitsInOneRow()) return listOf(fields)
-
-    val rows = mutableListOf<List<FormField>>()
-    val emittedGroups = mutableSetOf<String>()
-    for (field in fields) {
-        val groupName = field.property.group
-        if (groupName == null) {
-            rows.add(listOf(field))
-            continue
-        }
-        if (!emittedGroups.add(groupName)) continue  // already emitted alongside the rest of its group
-        val members = fields.filter { it.property.group == groupName }
-        if (members.fitsInOneRow()) rows.add(members)
-        else members.forEach { rows.add(listOf(it)) }
-    }
-    return rows
-}
-
-private fun ElementWriter.CanAddTheme.renderRows(rows: List<List<FormField>>, renderField: ViewWriter.(FormField) -> Unit) {
-    col {
-        for (fieldRow in rows) {
-            if (fieldRow.size == 1) {
-                renderField(fieldRow.single())
-            } else {
-                // Stack vertically once the screen can no longer hold the fields at their desired widths
-                rowCollapsingToColumn((fieldRow.sumOf { it.width } + ROW_SCREEN_MARGIN).rem) {
-                    for (field in fieldRow) expanding.col { renderField(field) }
-                }
-            }
-        }
-    }
-}
-
-// ===== Field Rendering =====
-
-private fun ViewWriter.renderFieldForm(field: FormField, parentValue: MutableReactive<Any>, module: FormModule) {
-    val property = field.property
-    // Use modify since we're updating one field of an object
-    val fieldValue = parentValue.lens(
-        get = { property.get(it) },
-        modify = { parent, newFieldValue -> property.set(parent, newFieldValue) }
-    )
-    val sentenceText = property.sentence
-    when {
-        property.doesNotNeedLabel -> module.form(field.context, fieldValue)()
-        sentenceText != null -> withSentence(sentenceText) { module.form(field.context, fieldValue)() }
-        else -> module.labeledFormWithSwitcher(field.context, fieldValue, property.displayName, property.description)()
-    }
-}
-
-private fun ViewWriter.renderFieldView(field: FormField, parentValue: Reactive<Any>, module: FormModule) {
-    val property = field.property
-    val fieldValue = parentValue.lens { property.get(it) }
-    val sentenceText = property.sentence
-    when {
-        property.doesNotNeedLabel -> module.view(field.context, fieldValue)()
-        sentenceText != null -> withSentence(sentenceText) { module.view(field.context, fieldValue)() }
-        else -> module.labeledViewWithSwitcher(field.context, fieldValue, property.displayName, property.description)()
-    }
-}
-
-/** Lays out a `@Sentence` field as "Before _ after" with the control inline. */
-private fun ViewWriter.withSentence(sentence: String, control: ViewWriter.() -> Unit) {
-    row {
-        sentence.substringBefore('_').takeIf { it.isNotBlank() }?.let { text(it) }
-        control()
-        sentence.substringAfter('_').removePrefix("_").takeIf { it.isNotBlank() }?.let { text(it) }
-    }
-}
-
 private fun ViewWriter.sectionHeader(label: String, description: String?) {
     row {
         h4(label)
         description?.let { centered.textPopover(it).icon(Icon.info.copy(width = 1.rem, height = 1.rem), "Info") }
     }
-}
-
-// ===== Field Helpers =====
-
-/**
- * Get field visibility from FormModule's visibility settings.
- *
- * by Claude - migrated to use FormModule.effectiveVisibility for admin settings support
- */
-public fun Field<*, *>.fieldVisibility(module: FormModule): FieldVisibility {
-    @Suppress("UNCHECKED_CAST")
-    val context = RenderContext(serializer as KSerializer<Any?>, serializableAnnotations)
-    return module.effectiveVisibility(context)
 }
 
 public val Field<*, *>.displayName: String

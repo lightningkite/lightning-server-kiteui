@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Forms
+
+- **Added `field(on, path, label)` and `fields(on, paths)`**, context functions on `FormModule` for arranging a form by hand: `with(module) { field(racer, Racer.name); fields(racer, defaultFields(Racer.serializer()) - setOf(Racer.name)) }`. Passing a `MutableValidated<T>` renders editors, a `Reactive<T>` views; a field that annotations hide renders nothing. Paths may be nested (`Racer.address.notNull.city`).
+- **Added `FormModule.defaultFields(serializer)`** (the fields annotations don't hide) and **`FormModule.fieldOrder`** (`FieldOrder.Importance`, the default, or `FieldOrder.Declared`).
+- **Added `FormModule.visibility(record, path)`**, a `Reactive<FieldVisibility>` for one field of a record: the most restrictive of `visibilitySettings` over every field the path passes through.
+- **Removed `FormModule.effectiveVisibility(context)` and `Field.fieldVisibility(module)`** (breaking); use `FormModule.visibility(record, path)`. **Removed the unused `Field.visibility(module)`** (breaking).
+- **`RenderContext` gained `location`** (a `FieldLocation`: the record being edited and the path to this value), null for a standalone value.
+- **`DataClassRenderer` is now built on the same field rendering**; generated forms look as before.
+- **Fixed `ForeignKeyRenderer.view` and `cellView` crashing** on a reference declared only on a typed ID class.
+- Admin: new setting "Fields in Declared Order".
+
 ### Networking
 
 - **`ConnectivityFetcher` and `BulkFetcher` take `metadata: suspend RequestMetadata.() -> Unit`** in place of `calculator`, and implement `Fetcher.withMetadata`. Creating them with `calculator` is deprecated.

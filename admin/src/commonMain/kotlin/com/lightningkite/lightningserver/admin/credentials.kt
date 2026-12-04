@@ -37,6 +37,7 @@ package com.lightningkite.lightningserver.admin
 
 import com.lightningkite.services.database.optics.*
 import com.lightningkite.kiteui.fetch
+import com.lightningkite.kiteui.forms.FieldOrder
 import com.lightningkite.kiteui.forms.FieldVisibility
 import com.lightningkite.kiteui.forms.FormModule
 import com.lightningkite.kiteui.navigation.DefaultJson
@@ -98,6 +99,7 @@ data class AdminSettings(
     val showHiddenFields: Boolean = false,
     val editAllFields: Boolean = false,
     val showAlternativeEditOptions: Boolean = false,
+    val fieldsInDeclaredOrder: Boolean = false,
     val showEndpoints: Boolean = false,
     val unlockDestructiveActions: Instant? = null,
     val liveData: Boolean = true,
@@ -178,6 +180,9 @@ val adminFormModule = remember {
         }
         if (settings.showAlternativeEditOptions) {
             it.enableRendererSwitching = true
+        }
+        if (settings.fieldsInDeclaredOrder) {
+            it.fieldOrder = FieldOrder.Declared
         }
     }
 }

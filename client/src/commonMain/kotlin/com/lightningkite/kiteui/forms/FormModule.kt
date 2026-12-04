@@ -20,6 +20,10 @@ import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.Signal
 import com.lightningkite.services.data.serialNameFQN
 import com.lightningkite.services.database.SerializableAnnotation
+import com.lightningkite.services.database.optics.AnyOptic
+import com.lightningkite.services.database.optics.Field
+import com.lightningkite.services.database.optics.fields
+import com.lightningkite.services.database.serializableAnnotations
 import com.lightningkite.services.files.ServerFile
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
@@ -122,6 +126,8 @@ public class FormModule {
      */
     internal val rendererSelections: MutableMap<String, Renderer<*>> = mutableMapOf()
 
+    public var fieldOrder: FieldOrder = FieldOrder.Importance
+
     public fun copy(): FormModule = FormModule().also {
         it.renderers.addAll(renderers)
         it.fileUpload = fileUpload
@@ -130,27 +136,39 @@ public class FormModule {
         it.visibilitySettings.putAll(visibilitySettings)
         it.enableRendererSwitching = enableRendererSwitching
         it.rendererSelections.putAll(rendererSelections)
+        it.fieldOrder = fieldOrder
     }
 
-    /**
-     * Determine the effective visibility for a context based on annotations and overrides.
-     *
-     * Checks annotations against [visibilitySettings] and returns the minimum visibility found.
-     * Also handles special case of UUID _id fields which are typically hidden.
-     */
-    public fun effectiveVisibility(context: RenderContext<*>): FieldVisibility {
-        val annotationVisibility = context.allAnnotations
+    /** The fields of a type that annotations don't hide, in [fieldOrder]. */
+    public fun <T> defaultFields(serializer: KSerializer<T>): List<Field<T, *>> {
+        val shown = (serializer.fields ?: error("${serializer.descriptor.serialName} has no fields"))
+            .filter { annotationVisibility(it) != FieldVisibility.HIDDEN }
+        return when (fieldOrder) {
+            FieldOrder.Importance -> shown.sortedBy { it.importance }
+            FieldOrder.Declared -> shown
+        }
+    }
+
+    /** Whether [path] of [record] is hidden, read-only or editable: annotation rules, and from step 2, permissions. */
+    public fun <T> visibility(record: Reactive<T>, path: AnyOptic<T>): Reactive<FieldVisibility> {
+        // [record] goes unused until permissions decide visibility too.
+        return Constant(annotationVisibility(path))
+    }
+
+    /** The most restrictive of [visibilitySettings] over every field [path] passes through. */
+    private fun annotationVisibility(path: AnyOptic<*>): FieldVisibility {
+        val byAnnotation = path.fields
+            .flatMap { it.serializableAnnotations + it.serializer.serializableAnnotations }
             .mapNotNull { visibilitySettings[it.fqn] }
             .minOrNull()
+        if (byAnnotation != null) return byAnnotation
 
-        // Special case: UUID _id fields are hidden by default (unless they have @References)
-        val isUuidId = context.serializer.descriptor.serialNameFQN() == "com.lightningkite.Uuid"
-                && !context.hasAnnotation("com.lightningkite.services.data.References")
-                && !context.hasAnnotation("com.lightningkite.services.data.MultipleReferences")
-
-        return annotationVisibility
-            ?: if (isUuidId) visibilitySettings["com.lightningkite.services.data.AdminHidden"] ?: FieldVisibility.HIDDEN
-            else FieldVisibility.EDIT
+        val leaf = path.fields.last()
+        val leafAnnotations = leaf.serializableAnnotations + leaf.serializer.serializableAnnotations
+        val isBareUuid = leaf.serializer.descriptor.serialNameFQN() == "com.lightningkite.Uuid"
+                && leafAnnotations.none { it.fqn == Annotations.References || it.fqn == Annotations.MultipleReferences }
+        return if (isBareUuid) visibilitySettings[Annotations.AdminHidden] ?: FieldVisibility.HIDDEN
+        else FieldVisibility.EDIT
     }
 
     /**
@@ -390,3 +408,5 @@ public class FormModule {
     }
 
 }
+
+public enum class FieldOrder { Importance, Declared }

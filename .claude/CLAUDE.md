@@ -64,16 +64,13 @@ Three main modules:
 
 ### Form Generation System (Renderer Pattern)
 
-The core of the library is a pluggable **form rendering system** controlled by `FormModule`:
+The core of the library is a pluggable **form rendering system** in `client/.../kiteui/forms/`, controlled by `FormModule`:
 
-- **FormModule**: Central registry managing form/view renderers
-- **FormRenderer.Generator**: Creates editable forms for `Mutable<T>` data
-- **ViewRenderer.Generator**: Creates read-only views for `Readable<T>` data
-- **Selection**: Renderers are chosen by type, annotations (`@AdminHidden`, `@Multiline`, etc.), and size requirements with priority-based selection
-- **Built-in Renderers**: Comprehensive coverage of primitives, dates, collections, enums, nested objects, foreign keys, file uploads, etc.
-- **Extensibility**: Register custom renderers via `FormModule.defaultRegistry.register(...)`
-
-Forms are **cached** to handle recursive/nested data structures efficiently.
+- **`Renderer<T>`**: `form`/`view`/`cellForm`/`cellView` for one kind of value. `FormModule.register(Selector, renderer)` adds one; the highest `priority` among matching selectors wins. `defaults()` registers the built-ins (primitives, dates, collections, enums, sealed types, nested data classes, foreign keys, files, ...).
+- **`RenderContext`**: the serializer, the field's annotations, and `location` (the record and path being edited, null for a standalone value).
+- **Fields** (`fields.kt`): `field(on, path, label)` renders one field of a record, `fields(on, paths)` several with `@Group` members sharing a row. They are context functions on `FormModule` (`with(module) { ... }`). Pass a `MutableValidated<T>` (`Draft(ref).validated()`) to edit, a `Reactive<T>` to view. Paths may be nested (`Model.address.notNull.city`).
+- **Visibility**: `FormModule.visibility(record, path)` says whether a field is hidden, read-only or editable (today from `visibilitySettings` over the annotations on every field the path passes through). `defaultFields(serializer)` is the fields annotations don't hide, ordered by `fieldOrder` (importance or declaration).
+- **`DataClassRenderer`** renders a data class as its `defaultFields`, so `form(module, serializer, value)` gives the whole generated form.
 
 ### ModelCache - Live Data Management
 

@@ -2,7 +2,6 @@ package com.lightningkite.kiteui.forms
 
 import com.lightningkite.services.database.optics.*
 import com.lightningkite.kiteui.navigation.DefaultUriFormat
-import com.lightningkite.services.data.serialNameFQN
 import com.lightningkite.services.data.titleCase
 import com.lightningkite.services.database.*
 import kotlinx.serialization.KSerializer
@@ -122,19 +121,6 @@ public val Field<*, *>.indexed: Boolean
     get() = serializableAnnotations.any {
         it.fqn == Annotations.Index
     }
-
-public fun Field<*, *>.visibility(module: FormModule): FieldVisibility =
-    serializableAnnotations.mapNotNull { module.visibilitySettings[it.fqn] }.minOrNull()
-        ?: when {
-            name == "_id" &&
-                    serializer.descriptor.serialNameFQN() == "com.lightningkite.Uuid" &&
-                    serializableAnnotations.none { it.fqn == Annotations.References } &&
-                    serializableAnnotations.none { it.fqn == Annotations.MultipleReferences }
-                -> module.visibilitySettings[Annotations.AdminHidden]!!
-
-            else -> FieldVisibility.EDIT
-        }
-
 
 private val titleFieldNames = setOf("name", "title", "label", "email", "slug", "key")
 

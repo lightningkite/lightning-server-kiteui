@@ -2,7 +2,9 @@
 
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.services.database.SerializableAnnotation
+import com.lightningkite.services.database.optics.Optic
 import com.lightningkite.services.database.SerializableAnnotationValue
 import com.lightningkite.services.database.serializableAnnotations
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -26,6 +28,8 @@ import kotlinx.serialization.KSerializer
 public data class RenderContext<T>(
     val serializer: KSerializer<T>,
     val fieldAnnotations: List<SerializableAnnotation> = emptyList(),
+    /** Where this value sits in the record being edited; null for a standalone value. */
+    val location: FieldLocation<*>? = null,
 ) {
     /** Annotations declared on the type itself */
     val typeAnnotations: List<SerializableAnnotation>
@@ -55,3 +59,5 @@ public data class RenderContext<T>(
     public fun annotationBoolean(fqn: String, param: String = "value"): Boolean? =
         annotation(fqn)?.values?.get(param)?.let { it as? SerializableAnnotationValue.BooleanValue }?.value
 }
+
+public class FieldLocation<R>(public val record: Reactive<R>, public val path: Optic<R, *>)

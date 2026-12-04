@@ -101,6 +101,11 @@ class HomePage : Page {
                         { "Lets you choose a different editor for each field." },
                         adminSettings.lens(get = { it.showAlternativeEditOptions }, modify = { o, it -> o.copy(showAlternativeEditOptions = it) })
                     )
+                    settingRow(
+                        "Fields in Declared Order",
+                        { "Lists fields in the order the model declares them, instead of most important first." },
+                        adminSettings.lens(get = { it.fieldsInDeclaredOrder }, modify = { o, it -> o.copy(fieldsInDeclaredOrder = it) })
+                    )
                     separator()
                     subtext("Developer")
                     settingRow(

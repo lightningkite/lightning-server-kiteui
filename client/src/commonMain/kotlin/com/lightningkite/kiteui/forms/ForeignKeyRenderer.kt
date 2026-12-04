@@ -190,9 +190,7 @@ public object ForeignKeyRenderer : Renderer<Any?> {
 
     @Suppress("UNCHECKED_CAST")
     override fun view(context: RenderContext<Any?>, value: Reactive<Any?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
-        val anno = context.fieldAnnotations.find {
-            it.fqn == REFERENCES_FQN || it.fqn == MULTIPLE_REFERENCES_FQN
-        }!!
+        val anno = context.getReferencesAnno()!!    // checked for in priority
 
         val typeName = anno.values["references"]!!
             .let { it as SerializableAnnotationValue.ClassValue }.fqn
@@ -219,9 +217,7 @@ public object ForeignKeyRenderer : Renderer<Any?> {
 
     @Suppress("UNCHECKED_CAST")
     override fun cellView(context: RenderContext<Any?>, value: Reactive<Any?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
-        val anno = context.fieldAnnotations.find {
-            it.fqn == REFERENCES_FQN || it.fqn == MULTIPLE_REFERENCES_FQN
-        }!!
+        val anno = context.getReferencesAnno()!!    // checked for in priority
 
         val typeName = anno.values["references"]!!
             .let { it as SerializableAnnotationValue.ClassValue }.fqn
