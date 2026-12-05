@@ -36,11 +36,9 @@ import kotlinx.serialization.descriptors.StructureKind
  *
  * Shows items vertically with add/remove buttons.
  * Each item is rendered using the element type's renderer.
- *
- * by Claude
  */
 public object ListRenderer : Renderer<List<Any?>> {
-    override val name: String = "List"  // by Claude
+    override val name: String = "List"
 
     override fun priority(context: RenderContext<List<Any?>>, module: FormModule): Float {
         return if (context.serializer.descriptor.kind == StructureKind.LIST && !context.serializer.descriptor.isNullable) 0.8f else -1f
@@ -183,7 +181,6 @@ public object ListRenderer : Renderer<List<Any?>> {
     override suspend fun exportText(context: RenderContext<List<Any?>>, value: List<Any?>, module: FormModule): String =
         context.exportElements(value, module)
 
-    // by Claude - Lists use section header instead of field() wrapper to avoid nesting
     override fun labeledForm(
         context: RenderContext<List<Any?>>,
         value: MutableReactive<List<Any?>>,

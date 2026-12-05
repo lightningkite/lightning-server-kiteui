@@ -19,17 +19,15 @@ import com.lightningkite.services.data.ClosedLocalDateRange
 import com.lightningkite.services.data.LocalDateRange
 import kotlinx.datetime.LocalDate
 
-// Start and end are edited as typed, in a buffer: a range ending before it starts can't be constructed, so it is
-// reported as an issue and kept on screen rather than written.
-
-private const val END_BEFORE_START = "The end is before the start."
+// Start and end are edited as typed, in a buffer: a range ending before it starts can't be constructed, so its
+// constructor's message is reported as an issue and the dates are kept on screen rather than written.
 
 /** "Dec 4, 2026 – Jan 10, 2027", or "Dec 4, 2026 onward" for an open end, in the LocalDate renderer's format. */
 private fun formatRange(start: LocalDate, endInclusive: LocalDate?): String =
     if (endInclusive == null) "${start.renderToString()} onward"
     else "${start.renderToString()} – ${endInclusive.renderToString()}"
 
-/** [formatRange] with ISO dates, which spreadsheets read as dates. */
+/** [formatRange] with ISO dates, which read the same in every locale. */
 private fun exportRange(start: LocalDate, endInclusive: LocalDate?): String =
     if (endInclusive == null) "$start onward" else "$start – $endInclusive"
 
@@ -42,7 +40,6 @@ public object LocalDateRangeRenderer : Renderer<LocalDateRange> {
             read = { it.start to it.endInclusive },
             build = { (start, end) ->
                 requireNotNull(start) { "Enter a start date" }
-                require(end == null || end >= start) { END_BEFORE_START }
                 LocalDateRange(start, end)
             },
         )
@@ -92,7 +89,6 @@ public object ClosedLocalDateRangeRenderer : Renderer<ClosedLocalDateRange> {
             build = { (start, end) ->
                 requireNotNull(start) { "Enter a start date" }
                 requireNotNull(end) { "Enter an end date" }
-                require(end >= start) { END_BEFORE_START }
                 ClosedLocalDateRange(start, end)
             },
         )

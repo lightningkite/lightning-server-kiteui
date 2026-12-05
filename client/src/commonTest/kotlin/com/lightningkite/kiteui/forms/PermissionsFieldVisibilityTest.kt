@@ -6,6 +6,7 @@ import com.lightningkite.services.database.Modification
 import com.lightningkite.services.database.ModelPermissions
 import com.lightningkite.services.database.UpdateRestrictions
 import com.lightningkite.services.database.eq
+import com.lightningkite.services.database.lte
 import com.lightningkite.services.database.optics.AnyOptic
 import com.lightningkite.services.database.optics.notNull
 import com.lightningkite.services.database.updateRestrictions
@@ -154,7 +155,43 @@ class PermissionsFieldVisibilityTest {
                         "setup $index, ${saved.name}, $path",
                     )
                 }
+                // "Add" and "Remove" on the address section, offered when the section is editable and may be assigned whole.
+                for (value in listOf(null, FieldsTestAddress(city = "Orem"))) {
+                    assertEquals(
+                        permissions.allowed(Modification { it.address assign value })(saved),
+                        permissions.fieldVisibility(saved, FieldsTestRacer.address) == FieldVisibility.EDIT &&
+                            permissions.mayAssign(saved, FieldsTestRacer.address, value),
+                        "setup $index, ${saved.name}, address assign $value",
+                    )
+                }
             }
         }
+    }
+
+    @Test
+    fun aRuleBelowASectionForbidsAssigningItWholeThoughTheSectionStaysEditable() {
+        for (permissions in listOf(
+            restricted(updateRestrictions { it.address.notNull.city.cannotBeModified() }),
+            restricted(updateRestrictions(UpdateRestrictions.Mode.Whitelist) { it.address.notNull.city.canBeModified() }),
+        )) {
+            assertEquals(FieldVisibility.EDIT, permissions.fieldVisibility(ann, FieldsTestRacer.address))
+            assertEquals(false, permissions.mayAssign(ann, FieldsTestRacer.address, null))
+            assertEquals(false, permissions.mayAssign(ann, FieldsTestRacer.address, FieldsTestAddress()))
+        }
+        assertEquals(true, ModelPermissions.allowAll<FieldsTestRacer>().mayAssign(ann, FieldsTestRacer.address, null))
+    }
+
+    // A mask whose condition reads the field it masks sees the placeholder, and when the placeholder passes that
+    // condition, the field shows it as if it were the value: here a bib over 100 is masked to 0, which "at most 100" passes.
+    @Test
+    fun aMaskThatReadsTheFieldItMasksSeesThePlaceholder() {
+        val permissions = ModelPermissions.allowAll<FieldsTestRacer>().copy(
+            readMask = Mask(listOf(Condition<FieldsTestRacer> { it.bib lte 100 } to Modification<FieldsTestRacer> { it.bib assign 0 }))
+        )
+        val asStored = ann.copy(bib = 500)
+        val asSent = permissions.mask(asStored)
+        assertEquals(0, asSent.bib)
+        assertEquals(FieldVisibility.HIDDEN, permissions.fieldVisibility(asStored, FieldsTestRacer.bib))
+        assertEquals(FieldVisibility.EDIT, permissions.fieldVisibility(asSent, FieldsTestRacer.bib), "the placeholder 0 shows as the bib")
     }
 }

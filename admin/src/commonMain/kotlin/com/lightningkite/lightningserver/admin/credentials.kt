@@ -1,35 +1,3 @@
-//
-// CODE REVIEW SUMMARY
-// ===================
-// This file manages admin panel authentication, settings, and server connection state.
-// It provides reactive properties that automatically update the UI when credentials change.
-//
-// IMPROVEMENT SUGGESTIONS:
-//
-// 1. POTENTIAL NULL POINTER (Line 48): The `!!` operator on subjects[c.userType] will crash
-//    if the userType doesn't exist in the subjects map. Consider using `subjects[c.userType]
-//    ?: return@remember null` with a warning log.
-//
-// 2. HARDCODED URL (Line 54): The "/meta/kschema" path is hardcoded. Consider making this
-//    configurable or defining it as a constant for easier maintenance.
-//
-// 3. ERROR HANDLING (Lines 83-93): The loadedPermissions catch blocks handle 401/403 silently
-//    returning empty permissions. Consider logging these for debugging purposes.
-//
-// 4. UNUSED FUNCTIONS (Lines 103-110): The `printDescriptorBetter` and `printDescriptorNested`
-//    functions appear to be debug utilities. If not used in production, consider removing
-//    or moving to a debug-only file.
-//
-// 5. MAGIC NUMBER (Line 77): The 30.minutes duration for unlockDestructiveActions is hardcoded.
-//    Consider extracting to a named constant like `DESTRUCTIVE_ACTION_TIMEOUT`.
-//
-// 6. EXCEPTION SWALLOWING (Lines 125-127): The catch block in adminServer rethrows the same
-//    exception without adding context. Either add context or remove the try-catch.
-//
-// 7. MISSING DOCUMENTATION: Public properties like `serverUrl`, `adminCredentials`,
-//    `adminAuthentication`, `serverSchema`, `adminSettings`, etc. lack KDoc comments
-//    explaining their purpose and usage.
-//
 package com.lightningkite.lightningserver.admin
 
 import com.lightningkite.services.database.optics.*
@@ -49,6 +17,8 @@ import com.lightningkite.kiteui.reactive.PersistentProperty
 import com.lightningkite.lightningserver.LsErrorException
 import com.lightningkite.lightningserver.auth.LightningServerAuthentication
 import com.lightningkite.lightningserver.typed.LightningServerKSchema
+import com.lightningkite.reactive.context.ReactiveContext
+import com.lightningkite.reactive.context.awaitOnce
 import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.remember
@@ -111,25 +81,30 @@ val adminSettings = PersistentProperty("adminSettings", AdminSettings())
 val unlockDestructiveActions = remember {
     nowByMinute() < (adminSettings().unlockDestructiveActions ?: Instant.DISTANT_PAST) + 30.minutes
 }
-val loadedPermissions: Reactive<Map<String, ModelPermissions<out HasId<out Comparable<*>>>>> = rememberSuspending {
+/**
+ * What the signed-in user may do with each collection, loaded once per sign-in for the screens and the form module
+ * alike; a failure where they couldn't be loaded.
+ */
+val loadedPermissions: Reactive<Map<String, Result<ModelPermissions<UnknownModel>>>> = rememberSuspending {
     val auth = adminAuthentication()
-    adminServer().models.entries.map {
+    adminServer().models.entries.map { (collection, model) ->
         async {
-            it.key to try {
-                it.value.cache(auth).uncached.permissions()
-            } catch (e: LsErrorException) {
-                if (e.status == 403) ModelPermissions()
-                else if (e.status == 401) ModelPermissions()
-                else ModelPermissions.allowAll()
+            collection to try {
+                @Suppress("UNCHECKED_CAST")
+                Result.success(model.cache(auth).uncached.permissions() as ModelPermissions<UnknownModel>)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                println("WARN: Could not read permissions for ${it.key}.")
-                e.printStackTrace()
-                ModelPermissions.allowAll()
+                println("WARN: Could not load your permissions for $collection, so its records are read-only. $e")
+                Result.failure(e)
             }
         }
-    }.awaitAll().associate { it }
-//    mapOf()
+    }.awaitAll().toMap()
 }
+
+/** [loadedPermissions] of [collection]; nothing allowed while they load or when they couldn't be loaded. */
+fun ReactiveContext.permissionsOf(collection: String): ModelPermissions<UnknownModel> =
+    loadedPermissions()[collection]?.getOrNull() ?: ModelPermissions()
 private operator fun SerialDescriptor.get(name: String): SerialDescriptor? {
     val i = this.getElementIndex(name)
     if(i >= 0) return this.getElementDescriptor(i)
@@ -143,9 +118,21 @@ private fun KSerializer<*>.printDescriptorNested(label: String, tab: Int = 0) {
         prop.serializer.printDescriptorNested(prop.name, tab + 1)
     }
 }
+// Each read only the settings it uses, so changing another (side by side, related rows) doesn't rebuild open forms.
+private val liveDataSetting = remember { adminSettings().liveData }
+private val formSettings = remember {
+    val all = adminSettings()
+    AdminSettings(
+        showHiddenFields = all.showHiddenFields,
+        editAllFields = all.editAllFields,
+        showAlternativeEditOptions = all.showAlternativeEditOptions,
+        fieldsInDeclaredOrder = all.fieldsInDeclaredOrder,
+    )
+}
+
 val adminServer = remember {
     try {
-        val s = ExternalLightningServer(serverSchema(), adminSettings().liveData)
+        val s = ExternalLightningServer(serverSchema(), liveDataSetting())
         s.page = label@{ type, id ->
             type as ExternalLightningServer.ModelInfo<UnknownModel, UnknownId>
             val idAsString = DefaultUriFormat.encodeToString(type.idserializer, id as UnknownId)
@@ -177,9 +164,9 @@ private val adminSignedIn: Reactive<SignedIn?> = rememberSuspending {
 }
 
 val adminFormModule = remember {
-    adminServer().formModule(adminAuthentication()).also {
-        it.signedIn = adminSignedIn()
-        val settings = adminSettings()
+    adminServer().formModule(adminAuthentication()) { collection -> loadedPermissions.awaitOnce().getValue(collection).getOrThrow() }.also {
+        it.signedIn = adminSignedIn
+        val settings = formSettings()
         if (settings.showHiddenFields) {
             it.visibilitySettings.forEach { (fqn, visibility) ->
                 it.visibilitySettings[fqn] = visibility.coerceAtLeast(FieldVisibility.READ)

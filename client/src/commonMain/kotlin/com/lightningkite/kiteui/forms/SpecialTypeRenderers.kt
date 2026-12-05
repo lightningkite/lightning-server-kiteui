@@ -48,10 +48,9 @@ import kotlin.math.round
 import kotlin.uuid.Uuid
 
 // ===== UUID =====
-// by Claude
 
 public object UuidRenderer : Renderer<Uuid> {
-    override val name: String = "Uuid"  // by Claude
+    override val name: String = "Uuid"
     override fun form(context: RenderContext<Uuid>, value: MutableReactive<Uuid>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         val typed = value.validated().lensWithBuffer(
             read = { it.toString() },
@@ -76,7 +75,7 @@ public object UuidRenderer : Renderer<Uuid> {
 // ===== EmailAddress =====
 
 public object EmailAddressRenderer : Renderer<EmailAddress> {
-    override val name: String = "Email"  // by Claude
+    override val name: String = "Email"
     override fun form(context: RenderContext<EmailAddress>, value: MutableReactive<EmailAddress>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         textInput { content bind value.validated().asString() }
     }
@@ -106,7 +105,7 @@ public object EmailAddressRenderer : Renderer<EmailAddress> {
 // ===== PhoneNumber =====
 
 public object PhoneNumberRenderer : Renderer<PhoneNumber> {
-    override val name: String = "Phone"  // by Claude
+    override val name: String = "Phone"
     override fun form(context: RenderContext<PhoneNumber>, value: MutableReactive<PhoneNumber>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         // Not asString(), which shows only the last ten digits and so would drop a non-US country code.
         textInput { content bind value.validated().lensWithBuffer(read = { it.raw }, build = { it.toPhoneNumber() }) }
@@ -137,7 +136,7 @@ public object PhoneNumberRenderer : Renderer<PhoneNumber> {
 // ===== GeoCoordinate =====
 
 public object GeoCoordinateRenderer : Renderer<GeoCoordinate> {
-    override val name: String = "Coordinates"  // by Claude
+    override val name: String = "Coordinates"
     override fun form(context: RenderContext<GeoCoordinate>, value: MutableReactive<GeoCoordinate>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         row {
             expanding.fieldTheme.numberInput {

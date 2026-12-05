@@ -163,7 +163,8 @@ data class Document(
 
 /**
  * Demonstrates field-level permissions in the admin (see StaffMemberEndpoints): non-admins see every staff member
- * but not their salary, may edit only their own record, and nobody can change a badge once issued.  The form checks
+ * but not their salary, may edit only their own record (but not add, remove or verify its emergency contact), and nobody
+ * can change a badge once issued.  The form checks
  * the name's length and that a salary isn't set below zero.
  */
 @Queryable
@@ -175,6 +176,7 @@ data class StaffMember(
     @References(User::class) val user: Uuid? = null,
     @Status val employed: LocalDateRange = LocalDateRange(Clock.System.todayIn(TimeZone.currentSystemDefault())),
     @Status val terminatedAt: Instant? = null,
+    val emergencyContact: EmergencyContact? = null,
 ) : HasId<StaffMember.ID> {
     @Serializable
     @JvmInline
@@ -183,6 +185,10 @@ data class StaffMember(
         override fun toString(): String = raw.toString()
     }
 }
+
+/** Only an admin marks a contact verified, so a non-admin may edit their contact's details but not add or remove it. */
+@Queryable
+data class EmergencyContact(val name: String = "", val phone: String = "", val verified: Boolean = false)
 
 /** A note on a staff member.  The typed [staff] reference alone lists notes on the staff member's page; @Reverse only names them. */
 @Queryable

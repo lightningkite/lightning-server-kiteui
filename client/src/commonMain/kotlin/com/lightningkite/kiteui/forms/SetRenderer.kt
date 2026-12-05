@@ -34,11 +34,9 @@ import kotlinx.serialization.descriptors.StructureKind
  * Shows items vertically with add/remove buttons.
  * Each item is rendered using the element type's renderer.
  * Internally converts Set to List for UI rendering since Sets lack stable ordering.
- *
- * by Claude
  */
 public object SetRenderer : Renderer<Set<Any?>> {
-    override val name: String = "Set"  // by Claude
+    override val name: String = "Set"
 
     override fun priority(context: RenderContext<Set<Any?>>, module: FormModule): Float {
         val descriptor = context.serializer.descriptor
@@ -155,7 +153,6 @@ public object SetRenderer : Renderer<Set<Any?>> {
     override suspend fun exportText(context: RenderContext<Set<Any?>>, value: Set<Any?>, module: FormModule): String =
         context.exportElements(value, module)
 
-    // by Claude - Sets use section header instead of field() wrapper to avoid nesting
     override fun labeledForm(
         context: RenderContext<Set<Any?>>,
         value: MutableReactive<Set<Any?>>,

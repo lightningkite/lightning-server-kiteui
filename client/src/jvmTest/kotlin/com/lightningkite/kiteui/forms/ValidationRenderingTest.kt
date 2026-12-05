@@ -11,7 +11,13 @@ import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.Signal
 import com.lightningkite.reactive.lensing.validation.issues
 import com.lightningkite.reactive.lensing.validation.validated
+import com.lightningkite.services.database.Condition
+import com.lightningkite.services.database.Mask
+import com.lightningkite.services.database.Modification
 import com.lightningkite.services.database.ModelPermissions
+import com.lightningkite.services.database.eq
+import com.lightningkite.services.database.validation.AnnotationValidators
+import com.lightningkite.services.data.MaxLength
 import com.lightningkite.services.database.neq
 import com.lightningkite.services.database.optics.notNull
 import com.lightningkite.services.database.updateRestrictions
@@ -91,6 +97,44 @@ class ValidationRenderingTest {
         setValue(findWithAction("Ann", "setValue")!!.path, tooLong)
         waitForText("Too long")
         assertEquals(listOf("name", "city"), editorsBuilt)
+    }
+
+    @Test
+    fun oneKeystrokeChecksTheRecordOnceNotOncePerField() {
+        var checks = 0
+        val counting = module().apply {
+            validators = AnnotationValidators { validate<MaxLength, String> { checks++; null } }
+        }
+        uiTest(content = { form(counting) }) {
+            setValue(findWithAction(tooLong, "setValue")!!.path, "Ann")
+            waitFor(description = "the record to be checked") { checks > 0 && draft.state.getOrNull()?.name == "Ann" }
+            val afterTyping = checks
+            setValue(findWithAction("Ann", "setValue")!!.path, "Bea")
+            waitFor(description = "the draft to change") { draft.state.getOrNull()?.name == "Bea" }
+            waitFor(description = "the record to be checked") { checks > afterTyping }
+            val perCheck = checks - afterTyping
+            val before = checks
+            counting.validators.validateSkipSuspending(FieldsTestRacer.serializer(), draft.awaitOnce())
+            assertEquals(checks - before, perCheck, "one check of the whole record")
+            assertEquals(listOf("name", "city"), editorsBuilt)
+        }
+    }
+
+    @Test
+    fun aReadOnlyOrHiddenFieldHoldingInvalidDataBlocksNothing() {
+        val readOnly = ModelPermissions.allowAll<FieldsTestRacer>().copy(updateRestrictions = updateRestrictions { it.name.cannotBeModified() })
+        val hidden = ModelPermissions.allowAll<FieldsTestRacer>().copy(
+            readMask = Mask(listOf(Condition<FieldsTestRacer> { it.bib eq 8 } to Modification<FieldsTestRacer> { it.name assign "" }))
+        )
+        for (permissions in listOf(readOnly, hidden)) {
+            uiTest(content = { form(module(permissions)) }) {
+                submitAttempted.value = true
+                waitFor(description = "the bib to be editable") { findWithAction("7", "setValue") != null }
+                assertNull(findWithAction(tooLong, "setValue"), snapshot())
+                assertTrue("Too long" !in snapshot(), snapshot())
+                assertEquals(emptyList(), racer.issues.awaitOnce())
+            }
+        }
     }
 
     @Test

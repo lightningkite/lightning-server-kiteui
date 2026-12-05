@@ -24,11 +24,9 @@ import kotlinx.serialization.descriptors.SerialKind
  * 1. @DisplayName annotation if present on the enum value
  * 2. VirtualEnumValue name if present
  * 3. Title-cased enum name as fallback
- *
- * by Claude
  */
 public class EnumRendererInstance<T>(serializer: KSerializer<T>) : Renderer<T> {
-    override val name: String = "Dropdown"  // by Claude
+    override val name: String = "Dropdown"
     @Suppress("UNCHECKED_CAST")
     private val options = Constant(
         (serializer.nullElement() ?: serializer).enumValues().let {
@@ -79,7 +77,7 @@ public class EnumRendererInstance<T>(serializer: KSerializer<T>) : Renderer<T> {
  * This is registered with the module and delegates to EnumRendererInstance.
  */
 public object EnumRenderer : Renderer<Any> {
-    override val name: String = "Dropdown"  // by Claude
+    override val name: String = "Dropdown"
     private val cache = mutableMapOf<KSerializer<*>, EnumRendererInstance<*>>()
 
     @Suppress("UNCHECKED_CAST")

@@ -36,11 +36,9 @@ import kotlin.time.Duration.Companion.minutes
  * - Link to the referenced item with its display name
  *
  * Requires FormModule.typeInfo to be configured to resolve referenced types.
- *
- * by Claude
  */
 public object ForeignKeyRenderer : Renderer<Any?> {
-    override val name: String = "Reference"  // by Claude
+    override val name: String = "Reference"
 
     private const val REFERENCES_FQN = "com.lightningkite.services.data.References"
     private const val MULTIPLE_REFERENCES_FQN = "com.lightningkite.services.data.MultipleReferences"

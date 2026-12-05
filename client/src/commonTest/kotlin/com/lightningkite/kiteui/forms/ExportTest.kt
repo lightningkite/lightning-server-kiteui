@@ -49,6 +49,7 @@ data class ExportTestRacer(
     val address: FieldsTestAddress? = null,
     val photo: ServerFile? = null,
     val notes: String = "",
+    val bib: Int = 0,
 ) : HasId<Uuid>
 
 class ExportTest {
@@ -208,5 +209,21 @@ class ExportTest {
             columns,
         )
         assertEquals("Name,Club,Status,Notes\nAnn,,Registered,visible\nCy,,Registered,\n", csv)
+    }
+
+    @Test
+    fun csvKeepsTextThatLooksLikeAFormulaAsText() = runTest2 {
+        val csv = exportCsv(
+            module,
+            listOf(ExportTestRacer(name = "=1+2", notes = "-1 lap"), ExportTestRacer(name = "@me", notes = "+1")),
+            listOf(ExportTestRacer.name, ExportTestRacer.notes).map { ColumnInfo(it, module) },
+        )
+        assertEquals("Name,Notes\n'=1+2,'-1 lap\n'@me,'+1\n", csv)
+    }
+
+    @Test
+    fun csvLeavesANegativeNumberAsANumber() = runTest2 {
+        val csv = exportCsv(module, listOf(ExportTestRacer(bib = -5)), listOf(ColumnInfo(ExportTestRacer.bib, module)))
+        assertEquals("Bib\n-5\n", csv)
     }
 }

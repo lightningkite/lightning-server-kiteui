@@ -2,6 +2,9 @@ package com.lightningkite.lightningserver.admin
 
 import com.lightningkite.services.database.Condition
 import com.lightningkite.services.database.HasId
+import com.lightningkite.services.database.Mask
+import com.lightningkite.services.database.Modification
+import com.lightningkite.services.database.ModelPermissions
 import com.lightningkite.services.database.optics.Field
 import com.lightningkite.services.database.optics.Optic
 import com.lightningkite.services.database.optics.fields
@@ -58,5 +61,20 @@ class StatsDrillDownTest {
         assertEquals("<1%", percentOf(1, 1000))
         assertEquals("0%", percentOf(0, 0))
         assertEquals("100%", percentOf(7, 7))
+    }
+
+    @Test
+    fun onlyAFieldNeverMaskedCountsAllRows() {
+        @Suppress("UNCHECKED_CAST")
+        val ownerOf = owner as Field<UnknownModel, Any?>
+        @Suppress("UNCHECKED_CAST")
+        val stageOf = stage as Field<UnknownModel, Any?>
+        val masked = ModelPermissions.allowAll<UnknownModel>().copy(
+            readMask = Mask(listOf(Condition.OnField(stageOf, Condition.Equal<Any?>(Stage.Open)) to Modification.OnField(ownerOf, Modification.Assign(null))))
+        )
+        assertEquals(false, masked.countsAllRowsOf(ownerOf))
+        assertEquals(true, masked.countsAllRowsOf(stageOf))
+        assertEquals(true, ModelPermissions.allowAll<UnknownModel>().countsAllRowsOf(ownerOf))
+        assertEquals(false, (null as ModelPermissions<UnknownModel>?).countsAllRowsOf(stageOf), "unknown permissions")
     }
 }

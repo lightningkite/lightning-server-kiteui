@@ -20,6 +20,7 @@ import com.lightningkite.services.database.insertOne
 import com.lightningkite.services.database.gte
 import com.lightningkite.services.database.mask
 import com.lightningkite.services.database.or
+import com.lightningkite.services.database.optics.notNull
 import com.lightningkite.services.database.updateRestrictions
 
 object StaffMemberEndpoints : ServerBuilder() {
@@ -39,6 +40,7 @@ object StaffMemberEndpoints : ServerBuilder() {
                     it.salary requires admin
                     it.salary.mustBe { it gte 0 }
                     it.user requires admin
+                    it.emergencyContact.notNull.verified requires admin
                 },
                 delete = admin,
             )

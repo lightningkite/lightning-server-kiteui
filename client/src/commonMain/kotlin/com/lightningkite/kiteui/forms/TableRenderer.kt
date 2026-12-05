@@ -49,11 +49,9 @@ import kotlinx.serialization.descriptors.StructureKind
  * - RecyclerView for efficient rendering
  * - LimitReadable support for pagination
  * - Optional row click actions or navigation
- *
- * by Claude
  */
 public object TableRenderer : Renderer<List<Any?>> {
-    override val name: String = "Table"  // by Claude
+    override val name: String = "Table"
 
     override fun priority(context: RenderContext<List<Any?>>, module: FormModule): Float {
         // Only match lists where inner type has fields
@@ -63,7 +61,6 @@ public object TableRenderer : Renderer<List<Any?>> {
         val properties = innerSerializer.fields ?: return -1f
 
         // Higher priority than ListRenderer (0.8f) for data classes - tables are better for structured data
-        // by Claude
         return 0.9f
     }
 
@@ -78,7 +75,6 @@ public object TableRenderer : Renderer<List<Any?>> {
     override fun view(context: RenderContext<List<Any?>>, value: Reactive<List<Any?>>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
         val innerSerializer = context.serializer.listElement() as KSerializer<Any?>
         return {
-            // by Claude - wrap value in Constant() to match double-wrapped reactive signature
             frame {
                 sizeConstraints(height = 30.rem).renderTable(
                     module = module,
@@ -101,7 +97,6 @@ public object TableRenderer : Renderer<List<Any?>> {
     override suspend fun exportText(context: RenderContext<List<Any?>>, value: List<Any?>, module: FormModule): String =
         context.exportElements(value, module)
 
-    // by Claude - Tables use section header instead of field() wrapper to avoid nesting
     override fun labeledForm(
         context: RenderContext<List<Any?>>,
         value: MutableReactive<List<Any?>>,
@@ -180,7 +175,11 @@ public data class ColumnInfo<T>(
 /** What the table's header and an export's header row call this column. */
 internal val ColumnInfo<*>.header: String get() = path.fields.joinToString(" ") { it.displayName }
 
-/** CSV of [items] with one column per entry of [columns], each cell from that column's chosen renderer. */
+/**
+ * CSV of [items] with one column per entry of [columns], each cell from that column's chosen renderer.  A cell a
+ * spreadsheet would run as a formula (starting with `=`, `+`, `-`, `@`, a tab or a carriage return) is written with a
+ * leading `'` to stay text, except in a column of numbers, whose minus signs are their own.
+ */
 @Suppress("UNCHECKED_CAST")
 public suspend fun <T> exportCsv(module: FormModule, items: List<T>, columns: List<ColumnInfo<T>>): String {
     // A column holds few distinct values (a club, a status), so each is worked out once and concurrently: a reference's
@@ -193,13 +192,21 @@ public suspend fun <T> exportCsv(module: FormModule, items: List<T>, columns: Li
                 if (module.loadedVisibility(item, column.path) == FieldVisibility.HIDDEN) null
                 else {
                     val value = (column.path as Optic<T, Any?>).get(item)
-                    textsByColumn[index].getOrPut(value) { async { column.renderer(module).exportText(column.ctx, value, module) } }
+                    val isNumber = (column.ctx.serializer.nullElement() ?: column.ctx.serializer).descriptor.kind in numberKinds
+                    textsByColumn[index].getOrPut(value) {
+                        async {
+                            val text = column.renderer(module).exportText(column.ctx, value, module)
+                            if (!isNumber && text.firstOrNull() in formulaStarts) "'$text" else text
+                        }
+                    }
                 }
             }
         }.map { row -> row.map { it?.await() ?: "" } }
     }
     return buildString { appendCsvRows(sequenceOf(columns.map { it.header }) + rows.asSequence()) }
 }
+
+private val formulaStarts = setOf('=', '+', '-', '@', '\t', '\r')
 
 /** The last field's annotations, marking a typed `_id` that names its own type as the record's key rather than a reference. */
 private fun AnyOptic<*>.leafAnnotations(): List<SerializableAnnotation> {

@@ -13,6 +13,7 @@ import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.kiteui.views.l2.dialog
 import com.lightningkite.kiteui.views.direct.icon
 import com.lightningkite.kiteui.views.themed
+import com.lightningkite.reactive.context.ReactiveContext
 import com.lightningkite.reactive.context.awaitOnce
 import com.lightningkite.reactive.context.reactive
 import com.lightningkite.reactive.core.AppScope
@@ -37,6 +38,7 @@ import kotlinx.serialization.InternalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.modules.EmptySerializersModule
 import kotlinx.serialization.modules.SerializersModule
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Central registry for type renderers.
@@ -60,8 +62,6 @@ import kotlinx.serialization.modules.SerializersModule
  * // Render a form
  * viewWriter.apply(module.form(context, mutableValue))
  * ```
- *
- * by Claude
  */
 public class FormModule {
 
@@ -87,24 +87,28 @@ public class FormModule {
      * @return TypeInfo for the type, or null if not available
      */
     public var typeInfo: (typeName: String) -> TypeInfo<*, *>? = { null }
+        set(value) {
+            field = value
+            permissionsByType = HashMap()
+        }
+
+    // Each type's TypeInfo.permissions, loaded once and shared with copy()s until one is given its own typeInfo.
+    private var permissionsByType = HashMap<String, Reactive<Result<ModelPermissions<*>>>>()
 
     /** Every type [typeInfo] knows, for looking across them; see [reverseRelations]. */
     public var types: () -> Collection<TypeInfo<*, *>> = { emptyList() }
 
-    /** Who is signed in, for "is me" filters; null when unknown. */
-    public var signedIn: SignedIn? = null
+    /** Who is signed in, for "is me" filters: null until known, and when it can't be. */
+    public var signedIn: Reactive<SignedIn?> = Constant(null)
 
     /**
      * Kotlinx serialization module for resolving contextual serializers.
      *
      * Used by renderers that need to resolve @Contextual types, such as SortPathRenderer.
-     *
-     * by Claude
      */
     public var serializersModule: SerializersModule = EmptySerializersModule()
 
     // ===== Field Visibility Control =====
-    // by Claude - migrated from forms for admin panel support
 
     /**
      * Maps annotation FQNs to visibility overrides.
@@ -123,7 +127,6 @@ public class FormModule {
     )
 
     // ===== Renderer Switching =====
-    // by Claude
 
     /**
      * Enable renderer switching UI.
@@ -155,6 +158,7 @@ public class FormModule {
         it.renderers.addAll(renderers)
         it.fileUpload = fileUpload
         it.typeInfo = typeInfo
+        it.permissionsByType = permissionsByType
         it.types = types
         it.signedIn = signedIn
         it.serializersModule = serializersModule
@@ -179,14 +183,16 @@ public class FormModule {
     /**
      * Whether [path] of [record] is hidden, read-only or editable: the more restrictive of the annotation rules and the
      * type's [TypeInfo.permissions].  Permissions apply to a saved record, which is a [Draft]'s published value; any
-     * other [record] is being created.  Fields are read-only while the permissions load, and a saved record's `_id`
-     * is read-only unless [savedIdsEditable].
+     * other [record] is being created.  Fields are read-only while the permissions load and when they can't be loaded
+     * (see [fields]), and a saved record's `_id` is read-only unless [savedIdsEditable].
      */
     public fun <T> visibility(record: Reactive<T>, path: AnyOptic<T>): Reactive<FieldVisibility> {
         if (record !is Draft<*>) return Constant(annotationVisibility(path))
         @Suppress("UNCHECKED_CAST")
         return savedVisibility((record as Draft<T>).published, path)
     }
+
+    internal fun <R> visibility(location: FieldLocation<R>): Reactive<FieldVisibility> = visibility(location.record, location.path)
 
     /** [visibility] of [path] on a record that is saved as [saved]. */
     internal fun <T> savedVisibility(saved: Reactive<T>, path: AnyOptic<T>): Reactive<FieldVisibility> {
@@ -197,8 +203,7 @@ public class FormModule {
             val saved = saved()
             val permissions = permissionsAt(saved, path) ?: return@remember byRules
             if (permissions.state { !it.ready }) return@remember minOf(byRules, FieldVisibility.READ)
-            @Suppress("UNCHECKED_CAST")
-            visibilityUnder(permissions() as ModelPermissions<T>?, byRules, saved, path)
+            visibilityUnder(permissions(), byRules, saved, path)
         }
     }
 
@@ -206,8 +211,8 @@ public class FormModule {
     internal suspend fun <T> loadedVisibility(saved: T, path: AnyOptic<T>): FieldVisibility {
         val byRules = savedRulesVisibility(path)
         if (byRules == FieldVisibility.HIDDEN) return byRules
-        @Suppress("UNCHECKED_CAST")
-        return visibilityUnder(permissionsAt(saved, path)?.awaitOnce() as ModelPermissions<T>?, byRules, saved, path)
+        val permissions = permissionsAt(saved, path) ?: return byRules
+        return visibilityUnder(permissions.awaitOnce(), byRules, saved, path)
     }
 
     private fun savedRulesVisibility(path: AnyOptic<*>): FieldVisibility {
@@ -216,22 +221,59 @@ public class FormModule {
         return if (isOwnId && !savedIdsEditable) minOf(byAnnotation, FieldVisibility.READ) else byAnnotation
     }
 
-    private fun <T> visibilityUnder(permissions: ModelPermissions<T>?, byRules: FieldVisibility, saved: T, path: AnyOptic<T>): FieldVisibility {
-        if (permissions == null) return byRules
+    // Not knowing the permissions leaves a field as it is while they load: read-only.
+    private fun <T> visibilityUnder(permissions: Result<ModelPermissions<*>>, byRules: FieldVisibility, saved: T, path: AnyOptic<T>): FieldVisibility {
+        @Suppress("UNCHECKED_CAST")
+        val loaded = permissions.getOrNull() as ModelPermissions<T>? ?: return minOf(byRules, FieldVisibility.READ)
         val byPermissions = try {
-            permissions.fieldVisibility(saved, path)
+            loaded.fieldVisibility(saved, path)
         } catch (e: Exception) {
-            println("WARN: Could not apply permissions to ${path.fields.joinToString(".") { it.name }}; it follows annotations only. $e")
-            return byRules
+            println("WARN: Could not apply permissions to ${path.fields.joinToString(".") { it.name }}, so it is read-only. $e")
+            FieldVisibility.READ
         }
         return minOf(byRules, byPermissions)
+    }
+
+    /**
+     * Whether [record]'s type's permissions couldn't be loaded, so its fields are read-only and a value the server masks
+     * shows its placeholder.  [path] is any path of the record, which names its type.
+     */
+    internal fun <T> permissionsFailed(record: Reactive<T>, path: AnyOptic<T>): Reactive<Boolean> {
+        if (record !is Draft<*>) return Constant(false)
+        return remember { permissionsAt(record.published(), path)?.invoke()?.isFailure == true }
+    }
+
+    /**
+     * Whether the server would let [location]'s field be assigned [value] as a whole, as "Add" and "Remove" do, which
+     * every rule below the field applies to as well (see [mayAssign]).  Always on a record being created; never while the
+     * permissions load or when they can't be loaded.
+     */
+    internal fun <R> mayAssignAt(location: FieldLocation<R>, value: ReactiveContext.() -> Any?): Reactive<Boolean> {
+        @Suppress("UNCHECKED_CAST")
+        val record = location.record as? Draft<R> ?: return Constant(true)
+        val path = location.path
+        return remember {
+            val saved = record.published()
+            val permissions = permissionsAt(saved, path) ?: return@remember true
+            if (permissions.state { !it.ready }) return@remember false
+            @Suppress("UNCHECKED_CAST")
+            val loaded = permissions().getOrNull() as ModelPermissions<R>? ?: return@remember false
+            try {
+                loaded.mayAssign(saved, path, value())
+            } catch (e: Exception) {
+                println("WARN: Could not check whether ${path.fields.joinToString(".") { it.name }} may be assigned, so it can't be added or removed. $e")
+                false
+            }
+        }
     }
 
     /**
      * Why [record]'s value at [path] can't be saved by the type's update restrictions (see [limitedToIssue]), or null.
      * Only a saved record, a [Draft], has restrictions; nothing is reported while its permissions load.
      */
-    internal fun <T> limitedToIssueAt(record: Reactive<T>, path: AnyOptic<T>): Reactive<String?> {
+    internal fun <T> limitedToIssueAt(location: FieldLocation<T>): Reactive<String?> {
+        val record = location.record
+        val path = location.path
         if (record !is Draft<*>) return Constant(null)
         @Suppress("UNCHECKED_CAST")
         val published = (record as Draft<T>).published
@@ -240,7 +282,7 @@ public class FormModule {
             val permissions = permissionsAt(saved, path) ?: return@remember null
             if (permissions.state { !it.ready }) return@remember null
             @Suppress("UNCHECKED_CAST")
-            val loaded = permissions() as ModelPermissions<T>? ?: return@remember null
+            val loaded = permissions().getOrNull() as ModelPermissions<T>? ?: return@remember null
             try {
                 loaded.limitedToIssue(saved, record(), path)
             } catch (e: Exception) {
@@ -250,38 +292,43 @@ public class FormModule {
         }
     }
 
+    // Every field of a record asks about the same value after each change, so the last answer is kept: one validation
+    // per change rather than one per field.
+    private var lastValidated: Triple<KSerializer<*>, Any?, Map<String, String>>? = null
+
     /** [validators]' issues with [value], keyed by dotted path; none, with a warning, when they can't be checked. */
-    internal fun <T> annotationIssues(serializer: KSerializer<T>, value: T): Map<String, String> = try {
-        validators.validateSkipSuspending(serializer, value)
-    } catch (e: Exception) {
-        println("WARN: Could not check the annotations of ${serializer.descriptor.serialName}. $e")
-        emptyMap()
+    internal fun <T> annotationIssues(serializer: KSerializer<T>, value: T): Map<String, String> {
+        lastValidated?.let { (lastSerializer, lastValue, issues) -> if (lastSerializer == serializer && lastValue === value) return issues }
+        val issues = try {
+            validators.validateSkipSuspending(serializer, value)
+        } catch (e: Exception) {
+            println("WARN: Could not check the annotations of ${serializer.descriptor.serialName}. $e")
+            emptyMap()
+        }
+        lastValidated = Triple(serializer, value, issues)
+        return issues
     }
 
     /** The permissions of the type that [path] starts at, which [saved] is; null when that type has none. */
     @OptIn(InternalSerializationApi::class)
-    private fun permissionsAt(saved: Any?, path: AnyOptic<*>): Reactive<ModelPermissions<*>?>? {
+    private fun permissionsAt(saved: Any?, path: AnyOptic<*>): Reactive<Result<ModelPermissions<*>>>? {
         val typeName = (path.fields.firstOrNull() as? Field.Generated<*, *>)?.parent?.descriptor?.serialName
             ?: (saved as? VirtualInstance)?.type?.descriptor?.serialName
             ?: return null
-        return permissionsOf(typeName)
-    }
-
-    // Per module, not copied by copy(): a copy may be given a different typeInfo.  A null value means none could be loaded.
-    private val permissionsByType = HashMap<String, Reactive<ModelPermissions<*>?>>()
-
-    private fun permissionsOf(typeName: String): Reactive<ModelPermissions<*>?>? =
-        permissionsByType.getOrPut(typeName) {
+        return permissionsByType.getOrPut(typeName) {
             val info = typeInfo(typeName) ?: return null
             AppScope.asyncReactive {
                 try {
-                    info.permissions()
+                    Result.success(info.permissions())
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    println("WARN: Could not load the permissions of $typeName; its fields follow annotations only. $e")
-                    null
+                    println("WARN: Could not load the permissions of $typeName, so its fields are read-only. $e")
+                    Result.failure(e)
                 }
             }
         }
+    }
 
     /** The most restrictive of [visibilitySettings] over every field [path] passes through. */
     private fun annotationVisibility(path: AnyOptic<*>): FieldVisibility =
@@ -342,7 +389,6 @@ public class FormModule {
      * Get all registered renderers with their selectors.
      *
      * Useful for debugging/testing to see what renderers are available.
-     * by Claude
      */
     public val allRenderers: List<Pair<Selector, Renderer<*>>>
         get() = renderers.toList()
@@ -440,10 +486,8 @@ public class FormModule {
     }
 
     // ===== Default Labeled Implementations =====
-    // by Claude
 
     // ===== Labeled Form/View with Switcher =====
-    // by Claude
 
     /**
      * Render a labeled form, optionally with renderer switcher.

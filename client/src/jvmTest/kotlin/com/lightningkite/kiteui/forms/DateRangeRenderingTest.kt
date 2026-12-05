@@ -44,11 +44,11 @@ class DateRangeRenderingTest {
         }) {
             setValue(findWithAction("2027-01-10", "setValue")!!.path, "2026-11-01")
             waitFor(description = "the issue to be reported") { record.issues.awaitOnce().isNotEmpty() }
-            assertEquals(listOf("Employed: The end is before the start."), record.issues.awaitOnce().map { it.description }, "the record's issues name the field")
+            assertEquals(listOf("Employed: The range ends on 2026-11-01, before it starts on 2026-12-04."), record.issues.awaitOnce().map { it.description }, "the record's issues name the field")
             assertEquals(LocalDateRange(dec4, jan10), saved.value.employed, "nothing is written")
             assertTrue("2026-11-01" in snapshot(), "the typed date stays:\n${snapshot()}")
             submitAttempted.value = true
-            waitForText("The end is before the start.")
+            waitForText("The range ends on 2026-11-01, before it starts on 2026-12-04.")
         }
     }
 

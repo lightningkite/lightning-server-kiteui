@@ -8,6 +8,8 @@ import com.lightningkite.kiteui.views.centered
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.reactive.context.reactive
+import com.lightningkite.reactive.context.invoke
+import com.lightningkite.reactive.core.Constant
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.remember
@@ -24,11 +26,9 @@ import kotlinx.serialization.KSerializer
  *
  * Wraps the inner type's renderer with a checkbox to toggle null/non-null state.
  * When toggling from null to non-null, uses the type's default value.
- *
- * by Claude
  */
 public object NullableRenderer : Renderer<Any?> {
-    override val name: String = "Optional"  // by Claude
+    override val name: String = "Optional"
 
     override fun priority(context: RenderContext<Any?>, module: FormModule): Float {
         return if (context.serializer.descriptor.isNullable) 0.4f else -1f
@@ -46,8 +46,11 @@ public object NullableRenderer : Renderer<Any?> {
                 // Track the last non-null value
                 var ifNotNull: Any = value.state.getOrNull() ?: innerSerializer.default()
 
+                // Ticking or unticking assigns the whole value, which the rules on fields inside it apply to as well.
+                val mayToggle = context.location?.let { module.mayAssignAt(it) { if (value() == null) ifNotNull else null } } ?: Constant(true)
                 // Checkbox to toggle null state - uses modify because we need original to know what to restore
                 centered.checkbox {
+                    ::enabled { mayToggle() }
                     checked bind value.lens(
                         get = { it != null },
                         modify = { original, checked -> if (checked) (original ?: ifNotNull) else null }
@@ -158,9 +161,6 @@ public object NullableRenderer : Renderer<Any?> {
         label: String,
         description: String?
     ): ElementWriter.CanAddTheme.() -> Unit = { fieldWithoutBorder(label, description) { view(context, value, module)() } }
-
-    @Suppress("UNCHECKED_CAST")
-    private fun <R> FieldLocation<R>.notNull(): FieldLocation<R> = FieldLocation(record, (path as Optic<R, Any?>).notNull)
 }
 
 public fun FormModule.registerNullable() {

@@ -190,10 +190,10 @@ private fun ReactiveContext.collectionMenuItems(): List<Nav.Item> {
             add(Nav.Link(title = "Renderer Gallery", icon = Icon.list) { com.lightningkite.lightningserver.admin.tests.RendererGalleryScreen() })
         }
 
-        // Auto-generate navigation items for each collection the user can read (Condition.Never
-        // means no read access at all), grouped by @Group and sorted alphabetically.
+        // A link to each collection unless the user is known not to read it (a link grants nothing; the server decides),
+        // grouped by @Group and sorted alphabetically.
         val groups = adminServer().models.entries
-            .filter { permissions[it.key]?.read != Condition.Never }
+            .filter { permissions[it.key]?.getOrNull()?.read != Condition.Never }
             .groupBy {
                 it.value.serializer.serializableAnnotations
                     .find { it.fqn == "com.lightningkite.services.data.Group" }

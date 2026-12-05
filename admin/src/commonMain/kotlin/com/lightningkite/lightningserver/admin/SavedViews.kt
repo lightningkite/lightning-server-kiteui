@@ -1,6 +1,7 @@
 package com.lightningkite.lightningserver.admin
 
 import com.lightningkite.kiteui.forms.ColumnInfo
+import com.lightningkite.kiteui.forms.defaultColumns
 import com.lightningkite.kiteui.navigation.DefaultJson
 import com.lightningkite.kiteui.reactive.PersistentProperty
 import com.lightningkite.reactive.context.invoke
@@ -45,6 +46,14 @@ data class SavedView(
             !decodes(columns, ListSerializer(ColumnInfo.serializer(serializer))) -> "Its columns no longer fit the $collection fields."
             else -> null
         }
+    }
+
+    /** The records this view lists, as [CollectionAdminPage] queries them; throws when [problem] isn't null. */
+    fun matching(serializer: KSerializer<UnknownModel>): Condition<UnknownModel> {
+        val filter = condition?.let { DefaultJson.decodeFromString(Condition.serializer(serializer), it) } ?: Condition.Always
+        val searched = columns?.let { DefaultJson.decodeFromString(ListSerializer(ColumnInfo.serializer(serializer)), it).map { it.path } }
+            ?: serializer.defaultColumns()
+        return listCondition(filter, search, searched)
     }
 }
 

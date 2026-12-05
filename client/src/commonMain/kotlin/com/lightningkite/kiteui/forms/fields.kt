@@ -44,17 +44,32 @@ public fun <T> ElementWriter.CanAddTheme.field(
     readOnlyField(form, on, FormField(path, label, FieldLocation(on, path), path.ownerSerialName()))
 }
 
-/** Several fields stacked, with @Group members sharing a row when they fit (today's layout). */
+/**
+ * Several fields stacked, with @Group members sharing a row when they fit (today's layout).  When the record's
+ * permissions couldn't be loaded, a line above them says so.
+ */
 context(form: FormModule)
 public fun <T> ElementWriter.CanAddTheme.fields(on: MutableValidated<T>, paths: List<Optic<T, *>>) {
     val fields = paths.map { FormField(it, it.fields.last().displayName, FieldLocation(on, it), it.ownerSerialName()) }
-    fieldRows(form, fields) { editableField(form, on, it) }
+    col {
+        permissionsFailedNotice(form, on, paths)
+        fieldRows(form, fields) { editableField(form, on, it) }
+    }
 }
 
 context(form: FormModule)
 public fun <T> ElementWriter.CanAddTheme.fields(on: Reactive<T>, paths: List<Optic<T, *>>) {
     val fields = paths.map { FormField(it, it.fields.last().displayName, FieldLocation(on, it), it.ownerSerialName()) }
-    fieldRows(form, fields) { readOnlyField(form, on, it) }
+    col {
+        permissionsFailedNotice(form, on, paths)
+        fieldRows(form, fields) { readOnlyField(form, on, it) }
+    }
+}
+
+private fun <T> ViewWriter.permissionsFailedNotice(form: FormModule, on: Reactive<T>, paths: List<Optic<T, *>>) {
+    val path = paths.firstOrNull() ?: return
+    val failed = form.permissionsFailed(on, path)
+    shownWhen { failed() }.subtext("Your permissions couldn't be loaded, so this is read-only, and a field hidden from you may show a placeholder.")
 }
 
 /**
@@ -87,18 +102,6 @@ internal fun Optic<*, *>.ownerSerialName(): String? = when (val leaf = fields.la
     else -> null
 }
 
-@Suppress("UNCHECKED_CAST")
-private fun FormModule.visibilityAt(location: FieldLocation<*>): Reactive<FieldVisibility> {
-    val typed = location as FieldLocation<Any?>
-    return visibility(typed.record, typed.path)
-}
-
-@Suppress("UNCHECKED_CAST")
-private fun FormModule.limitedToIssueAt(location: FieldLocation<*>): Reactive<String?> {
-    val typed = location as FieldLocation<Any?>
-    return limitedToIssueAt(typed.record, typed.path)
-}
-
 /** The serializer of the type [record] is, which declares this path's first field and so its annotations. */
 @OptIn(InternalSerializationApi::class)
 @Suppress("UNCHECKED_CAST")
@@ -121,10 +124,10 @@ internal fun Map<String, String>.issueFor(path: AnyOptic<*>): String? {
 internal fun <T> ElementWriter.CanAddTheme.editableField(form: FormModule, on: MutableValidated<T>, field: FormField<T>) {
     @Suppress("UNCHECKED_CAST")
     val value = on.lens(field.path as Optic<T, Any?>)
-    val visibility = form.visibilityAt(field.location)
+    val visibility = form.visibility(field.location)
     val limitedToIssue = form.limitedToIssueAt(field.location)
     // The field's editor reports into a tree of its own, which reaches the record's as one issue under the field's
-    // label: an editor's own issues ("The end is before the start.") don't know which field they are about.
+    // label: an editor's own issues ("The range ends on …, before it starts on …") don't know which field they are about.
     val editing = object : MutableReactive<Any?> by value {}.validated()
     // One audit for both: an audit's issue is seen above it, not by the audits and lenses made from it.
     val checked = editing.auditReactive(checkForSetOnIssue = false) {
@@ -153,7 +156,7 @@ internal fun <T> ElementWriter.CanAddTheme.editableField(form: FormModule, on: M
 internal fun <T> ElementWriter.CanAddTheme.readOnlyField(form: FormModule, on: Reactive<T>, field: FormField<T>) {
     @Suppress("UNCHECKED_CAST")
     val value = on.lens(field.path as Optic<T, Any?>)
-    val visibility = form.visibilityAt(field.location)
+    val visibility = form.visibility(field.location)
     swapView {
         ::shown { visibility() != FieldVisibility.HIDDEN }
         swapping(current = { visibility() != FieldVisibility.HIDDEN }) { shown ->
@@ -180,7 +183,6 @@ private fun ViewWriter.fieldView(form: FormModule, field: FormField<*>, value: R
     }
 }
 
-/** Lays out a `@Sentence` field as "Before _ after" with the control inline. */
 private fun ViewWriter.withSentence(sentence: String, control: ViewWriter.() -> Unit) {
     row {
         sentence.substringBefore('_').takeIf { it.isNotBlank() }?.let { text(it) }
@@ -189,25 +191,18 @@ private fun ViewWriter.withSentence(sentence: String, control: ViewWriter.() -> 
     }
 }
 
-/** Maximum combined width (in rem) of fields rendered side-by-side. */
-private const val MAX_ROW_WIDTH = 50.0
-
-/** Maximum number of fields rendered side-by-side. */
+private const val MAX_ROW_WIDTH_REM = 50.0
 private const val MAX_ROW_FIELDS = 4
+private const val UNKNOWN_FIELD_WIDTH_REM = 10.0
+// Room the page needs beside the fields themselves before a row can stay horizontal.
+private const val ROW_SCREEN_MARGIN_REM = 10.0
 
-/** Width (in rem) assumed for a field whose renderer gives no width hint. */
-private const val UNKNOWN_FIELD_WIDTH = 10.0
-
-/** Extra rem of screen the page needs beyond the fields themselves before a row can stay horizontal. */
-private const val ROW_SCREEN_MARGIN = 10.0
-
-/** Stacks [fields] in a column, except that `@Group` members share a row when they fit. */
 internal fun <T> ElementWriter.CanAddTheme.fieldRows(
     form: FormModule,
     fields: List<FormField<T>>,
     renderField: ElementWriter.CanAddTheme.(FormField<T>) -> Unit,
 ) {
-    fun FormField<T>.width() = form.columnWidth(context) ?: UNKNOWN_FIELD_WIDTH
+    fun FormField<T>.width() = form.columnWidth(context) ?: UNKNOWN_FIELD_WIDTH_REM
 
     val rows = mutableListOf<List<FormField<T>>>()
     val emittedGroups = mutableSetOf<String>()
@@ -219,7 +214,7 @@ internal fun <T> ElementWriter.CanAddTheme.fieldRows(
         }
         if (!emittedGroups.add(groupName)) continue  // already emitted alongside the rest of its group
         val members = fields.filter { it.leaf.group == groupName }
-        if (members.size <= MAX_ROW_FIELDS && members.sumOf { it.width() } <= MAX_ROW_WIDTH) rows.add(members)
+        if (members.size <= MAX_ROW_FIELDS && members.sumOf { it.width() } <= MAX_ROW_WIDTH_REM) rows.add(members)
         else members.forEach { rows.add(listOf(it)) }
     }
 
@@ -229,7 +224,7 @@ internal fun <T> ElementWriter.CanAddTheme.fieldRows(
                 renderField(row.single())
             } else {
                 // Stack vertically once the screen can no longer hold the fields at their desired widths
-                rowCollapsingToColumn((row.sumOf { it.width() } + ROW_SCREEN_MARGIN).rem) {
+                rowCollapsingToColumn((row.sumOf { it.width() } + ROW_SCREEN_MARGIN_REM).rem) {
                     for (field in row) expanding.renderField(field)
                 }
             }

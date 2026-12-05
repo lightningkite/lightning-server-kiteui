@@ -1,15 +1,19 @@
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.services.database.Modification
 import com.lightningkite.services.database.ModelPermissions
 import com.lightningkite.services.database.UpdateRestrictions
 import com.lightningkite.services.database.affectsPaths
 import com.lightningkite.services.database.optics.AnyOptic
+import com.lightningkite.services.database.optics.Optic
+import com.lightningkite.services.database.optics.coerceToOptic
 import com.lightningkite.services.database.optics.fields
 
 /**
  * HIDDEN when the read mask hides the field on [saved]; READ when the record or the field may not be
  * updated; otherwise EDIT. While creating ([saved] null) every field is EDIT.
  * Only rules on the field or on a field containing it apply, since forms save each changed field on its own.
+ * Rules are judged on [saved] as the server returned it, already masked, so a rule reading a masked field sees its placeholder.
  */
 public fun <T> ModelPermissions<T>.fieldVisibility(saved: T?, path: AnyOptic<T>): FieldVisibility {
     if (saved == null) return FieldVisibility.EDIT
@@ -29,6 +33,16 @@ public fun <T> ModelPermissions<T>.fieldVisibility(saved: T?, path: AnyOptic<T>)
     }
     if (updateRestrictions.mode == UpdateRestrictions.Mode.Whitelist && !whitelisted) return FieldVisibility.READ
     return FieldVisibility.EDIT
+}
+
+/**
+ * Whether the server would accept assigning [value] to [path] of [saved] as a whole, as "Add" and "Remove" on a nullable
+ * section do: unlike [fieldVisibility], every rule below [path] applies too.  Always while creating ([saved] null).
+ */
+internal fun <T> ModelPermissions<T>.mayAssign(saved: T?, path: AnyOptic<T>, value: Any?): Boolean {
+    if (saved == null) return true
+    @Suppress("UNCHECKED_CAST")
+    return allowed((path.coerceToOptic() as Optic<T, Any?>).mapModification(Modification.Assign(value)))(saved)
 }
 
 /**

@@ -10,6 +10,8 @@ import com.lightningkite.kiteui.views.atStart
 import com.lightningkite.kiteui.views.centered
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.expanding
+import com.lightningkite.reactive.context.invoke
+import com.lightningkite.reactive.core.Constant
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.remember
@@ -49,6 +51,18 @@ public object OptionalSectionRenderer : Renderer<Any?> {
         description: String?,
     ): ElementWriter.CanAddTheme.() -> Unit {
         val inner = context.inner()
+        // Add and Remove assign the whole section, which the rules on the fields inside it apply to as well.
+        val created = try {
+            inner.serializer.default()
+        } catch (e: Exception) {
+            println("WARN: Could not make a default ${inner.serializer.descriptor.serialName} for \"$label\", so it can't be added. $e")
+            null
+        }
+        val mayRemove = context.location?.let { module.mayAssignAt(it) { null } } ?: Constant(true)
+        val mayAdd = when {
+            created == null -> Constant(false)
+            else -> context.location?.let { module.mayAssignAt(it) { created } } ?: Constant(true)
+        }
         return {
             val present = remember { value() != null }
             swapView {
@@ -57,7 +71,7 @@ public object OptionalSectionRenderer : Renderer<Any?> {
                         row {
                             centered.expanding.h4(label)
                             description?.let { centered.textPopover(it).icon(Icon.info.resize(1.rem), "Info") }
-                            centered.button {
+                            centered.shownWhen { mayRemove() }.button {
                                 text("Remove")
                                 onClick { value set null }
                             }
@@ -67,20 +81,15 @@ public object OptionalSectionRenderer : Renderer<Any?> {
                         val nonNull = value.validated().lens(get = { (it ?: last).also { last = it } }, set = { it })
                         DataClassRenderer.form(inner, nonNull, module)()
                     }
-                    else atStart.button {
-                        row {
-                            centered.icon(Icon.add.resize(1.rem), "Add")
-                            centered.text("Add $label")
-                        }
-                        onClick {
-                            val created = try {
-                                inner.serializer.default()
-                            } catch (e: Exception) {
-                                println("WARN: Could not make a default ${inner.serializer.descriptor.serialName} for \"$label\", so it can't be added. $e")
-                                return@onClick
+                    else col {
+                        atStart.shownWhen { mayAdd() }.button {
+                            row {
+                                centered.icon(Icon.add.resize(1.rem), "Add")
+                                centered.text("Add $label")
                             }
-                            value set created
+                            onClick { value set created }
                         }
+                        shownWhen { !mayAdd() }.fieldWithoutBorder(label, description) { notSet() }
                     }
                 }
             }
@@ -92,33 +101,27 @@ public object OptionalSectionRenderer : Renderer<Any?> {
         return {
             swapView {
                 swapping(current = { value() != null }) { isPresent ->
-                    if (isPresent) {
-                        var last: Any? = null
-                        DataClassRenderer.view(inner, value.lens { (it ?: last)!!.also { last = it } }, module)()
-                    } else notSet()
+                    if (isPresent) DataClassRenderer.view(inner, value.lastPresent(), module)()
+                    else notSet()
                 }
             }
         }
     }
 
+    // FormModule.labeledViewWithSwitcher, the only way here, shows "Not set" in place of an absent value.
     override fun labeledView(
         context: RenderContext<Any?>,
         value: Reactive<Any?>,
         module: FormModule,
         label: String,
         description: String?,
-    ): ElementWriter.CanAddTheme.() -> Unit {
-        val inner = context.inner()
-        return {
-            swapView {
-                swapping(current = { value() != null }) { isPresent ->
-                    if (isPresent) {
-                        var last: Any? = null
-                        DataClassRenderer.labeledView(inner, value.lens { (it ?: last)!!.also { last = it } }, module, label, description)()
-                    } else fieldWithoutBorder(label, description) { notSet() }
-                }
-            }
-        }
+    ): ElementWriter.CanAddTheme.() -> Unit =
+        DataClassRenderer.labeledView(context.inner(), value.lastPresent(), module, label, description)
+
+    // Holds the last value while a swap away from a section that was just removed catches up.
+    private fun Reactive<Any?>.lastPresent(): Reactive<Any> {
+        var last: Any? = null
+        return lens { (it ?: last)!!.also { last = it } }
     }
 
     override fun cellView(context: RenderContext<Any?>, value: Reactive<Any?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit =
@@ -128,9 +131,6 @@ public object OptionalSectionRenderer : Renderer<Any?> {
 
     override suspend fun exportText(context: RenderContext<Any?>, value: Any?, module: FormModule): String =
         NullableRenderer.exportText(context, value, module)
-
-    @Suppress("UNCHECKED_CAST")
-    private fun <R> FieldLocation<R>.notNull(): FieldLocation<R> = FieldLocation(record, (path as Optic<R, Any?>).notNull)
 }
 
 /** The quiet placeholder a read-only view shows for a value that isn't there. */

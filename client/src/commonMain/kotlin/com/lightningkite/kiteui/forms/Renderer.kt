@@ -52,8 +52,6 @@ import com.lightningkite.reactive.lensing.validation.IssueTracking
  *     }
  * }
  * ```
- *
- * by Claude
  */
 public interface Renderer<T> {
 
@@ -64,8 +62,6 @@ public interface Renderer<T> {
      *
      * Used in the renderer switcher dropdown when [FormModule.enableRendererSwitching] is true.
      * Defaults to the class simple name.
-     *
-     * by Claude
      */
     public val name: String get() = this::class.simpleName ?: "Unknown"
 
@@ -168,8 +164,6 @@ public interface Renderer<T> {
      * @param label The label text to display
      * @param description Optional description text shown via info icon popover
      * @return A ViewWriter extension function that creates the labeled UI
-     *
-     * by Claude
      */
     public fun labeledForm(
         context: RenderContext<T>,
@@ -181,15 +175,7 @@ public interface Renderer<T> {
         when {
             value !is IssueTracking -> fieldWithDescription(label, description) { form(context, value, module)() }
             description == null -> field(label, validate = value) { form(context, value, module)() }
-            else -> col {
-                themeChoice += LabelGapSemantic
-                row {
-                    gap = 0.25.rem
-                    themed(LabelSemantic).text(label)
-                    textPopover(description).icon(Icon.info.resize(1.rem), "Info")
-                }
-                field(validate = value) { form(context, value, module)() }
-            }
+            else -> fieldWithoutBorder(label, description) { field(validate = value) { form(context, value, module)() } }
         }
     }
 
@@ -206,8 +192,6 @@ public interface Renderer<T> {
      * @param label The label text to display
      * @param description Optional description text shown via info icon popover
      * @return A ViewWriter extension function that creates the labeled UI
-     *
-     * by Claude
      */
     public fun labeledView(
         context: RenderContext<T>,

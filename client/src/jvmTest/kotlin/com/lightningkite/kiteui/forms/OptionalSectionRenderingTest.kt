@@ -6,6 +6,7 @@ import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.Signal
 import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.services.database.ModelPermissions
+import com.lightningkite.services.database.UpdateRestrictions
 import com.lightningkite.services.database.optics.notNull
 import com.lightningkite.services.database.updateRestrictions
 import kotlin.test.Test
@@ -42,27 +43,61 @@ class OptionalSectionRenderingTest {
         }
     }
 
-    @Test
-    fun aLockedNestedFieldStaysLocked() {
-        val draft = Draft(Signal(FieldsTestRacer(address = FieldsTestAddress(city = "Provo", street = "Main"))))
-        val locked = FormModule().apply {
-            defaults()
-            typeInfo = { name ->
-                if (name == FieldsTestRacer.serializer().descriptor.serialName) TypeInfo(
-                    FieldsTestRacer.serializer(),
-                    cache = { error("cache not exercised") },
-                    page = { null },
-                    renderToString = { "" },
-                    permissions = {
-                        ModelPermissions.allowAll<FieldsTestRacer>().copy(updateRestrictions = updateRestrictions { it.address.notNull.city.cannotBeModified() })
-                    },
-                ) else null
-            }
+    private fun moduleWith(permissions: ModelPermissions<FieldsTestRacer>) = FormModule().apply {
+        defaults()
+        typeInfo = { name ->
+            if (name == FieldsTestRacer.serializer().descriptor.serialName) TypeInfo(
+                FieldsTestRacer.serializer(),
+                cache = { error("cache not exercised") },
+                page = { null },
+                renderToString = { "" },
+                permissions = { permissions },
+            ) else null
         }
+    }
+
+    @Test
+    fun aLockedNestedFieldStaysLockedAndTheSectionCantBeRemoved() {
+        val draft = Draft(Signal(FieldsTestRacer(address = FieldsTestAddress(city = "Provo", street = "Main"))))
+        val locked = moduleWith(ModelPermissions.allowAll<FieldsTestRacer>().copy(updateRestrictions = updateRestrictions { it.address.notNull.city.cannotBeModified() }))
         uiTest(content = { with(locked) { field(draft.validated(), FieldsTestRacer.address) } }) {
             waitFor(description = "the street to be editable") { findWithAction("Main", "setValue") != null }
             assertTrue("Provo" in snapshot(), snapshot())
             assertNull(findWithAction("Provo", "setValue"), snapshot())
+            assertTrue(findClickable("Remove").isEmpty(), snapshot())
+        }
+    }
+
+    @Test
+    fun aWhitelistRuleInsideTheSectionLetsItsFieldBeEditedButNotTheSectionRemoved() {
+        val draft = Draft(Signal(FieldsTestRacer(address = FieldsTestAddress(city = "Provo", street = "Main"))))
+        val whitelisted = moduleWith(
+            ModelPermissions.allowAll<FieldsTestRacer>().copy(updateRestrictions = updateRestrictions(UpdateRestrictions.Mode.Whitelist) { it.address.notNull.city.canBeModified() })
+        )
+        uiTest(content = { with(whitelisted) { field(draft.validated(), FieldsTestRacer.address) } }) {
+            waitFor(description = "the city to be editable") { findWithAction("Provo", "setValue") != null }
+            assertNull(findWithAction("Main", "setValue"), snapshot())
+            assertTrue(findClickable("Remove").isEmpty(), snapshot())
+        }
+    }
+
+    @Test
+    fun anAbsentSectionTheRulesInsideForbidIsNotSetRatherThanAddable() {
+        val draft = Draft(Signal(FieldsTestRacer(address = null)))
+        val locked = moduleWith(ModelPermissions.allowAll<FieldsTestRacer>().copy(updateRestrictions = updateRestrictions { it.address.notNull.city.cannotBeModified() }))
+        uiTest(content = { with(locked) { field(draft.validated(), FieldsTestRacer.address) } }) {
+            waitForText("Not set")
+            assertTrue(findClickable("Add Address").isEmpty(), snapshot())
+        }
+    }
+
+    @Test
+    fun aSavedSectionTheRulesAllowCanBeRemovedAndAdded() {
+        val draft = Draft(Signal(FieldsTestRacer(address = FieldsTestAddress(city = "Provo"))))
+        uiTest(content = { with(moduleWith(ModelPermissions.allowAll())) { field(draft.validated(), FieldsTestRacer.address) } }) {
+            waitFor(description = "Remove to be offered") { findClickable("Remove").isNotEmpty() }
+            click(findClickable("Remove").first().path)
+            waitFor(description = "Add to be offered") { findClickable("Add Address").isNotEmpty() }
         }
     }
 

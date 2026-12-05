@@ -19,8 +19,6 @@ package com.lightningkite.kiteui.forms
  * ```kotlin
  * val module = FormModule().apply { defaults() }
  * ```
- *
- * by Claude
  */
 public fun FormModule.defaults() {
     // Specific type renderers (higher priority)
@@ -28,32 +26,32 @@ public fun FormModule.defaults() {
     registerDateTimes()
     registerDateRanges()
     registerSpecialTypes()
-    registerServerFile()       // by Claude - file upload support
-    registerSortPath()         // by Claude - SortPart<T> for sorting config
-    registerCondition()        // by Claude - fill-in-the-blank Condition<T> editor
-    registerModification()     // by Claude - fill-in-the-blank Modification<T> editor
+    registerServerFile()
+    registerSortPath()
+    registerCondition()
+    registerModification()
 
     // Annotation-based renderers
-    registerForeignKey()       // by Claude - @References annotation support
+    registerForeignKey()
 
     // Structural renderers (lower priority, match by kind/structure)
     registerEnum()
     registerWrapper()
-    registerMySealed()         // by Claude - MySealedClassSerializerInterface support
+    registerMySealed()
     registerVirtualSealed()
     registerNormalSealed()
-    registerSingletonObject()  // by Claude - Kotlin object singletons
+    registerSingletonObject()
     registerCollections()
-    registerSet()              // by Claude - Set<T> support
-    registerEnumSet()          // by Claude - Set<EnumType> as checkboxes
-    registerMap()              // by Claude - Map<K, V> support
-    registerTable()            // by Claude - table rendering for lists
+    registerSet()
+    registerEnumSet()
+    registerMap()
+    registerTable()
     registerObject()
     registerNullable()
     registerOptionalSection()
 
     // Alternative renderers (lower priority, selectable via switcher) - by Claude
-    registerJson()             // by Claude - JSON text for any type
-    registerHex()              // by Claude - hex display for byte/short/int/long
-    registerCsv()              // by Claude - CSV for lists of data classes
+    registerJson()
+    registerHex()
+    registerCsv()
 }

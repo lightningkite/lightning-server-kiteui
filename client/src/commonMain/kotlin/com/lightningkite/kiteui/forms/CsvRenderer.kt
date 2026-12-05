@@ -23,8 +23,6 @@ import kotlinx.serialization.descriptors.StructureKind
  *
  * Each row is a data class instance, columns are fields.
  * Supports editing via CSV text input.
- *
- * by Claude
  */
 public object CsvRenderer : Renderer<List<Any?>> {
     override val name: String = "CSV"

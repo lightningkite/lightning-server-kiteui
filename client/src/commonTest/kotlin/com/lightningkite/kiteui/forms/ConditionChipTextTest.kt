@@ -1,6 +1,9 @@
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.lightningserver.db.runTest2
+import com.lightningkite.reactive.context.awaitOnce
+import com.lightningkite.reactive.core.Constant
+import com.lightningkite.reactive.core.remember
 import com.lightningkite.services.database.Condition
 import com.lightningkite.services.database.eq
 import com.lightningkite.services.database.inside
@@ -57,20 +60,21 @@ class ConditionChipTextTest {
 
     @Test
     fun theSignedInUserReadsAsMe() = runTest2 {
-        val module = module.copy().apply { signedIn = SignedIn(FkTestUser.serializer().descriptor.serialName, striders._id) }
+        val module = module.copy().apply { signedIn = Constant(SignedIn(FkTestUser.serializer().descriptor.serialName, striders._id)) }
         assertEquals("club is me", module.chipText(racers { it.club.notNull eq striders._id }))
         assertEquals("club is ${Uuid.NIL}", module.chipText(racers { it.club.notNull eq Uuid.NIL }))
     }
 
     @Test
-    fun isMeIsOfferedForFieldsReferencingTheSignedInUserAndReadsBackAsARow() {
-        assertEquals(listOf(), module.isMeFilters(ExportTestRacer.serializer()), "nobody is signed in")
-        val module = module.copy().apply { signedIn = SignedIn(FkTestUser.serializer().descriptor.serialName, striders._id) }
-        val offered = module.isMeFilters(ExportTestRacer.serializer())
+    fun isMeIsOfferedForFieldsReferencingTheSignedInUserAndReadsBackAsARow() = runTest2 {
+        fun FormModule.offeredIsMe() = remember { isMeFilters(ExportTestRacer.serializer()) }
+        assertEquals(listOf(), module.offeredIsMe().awaitOnce(), "nobody is signed in")
+        val module = module.copy().apply { signedIn = Constant(SignedIn(FkTestUser.serializer().descriptor.serialName, striders._id)) }
+        val offered = module.offeredIsMe().awaitOnce()
         assertEquals(listOf("Club is me"), offered.map { it.first })
         val row = (offered.single().second as Condition<Any?>).toFilterRow(ExportTestRacer.serializer() as KSerializer<Any?>)
         assertEquals(FilterOperator.Is, row?.operator)
         assertEquals(striders._id, row?.value)
-        assertEquals(listOf(), module.copy().apply { signedIn = SignedIn("some.OtherModel", striders._id) }.isMeFilters(ExportTestRacer.serializer()))
+        assertEquals(listOf(), module.copy().apply { signedIn = Constant(SignedIn("some.OtherModel", striders._id)) }.offeredIsMe().awaitOnce())
     }
 }

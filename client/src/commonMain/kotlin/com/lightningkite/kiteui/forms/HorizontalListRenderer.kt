@@ -44,11 +44,9 @@ import kotlin.collections.plus
  * Higher priority than vertical ListRenderer when:
  * - List element type is SortPart (sort configuration)
  * - Field has @HorizontalLayout annotation
- *
- * by Claude
  */
 public object HorizontalListRenderer : Renderer<List<Any?>> {
-    override val name: String = "Horizontal List"  // by Claude
+    override val name: String = "Horizontal List"
 
     override fun priority(context: RenderContext<List<Any?>>, module: FormModule): Float {
         if (context.serializer.descriptor.kind != StructureKind.LIST || context.serializer.descriptor.isNullable) return -1f
@@ -191,7 +189,6 @@ public object HorizontalListRenderer : Renderer<List<Any?>> {
     override suspend fun exportText(context: RenderContext<List<Any?>>, value: List<Any?>, module: FormModule): String =
         context.exportElements(value, module)
 
-    // by Claude - Horizontal lists use section header instead of field() wrapper
     override fun labeledForm(
         context: RenderContext<List<Any?>>,
         value: MutableReactive<List<Any?>>,

@@ -32,11 +32,9 @@ import kotlinx.serialization.KSerializer
  * - External link with preview image and filename
  *
  * Requires FormModule.fileUpload to be set for upload functionality.
- *
- * by Claude
  */
 public object ServerFileRenderer : Renderer<ServerFile?> {
-    override val name: String = "File Upload"  // by Claude
+    override val name: String = "File Upload"
 
     override fun form(context: RenderContext<ServerFile?>, value: MutableReactive<ServerFile?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         row {
@@ -136,8 +134,6 @@ public object ServerFileRenderer : Renderer<ServerFile?> {
  * @property cache Function to access the ModelCache for this type
  * @property page Function to get a navigation page for viewing an instance by ID
  * @property renderToString Function to convert an ID to a display string
- *
- * by Claude
  */
 public class TypeInfo<T : HasId<ID>, ID : Comparable<ID>>(
     public val serializer: KSerializer<T>,

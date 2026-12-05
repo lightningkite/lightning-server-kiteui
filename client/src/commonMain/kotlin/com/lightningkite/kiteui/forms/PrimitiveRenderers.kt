@@ -18,10 +18,9 @@ import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.Constant
 
 // ===== Boolean Renderers =====
-// by Claude
 
 public object BooleanRenderer : Renderer<Boolean> {
-    override val name: String = "Checkbox"  // by Claude
+    override val name: String = "Checkbox"
     override fun form(context: RenderContext<Boolean>, value: MutableReactive<Boolean>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         checkbox { checked bind value }
     }
@@ -34,7 +33,6 @@ public object BooleanRenderer : Renderer<Boolean> {
     override suspend fun exportText(context: RenderContext<Boolean>, value: Boolean, module: FormModule): String = if (value) "Yes" else "No"
     override fun columnWidth(context: RenderContext<Boolean>, module: FormModule): Double = 3.0
 
-    // by Claude - Boolean renders better as inline row with checkbox + label
     override fun labeledForm(
         context: RenderContext<Boolean>,
         value: MutableReactive<Boolean>,
@@ -69,7 +67,7 @@ public object BooleanRenderer : Renderer<Boolean> {
 }
 
 public object NullableBooleanRenderer : Renderer<Boolean?> {
-    override val name: String = "Yes/No/N/A"  // by Claude
+    override val name: String = "Yes/No/N/A"
     override fun form(context: RenderContext<Boolean?>, value: MutableReactive<Boolean?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         fieldTheme.select {
             bind(value, Constant(listOf(null, true, false))) {
@@ -106,7 +104,7 @@ public object NullableBooleanRenderer : Renderer<Boolean?> {
 // ===== String Renderers =====
 
 public object StringRenderer : Renderer<String> {
-    override val name: String = "Text"  // by Claude
+    override val name: String = "Text"
     override fun priority(context: RenderContext<String>, module: FormModule): Float {
         // Lower priority if @Multiline present (let MultilineStringRenderer win)
         return if (context.isMultiline) 0.5f else 1f
@@ -132,7 +130,7 @@ public object StringRenderer : Renderer<String> {
 }
 
 public object MultilineStringRenderer : Renderer<String> {
-    override val name: String = "Multiline Text"  // by Claude
+    override val name: String = "Multiline Text"
     override fun priority(context: RenderContext<String>, module: FormModule): Float = 2f
 
     override fun form(context: RenderContext<String>, value: MutableReactive<String>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
@@ -164,7 +162,7 @@ public object MultilineStringRenderer : Renderer<String> {
 // ===== Number Renderers =====
 
 public object IntRenderer : Renderer<Int> {
-    override val name: String = "Number"  // by Claude
+    override val name: String = "Number"
     override fun form(context: RenderContext<Int>, value: MutableReactive<Int>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         fieldTheme.numberInput {
             align = Align.End
@@ -184,7 +182,7 @@ public object IntRenderer : Renderer<Int> {
 }
 
 public object NullableIntRenderer : Renderer<Int?> {
-    override val name: String = "Number"  // by Claude
+    override val name: String = "Number"
     override fun form(context: RenderContext<Int?>, value: MutableReactive<Int?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         fieldTheme.numberInput {
             align = Align.End
@@ -204,7 +202,7 @@ public object NullableIntRenderer : Renderer<Int?> {
 }
 
 public object LongRenderer : Renderer<Long> {
-    override val name: String = "Number"  // by Claude
+    override val name: String = "Number"
     override fun form(context: RenderContext<Long>, value: MutableReactive<Long>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         fieldTheme.numberInput {
             align = Align.End
@@ -224,7 +222,7 @@ public object LongRenderer : Renderer<Long> {
 }
 
 public object NullableLongRenderer : Renderer<Long?> {
-    override val name: String = "Number"  // by Claude
+    override val name: String = "Number"
     override fun form(context: RenderContext<Long?>, value: MutableReactive<Long?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         fieldTheme.numberInput {
             align = Align.End
@@ -244,7 +242,7 @@ public object NullableLongRenderer : Renderer<Long?> {
 }
 
 public object DoubleRenderer : Renderer<Double> {
-    override val name: String = "Decimal"  // by Claude
+    override val name: String = "Decimal"
     override fun form(context: RenderContext<Double>, value: MutableReactive<Double>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         fieldTheme.numberInput {
             align = Align.End
@@ -264,7 +262,7 @@ public object DoubleRenderer : Renderer<Double> {
 }
 
 public object NullableDoubleRenderer : Renderer<Double?> {
-    override val name: String = "Decimal"  // by Claude
+    override val name: String = "Decimal"
     override fun form(context: RenderContext<Double?>, value: MutableReactive<Double?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         fieldTheme.numberInput {
             align = Align.End

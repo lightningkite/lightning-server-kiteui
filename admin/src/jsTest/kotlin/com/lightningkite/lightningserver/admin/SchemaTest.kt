@@ -199,7 +199,7 @@ class SchemaTest {
         )
         val externalServer = ExternalLightningServer(schema, useLiveData = false)
 
-        val formModule = externalServer.formModule(null)
+        val formModule = externalServer.formModule(null) { error("permissions not exercised") }
         assertNotNull(formModule, "FormModule should be created")
     }
 
@@ -219,7 +219,7 @@ class SchemaTest {
         )
         val externalServer = ExternalLightningServer(schema, useLiveData = false)
 
-        val formModule = externalServer.formModule(null)
+        val formModule = externalServer.formModule(null) { error("permissions not exercised") }
         assertNull(formModule.fileUpload, "FileUpload should be null without upload endpoint")
     }
 
@@ -239,7 +239,7 @@ class SchemaTest {
         )
         val externalServer = ExternalLightningServer(schema, useLiveData = false)
 
-        val formModule = externalServer.formModule(null)
+        val formModule = externalServer.formModule(null) { error("permissions not exercised") }
         assertNotNull(formModule.typeInfo, "TypeInfo should be set")
 
         // Test with non-existent type

@@ -4,7 +4,9 @@ package com.lightningkite.kiteui.forms
 
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.services.database.SerializableAnnotation
+import com.lightningkite.services.database.optics.Field
 import com.lightningkite.services.database.optics.Optic
+import com.lightningkite.services.database.optics.notNull
 import com.lightningkite.services.database.SerializableAnnotationValue
 import com.lightningkite.services.database.serializableAnnotations
 import com.lightningkite.services.database.listElement
@@ -23,8 +25,6 @@ import kotlinx.serialization.KSerializer
  * @param T The type being rendered
  * @property serializer The kotlinx.serialization serializer for the type
  * @property fieldAnnotations Annotations from the field declaration (empty if rendering a top-level value)
- *
- * by Claude
  */
 public data class RenderContext<T>(
     val serializer: KSerializer<T>,
@@ -77,3 +77,11 @@ internal suspend fun RenderContext<*>.exportElements(values: Collection<Any?>, m
 }
 
 public class FieldLocation<R>(public val record: Reactive<R>, public val path: Optic<R, *>)
+
+@Suppress("UNCHECKED_CAST")
+internal fun <R> FieldLocation<R>.child(field: Field<*, *>): FieldLocation<R> =
+    FieldLocation(record, (path as Optic<R, Any?>) + (field as Field<Any?, Any?>))
+
+/** The value here once it isn't null. */
+@Suppress("UNCHECKED_CAST")
+internal fun <R> FieldLocation<R>.notNull(): FieldLocation<R> = FieldLocation(record, (path as Optic<R, Any?>).notNull)

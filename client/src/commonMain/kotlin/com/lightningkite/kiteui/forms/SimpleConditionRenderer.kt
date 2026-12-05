@@ -8,6 +8,7 @@ import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.lightningserver.admin.walkDataClassPathsLimitedRecursion
+import com.lightningkite.reactive.context.ReactiveContext
 import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.context.reactiveSuspending
 import com.lightningkite.reactive.core.Constant
@@ -120,7 +121,7 @@ public object SimpleConditionRenderer : Renderer<Condition<Any?>> {
                         content bind search
                     }
                     sizeConstraints(maxHeight = 20.rem).scrolling.col {
-                        for ((label, mine) in module.isMeFilters(type)) {
+                        colOfExpensive(remember { module.isMeFilters(type) }) { (label, mine) ->
                             shownWhen { label.contains(search(), ignoreCase = true) }.button {
                                 text(label)
                                 onClick {
@@ -212,24 +213,26 @@ public fun <T> ElementWriter.CanAddTheme.conditionChips(condition: MutableReacti
 }
 
 /** A condition read as the flat And the editors show: `Always` has no parts, any other non-And is one. */
-internal fun <T> Condition<T>.parts(): List<Condition<T>> = when (this) {
+public fun <T> Condition<T>.parts(): List<Condition<T>> = when (this) {
     Condition.Always -> emptyList()
     is Condition.And -> conditions
     else -> listOf(this)
 }
 
-internal fun <T> List<Condition<T>>.joined(): Condition<T> = if (isEmpty()) Condition.Always else Condition.And(this)
+/** The condition whose [parts] these are. */
+public fun <T> List<Condition<T>>.joined(): Condition<T> = if (isEmpty()) Condition.Always else Condition.And(this)
 
 /** The signed-in user: the serial name of their model, and their ID. */
 public data class SignedIn(val typeName: String, val id: Any)
 
 /**
  * "<Field> is me" for each field of [type] that references the signed-in user, with the condition the simple filter
- * writes for that field and the user's ID, so it reads back as an ordinary row.
+ * writes for that field and the user's ID, so it reads back as an ordinary row.  None until [FormModule.signedIn] is known.
  */
 @Suppress("UNCHECKED_CAST")
+context(reactive: ReactiveContext)
 public fun <T> FormModule.isMeFilters(type: KSerializer<T>): List<Pair<String, Condition<T>>> {
-    val me = signedIn ?: return emptyList()
+    val me = with(reactive) { signedIn() } ?: return emptyList()
     return filterablePaths(type as KSerializer<Any?>)
         .filter { FilterOperator.Is in it.serializer.filterOperators() && it.referencedTypeName() == me.typeName }
         .map { "${it.label} is me" to FilterRow(it, FilterOperator.Is, me.id).toCondition() as Condition<T> }
@@ -260,7 +263,7 @@ internal suspend fun FormModule.chipText(part: Condition<*>): String {
     val field = path.lastOrNull() ?: return part.friendly()
     val valueType = (field.serializer.nullElement() ?: field.serializer) as KSerializer<Any?>
     val context = RenderContext(valueType, field.serializableAnnotations)
-    val me = signedIn?.takeIf { it.typeName == ForeignKeyRenderer.referencedTypeName(context) }
+    val me = signedIn()?.takeIf { it.typeName == ForeignKeyRenderer.referencedTypeName(context) }
     suspend fun text(value: Any?) = if (me != null && value == me.id) "me" else select(context).exportText(context, value, this)
     val name = path.joinToString(" ") { it.displayName.lowercase() }
     return when (rest) {
@@ -293,7 +296,7 @@ private val timeTypes = setOf(
     LocalTime.serializer().descriptor.serialName,
 )
 
-private val numberKinds = setOf(PrimitiveKind.BYTE, PrimitiveKind.SHORT, PrimitiveKind.INT, PrimitiveKind.LONG, PrimitiveKind.FLOAT, PrimitiveKind.DOUBLE)
+internal val numberKinds = setOf(PrimitiveKind.BYTE, PrimitiveKind.SHORT, PrimitiveKind.INT, PrimitiveKind.LONG, PrimitiveKind.FLOAT, PrimitiveKind.DOUBLE)
 
 private fun KSerializer<*>.isTextType() =
     descriptor.serialName == "kotlin.String" || descriptor.serialName in IsRawString.serialNames

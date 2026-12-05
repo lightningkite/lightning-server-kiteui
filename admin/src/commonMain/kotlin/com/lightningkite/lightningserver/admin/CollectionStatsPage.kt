@@ -1,38 +1,5 @@
 package com.lightningkite.lightningserver.admin
 
-// Reviewed by: Claude
-//
-// FILE PURPOSE:
-// Admin panel page for viewing collection statistics through grouping and aggregation.
-// Allows users to group data by any primitive field (including nested) and optionally
-// aggregate numeric fields using Sum, Average, or StandardDeviation operations.
-//
-// REVIEW FINDINGS:
-// ✓ No bugs identified
-// ✓ Edge cases handled (null conditions, nested paths, nullable serializers)
-// ✓ Error handling appropriate (try-catch in parseKey for malformed data)
-// ✓ Security: No injection risks - all user input is properly serialized/deserialized
-// ✓ Tests created and passing (17 tests, 100% pass rate)
-//
-// IMPROVEMENT SUGGESTIONS:
-// 1. Consider adding file-level KDoc explaining the page's purpose and usage
-// 2. The nullable assertion operator (!!) at line 47 could throw if collection doesn't exist
-//    - Consider adding better error handling or user feedback for missing collections
-// 3. The parseKey function handles multiple formats (JSON, null, StringArrayFormat) but
-//    lacks documentation explaining when each format is used
-// 4. Line 227: The millisecond detection uses string contains check which is fragile
-//    - Consider using annotation or more robust type checking
-// 5. Lines 159 & 211: Consider extracting the sorting logic (sortedByDescending { it.value })
-//    into a parameter or making it configurable (ascending vs descending)
-// 6. The toPath function could benefit from inline documentation explaining the nullable
-//    handling logic and when NotNullOptic wrapper is needed
-// 7. Consider adding a loading state indicator while rememberSuspending fetches data
-//    (currently shows nothing during the fetch)
-// 8. The empty state at line 146 ("Select something to group by") could link to help docs
-// 9. Duplicate code at lines 161-192 and 214-252 for rendering results - consider extraction
-// 10. The lens transformations in aggregateWritable/groupByWritable/conditionWritable all
-//     follow the same pattern - could be extracted to a helper function
-
 import com.lightningkite.services.database.optics.*
 import com.lightningkite.kiteui.QueryParameter
 import com.lightningkite.kiteui.Routable
@@ -63,6 +30,7 @@ import com.lightningkite.services.database.*
 import com.lightningkite.kiteui.forms.Annotations
 import com.lightningkite.kiteui.forms.RenderContext
 import com.lightningkite.kiteui.forms.readSerializer
+import com.lightningkite.kiteui.forms.parts
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -178,7 +146,8 @@ class CollectionStatsPage(val collectionName: String) : Page {
                         } ?: listOf(toPath(mc.serializer, listOf(it)))
                     }.filter { it.serializer.isGroupable() }
                         .sortedBy { !it.isStatusOrBoolean() }
-                    bind(groupBy, Constant(listOf(null) + candidates), { it?.properties?.joinToString(" ") { it.displayName } ?: "N/A" })
+                    val offered = remember { listOf(null) + candidates.filter { loadedPermissions()[collectionName]?.getOrNull().countsAllRowsOf(it) } }
+                    bind(groupBy, offered, { it?.properties?.joinToString(" ") { it.displayName } ?: "N/A" })
                 }
             }
             weight(1f).field("Aggregate") {
@@ -188,7 +157,8 @@ class CollectionStatsPage(val collectionName: String) : Page {
                             toPath(mc.serializer, listOf(it, it2))
                         } ?: listOf(toPath(mc.serializer, listOf(it)))
                     }.filter { it.serializer.isAggregatable() }
-                    bind(aggregateProperty, Constant(listOf(null) + candidates), { it?.properties?.joinToString(" ") { it.displayName } ?: "N/A" })
+                    val offered = remember { listOf(null) + candidates.filter { loadedPermissions()[collectionName]?.getOrNull().countsAllRowsOf(it) } }
+                    bind(aggregateProperty, offered, { it?.properties?.joinToString(" ") { it.displayName } ?: "N/A" })
                 }
             }
             weight(1f).shownWhen { aggregateProperty() != null }.col {
@@ -214,7 +184,7 @@ class CollectionStatsPage(val collectionName: String) : Page {
                             val total = remember { groups().sumOf { it.value } }
                             val maxCount = remember { groups().maxOfOrNull { it.value }?.coerceAtLeast(1)?.toFloat() ?: 1f }
                             col {
-                                subtext { ::content { "${counted(mc, total())} in all" } }
+                                subtext { ::content { "${mc.serializer.counted(total())} in all" } }
                                 expanding.themed(ListSemantic).recyclerView {
                                     children(groups, id = { it.key }) { group ->
                                         card.link {
@@ -223,7 +193,7 @@ class CollectionStatsPage(val collectionName: String) : Page {
                                             col {
                                                 row {
                                                     centered.expanding.text { ::content { group().label } }
-                                                    centered.text { ::content { "${counted(mc, group().value)} · ${percentOf(group().value, total())}" } }
+                                                    centered.text { ::content { "${mc.serializer.counted(group().value)} · ${percentOf(group().value, total())}" } }
                                                 }
                                                 progressBar { ::ratio { group().value.toFloat() / maxCount() } }
                                             }
@@ -303,10 +273,6 @@ class CollectionStatsPage(val collectionName: String) : Page {
         }
     }
 
-    /** "1 racer", "408 racers". */
-    private fun counted(mc: ModelCache<UnknownModel, UnknownId>, count: Int): String =
-        "$count " + (if (count == 1) mc.serializer.displayName else mc.serializer.displayName.pluralize()).lowercase()
-
     private fun <T> parseKey(
         key: String,
         ser: KSerializer<T>
@@ -323,7 +289,6 @@ class CollectionStatsPage(val collectionName: String) : Page {
         }
     }
 
-    // by Claude - simplified using lensJson utilities
     private fun aggregateWritable(mc: ModelCache<UnknownModel, UnknownId>) =
         aggregateString.lensJsonNullable(AnyOptic.serializer(mc.serializer).nullable)
 
@@ -345,13 +310,15 @@ fun <T> drillDownCondition(condition: Condition<T>, groupBy: Optic<T, Any?>, key
         groupBy.serializer.descriptor.isNullable -> (NotNullOptic(groupBy) as Optic<T, Any?>).mapCondition(Condition.Equal(key))
         else -> groupBy.mapCondition(Condition.Equal(key))
     }
-    val parts = when (condition) {
-        Condition.Always -> emptyList()
-        is Condition.And -> condition.conditions
-        else -> listOf(condition)
-    }
-    return Condition.And(parts + group)
+    return Condition.And(condition.parts() + group)
 }
+
+/**
+ * Whether grouping or aggregating by [path] counts every row: the server leaves out the rows a field is masked on, so a
+ * total over a field masked on some rows would quietly miss them.  False when the permissions aren't known.
+ */
+fun ModelPermissions<UnknownModel>?.countsAllRowsOf(path: AnyOptic<UnknownModel>): Boolean =
+    this?.readMask?.invoke(path) == Condition.Always
 
 /** [count]'s share of [total] as a whole percentage; "<1%" for a share too small to round up to one. */
 fun percentOf(count: Int, total: Int): String {

@@ -66,37 +66,31 @@ public object DataClassRenderer : Renderer<Any> {
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
-    private fun <R> FieldLocation<R>.child(field: Field<*, *>): FieldLocation<R> =
-        FieldLocation(record, (path as Optic<R, Any?>) + (field as Field<Any?, Any?>))
-
     override fun cellView(
         context: RenderContext<Any>,
         value: Reactive<Any>,
         module: FormModule
     ): ElementWriter.CanAddTheme.() -> Unit {
-        val title = titleField(context) ?: return { text { ::content { value().toString() } } }
-        val titleContext = RenderContext(title.serializer, title.serializableAnnotationsWithPkAnnotationIfId(context.serializer.descriptor.serialName))
+        val titles = context.serializer.defaultTitleFields().map { it to titleContext(context, it) }
+        if (titles.isEmpty()) return { text { ::content { value().toString() } } }
         return {
-            module.cellView(titleContext, value.lens { title.get(it) })()
+            row {
+                for ((path, titleContext) in titles) module.cellView(titleContext, value.lens { path.get(it) })()
+            }
         }
     }
 
     override suspend fun exportText(context: RenderContext<Any>, value: Any, module: FormModule): String {
-        val title = titleField(context) ?: return value.toString()
-        val titleContext = RenderContext(title.serializer, title.serializableAnnotationsWithPkAnnotationIfId(context.serializer.descriptor.serialName))
-        return module.select(titleContext).exportText(titleContext, title.get(value), module)
+        val titles = context.serializer.defaultTitleFields()
+        if (titles.isEmpty()) return value.toString()
+        return titles.map { path ->
+            val titleContext = titleContext(context, path)
+            module.select(titleContext).exportText(titleContext, path.get(value), module)
+        }.joinToString(" ")
     }
 
-    /** The field a cell or an export shows for the whole record: its name, title, subject or label, else its first. */
-    @Suppress("UNCHECKED_CAST")
-    private fun titleField(context: RenderContext<Any>): Field<Any, Any?>? = context.serializer.fields?.let {
-        it.find { it.name == "name" }
-            ?: it.find { it.name == "title" }
-            ?: it.find { it.name == "subject" }
-            ?: it.find { it.name == "label" }
-            ?: it.firstOrNull()
-    } as Field<Any, Any?>?
+    private fun titleContext(context: RenderContext<Any>, path: Optic<Any, *>): RenderContext<Any?> =
+        RenderContext(path.readSerializer, path.fields.last().serializableAnnotationsWithPkAnnotationIfId(context.serializer.descriptor.serialName))
 
     // cellForm uses default dialog behavior
 

@@ -34,8 +34,6 @@ import kotlinx.serialization.modules.SerializersModule
  *
  * Displays a dropdown to select the sealed subtype, then renders the selected
  * subtype's form/view recursively.
- *
- * by Claude
  */
 public object NormalSealedRenderer : Renderer<Any> {
     override val name: String = "Options"
@@ -128,8 +126,6 @@ public object NormalSealedRenderer : Renderer<Any> {
 
 /**
  * Register the sealed class renderer with the module.
- *
- * by Claude
  */
 public fun FormModule.registerNormalSealed() {
     // Use wildcard selector - priority() handles the matching

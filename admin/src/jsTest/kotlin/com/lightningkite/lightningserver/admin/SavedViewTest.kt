@@ -1,5 +1,6 @@
 package com.lightningkite.lightningserver.admin
 
+import com.lightningkite.kiteui.forms.defaultColumns
 import com.lightningkite.kiteui.navigation.DefaultJson
 import com.lightningkite.services.database.Condition
 import com.lightningkite.services.database.HasId
@@ -73,5 +74,12 @@ class SavedViewTest {
     @Test
     fun columnsThatNoLongerDecodeAreAProblem() {
         assertNotNull(view.copy(columns = """[{"path":"nickname"}]""").problem(racer))
+    }
+
+    @Test
+    fun aViewMatchesWhatItsListShows() {
+        val filter = DefaultJson.decodeFromString(Condition.serializer(racer), view.condition!!)
+        assertEquals(listCondition(filter, "ann", racer.defaultColumns()), view.matching(racer))
+        assertEquals(Condition.And(listOf(Condition.Always)), SavedView(name = "", collection = "racers").matching(racer))
     }
 }

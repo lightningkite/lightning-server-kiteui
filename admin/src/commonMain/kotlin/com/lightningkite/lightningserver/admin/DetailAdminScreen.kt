@@ -54,9 +54,6 @@ import kotlinx.serialization.KSerializer
 
 private val pencilIcon = Icon(1.rem, 1.rem, 0, -960, 960, 960, listOf("M180-180h44l472-471-44-44-472 471v44Zm-60 60v-128l575-574q8-8 19-12.5t23-4.5q11 0 22 4.5t20 12.5l44 44q9 9 13 20t4 22q0 11-4.5 22.5T823-694L248-120H120Zm659-617-41-41 41 41Zm-105 64-22-22 44 44-22-22Z"))
 
-private fun titleOf(serializer: KSerializer<UnknownModel>, item: UnknownModel): String =
-    serializer.defaultTitleFields().joinToString(" ") { it.get(item).toString() }
-
 /** A record, read first; "Edit" switches to its form, which Save or Cancel leaves. */
 @Routable("collections/{collectionName}/detail/{itemId}")
 class DetailAdminPage(val collectionName: String, val itemId: String) : Page, CanBlockBack {
@@ -77,7 +74,8 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
     // listeners came back holding the abandoned edit, and blank after Cancel.
     private var shownDraft: ValidatedDraft<UnknownModel>? = null
 
-    // Not changesMade: nothing listens to it, so its state is stale.  The page listens to both of these.
+    // Not changesMade, which is only current while something listens to it.  An edit stays in the draft's state
+    // whether or not anything listens, and differs from the published state even once that is no longer current.
     override fun onNavigateAwayAttempt(): Boolean =
         shownDraft?.let { it.state.getOrNull() == it.published.state.getOrNull() } ?: true
 
@@ -85,7 +83,7 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
         val type = itemTypeTitle(collectionName)
         val mc = mcOrNull() ?: return@remember type
         val item = mc.ref(DefaultUriFormat.decodeFromString(mc.serializer._id().serializer, itemId))() ?: return@remember type
-        val name = titleOf(mc.serializer, item)
+        val name = mc.serializer.titleOf(item)
         if (name.isBlank()) type else "$type: $name"
     }
 
@@ -124,12 +122,9 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
             tracked().notNull(mc.serializer._id().setCopy(mc.serializer.default(), actualId))
         }.flatten()).validated()
         shownDraft = item
-        val permissions = remember {
-            loadedPermissions()[collectionName] as? ModelPermissions<UnknownModel> ?: ModelPermissions()
-        }
+        val permissions = remember { permissionsOf(collectionName) }
         val canUpdate = remember { permissions().update(item.published()) }
         val editingNow = remember { editing() && canUpdate() }
-        space { reactive { item() } }
         card.col {
             reactive {
                 clearChildren()
@@ -160,7 +155,7 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
                                 }
                             }
                         }
-                        h2 { ::content { titleOf(mc.serializer, item.published()).ifBlank { mc.serializer.displayName } } }
+                        h2 { ::content { mc.serializer.titleOf(item.published()).ifBlank { mc.serializer.displayName } } }
                         with(forms) { statusChips(item, mc.serializer) }
                     }
                     atTop.rowWrapping {
@@ -193,7 +188,7 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
                         shownWhen { permissions().delete(item.published()) }.danger.button {
                             text("Delete")
                             onClick {
-                                val name = titleOf(mc.serializer, item.published())
+                                val name = mc.serializer.titleOf(item.published())
                                 confirmDanger(
                                     "Delete ${mc.serializer.displayName}",
                                     "Delete ${name.ifBlank { "this ${mc.serializer.displayName}" }}?  This can't be undone.",
@@ -232,7 +227,6 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
                 clearChildren()
                 val forms = adminFormModule()
                 val server = adminServer()
-                val permissions = loadedPermissions()
                 val inlineUpTo = adminSettings().inlineRelatedUpTo
                 val mc = mc()
                 val id = DefaultUriFormat.decodeFromString(mc.serializer._id().serializer, itemId)
@@ -240,14 +234,14 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
                     val typeName = relation.type.serializer.descriptor.serialName
                     val collection = server.models.entries.find { it.value.serializer.descriptor.serialName == typeName }?.key
                         ?: continue
-                    val allowed = permissions[collection]
-                    if (allowed?.read == Condition.Never) continue
+                    val allowed = permissionsOf(collection)
+                    if (allowed.read == Condition.Never) continue
                     relatedRecords(
                         relation as ReverseRelation<UnknownModel, UnknownId>,
                         collection,
                         id,
                         inlineUpTo,
-                        canAdd = allowed?.create != Condition.Never,
+                        canAdd = allowed.create != Condition.Never,
                     )
                 }
             }

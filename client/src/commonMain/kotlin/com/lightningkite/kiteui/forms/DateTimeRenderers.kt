@@ -22,10 +22,9 @@ internal val exportDateTimeFormat = LocalDateTime.Format { date(LocalDate.Format
 internal val exportTimeFormat = LocalTime.Format { hour(); char(':'); minute() }
 
 // ===== Instant (UTC timestamp) =====
-// by Claude
 
 public object InstantRenderer : Renderer<Instant> {
-    override val name: String = "Date & Time"  // by Claude
+    override val name: String = "Date & Time"
     override suspend fun exportText(context: RenderContext<Instant>, value: Instant, module: FormModule): String =
         exportDateTimeFormat.format(value.toLocalDateTime(TimeZone.currentSystemDefault()))
     override fun form(
@@ -71,7 +70,7 @@ public object InstantRenderer : Renderer<Instant> {
 }
 
 public object NullableInstantRenderer : Renderer<Instant?> {
-    override val name: String = "Date & Time"  // by Claude
+    override val name: String = "Date & Time"
     override suspend fun exportText(context: RenderContext<Instant?>, value: Instant?, module: FormModule): String =
         value?.let { exportDateTimeFormat.format(it.toLocalDateTime(TimeZone.currentSystemDefault())) } ?: ""
     override fun form(
@@ -119,7 +118,7 @@ public object NullableInstantRenderer : Renderer<Instant?> {
 // ===== LocalDateTime =====
 
 public object LocalDateTimeRenderer : Renderer<LocalDateTime> {
-    override val name: String = "Date & Time"  // by Claude
+    override val name: String = "Date & Time"
     override suspend fun exportText(context: RenderContext<LocalDateTime>, value: LocalDateTime, module: FormModule): String =
         exportDateTimeFormat.format(value)
     override fun form(
@@ -158,7 +157,7 @@ public object LocalDateTimeRenderer : Renderer<LocalDateTime> {
 }
 
 public object NullableLocalDateTimeRenderer : Renderer<LocalDateTime?> {
-    override val name: String = "Date & Time"  // by Claude
+    override val name: String = "Date & Time"
     override suspend fun exportText(context: RenderContext<LocalDateTime?>, value: LocalDateTime?, module: FormModule): String =
         value?.let { exportDateTimeFormat.format(it) } ?: ""
     override fun form(
@@ -195,7 +194,7 @@ public object NullableLocalDateTimeRenderer : Renderer<LocalDateTime?> {
 // ===== LocalDate =====
 
 public object LocalDateRenderer : Renderer<LocalDate> {
-    override val name: String = "Date"  // by Claude
+    override val name: String = "Date"
     override fun form(
         context: RenderContext<LocalDate>,
         value: MutableReactive<LocalDate>,
@@ -232,7 +231,7 @@ public object LocalDateRenderer : Renderer<LocalDate> {
 }
 
 public object NullableLocalDateRenderer : Renderer<LocalDate?> {
-    override val name: String = "Date"  // by Claude
+    override val name: String = "Date"
     override fun form(
         context: RenderContext<LocalDate?>,
         value: MutableReactive<LocalDate?>,
@@ -267,7 +266,7 @@ public object NullableLocalDateRenderer : Renderer<LocalDate?> {
 // ===== LocalTime =====
 
 public object LocalTimeRenderer : Renderer<LocalTime> {
-    override val name: String = "Time"  // by Claude
+    override val name: String = "Time"
     override suspend fun exportText(context: RenderContext<LocalTime>, value: LocalTime, module: FormModule): String =
         exportTimeFormat.format(value)
     override fun form(
@@ -306,7 +305,7 @@ public object LocalTimeRenderer : Renderer<LocalTime> {
 }
 
 public object NullableLocalTimeRenderer : Renderer<LocalTime?> {
-    override val name: String = "Time"  // by Claude
+    override val name: String = "Time"
     override suspend fun exportText(context: RenderContext<LocalTime?>, value: LocalTime?, module: FormModule): String =
         value?.let { exportTimeFormat.format(it) } ?: ""
     override fun form(
@@ -343,7 +342,7 @@ public object NullableLocalTimeRenderer : Renderer<LocalTime?> {
 // ===== TimeZone =====
 
 public object TimeZoneRenderer : Renderer<TimeZone> {
-    override val name: String = "Time Zone"  // by Claude
+    override val name: String = "Time Zone"
     private val allTimeZones by lazy { Constant(TimeZone.availableZoneIds.map { TimeZone.of(it) }) }
 
     override fun form(
@@ -374,7 +373,7 @@ public object TimeZoneRenderer : Renderer<TimeZone> {
 }
 
 public object NullableTimeZoneRenderer : Renderer<TimeZone?> {
-    override val name: String = "Time Zone"  // by Claude
+    override val name: String = "Time Zone"
     private val allTimeZones by lazy { Constant(listOf(null) + TimeZone.availableZoneIds.map { TimeZone.of(it) }) }
 
     override fun form(

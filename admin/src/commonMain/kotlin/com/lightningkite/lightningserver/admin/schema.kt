@@ -2,29 +2,6 @@
 
 package com.lightningkite.lightningserver.admin
 
-//
-// Code Review Summary:
-// - All public APIs have appropriate visibility and are well-designed
-// - Caching mechanisms (PerAuthCache, fetcherAuthCache, endpointsAuthCache) are correctly implemented
-// - The file correctly bridges server-side schema to client-side caching and endpoints
-// - Tests added with comprehensive coverage of main functionality
-//
-// Improvement Suggestions:
-// 1. Consider adding documentation comments for the SerializationRegistry.register extension function
-//    explaining why ServerFile alias is forbidden (line 46) - currently throws IllegalStateException
-//    with no message which could be confusing for debugging
-// 2. The private helper functions (uploadEarlyEndpoint, uploadEarlyVerifyEndpoint, healthEndpoint,
-//    bulkEndpoint) use hardcoded string matching for serialNames. Consider using constants or
-//    a more type-safe approach to reduce brittleness if these type names change
-// 3. ModelInfo.hasUpdatesWs uses complex boolean logic on line 173. Consider extracting this
-//    to a named function for better readability
-// 4. The nullToken lambda (line 94) could be a companion object constant to avoid recreating
-//    it for each ExternalLightningServer instance
-// 5. Consider adding a clear() or dispose() method to ExternalLightningServer to clean up caches
-//    if instances are meant to be short-lived
-// 6. The formModule typeInfo callback (lines 234-251) has nested lambdas that could benefit from
-//    extracting into separate named functions for better testability and readability
-
 import com.lightningkite.services.database.optics.*
 import com.lightningkite.kiteui.HttpMethod
 import com.lightningkite.kiteui.RequestBodyFile
@@ -37,6 +14,7 @@ import com.lightningkite.kiteui.navigation.DefaultJson
 import com.lightningkite.kiteui.navigation.Page
 import com.lightningkite.kiteui.navigation.UrlProperties
 import com.lightningkite.services.database.HasId
+import com.lightningkite.services.database.ModelPermissions
 import com.lightningkite.lightningserver.auth.*
 import com.lightningkite.lightningserver.db.*
 import com.lightningkite.lightningserver.files.UploadInformation
@@ -230,8 +208,7 @@ class ExternalLightningServer(
         inter.path to ModelInfo<UnknownModel, UnknownId>(inter)
     }
 
-    // by Claude - migrated to forms2
-    fun formModule(auth: LightningServerAuthentication?) = FormModule().apply {
+    fun formModule(auth: LightningServerAuthentication?, permissions: suspend (collection: String) -> ModelPermissions<UnknownModel>) = FormModule().apply {
         defaults()
         println("Building form module.  File upload? $file")
         fileUpload = file?.let {
@@ -257,20 +234,17 @@ class ExternalLightningServer(
                 ServerFile(safe)
             }
         }
-        val typeInfos = models.values.map {
-            val m = it as ModelInfo<UnknownModel, UnknownId>
+        val typeInfos = models.map { (collection, model) ->
+            val m = model as ModelInfo<UnknownModel, UnknownId>
             TypeInfo(
                 serializer = m.serializer,
                 cache = { m.cache(auth) },
                 page = { id -> page(m, id) },
                 renderToString = {
                     val c = m.cache(auth)
-                    c.get(it)()?.let {
-                        c.serializer.defaultTitleFields().joinToString(" ") { f ->
-                            f.get(it).toString()
-                        }
-                    } ?: "?"
-                }
+                    c.get(it)()?.let { c.serializer.titleOf(it) } ?: "?"
+                },
+                permissions = { permissions(collection) },
             )
         }
         typeInfo = { name -> typeInfos.find { it.serializer.descriptor.serialName == name } }
@@ -280,6 +254,10 @@ class ExternalLightningServer(
     var page: (type: ModelInfo<*, *>, id: Comparable<*>?) -> (() -> Page)? = { _, _ -> null }
 
 }
+
+/** What a record is called: its [defaultTitleFields] joined. */
+fun KSerializer<UnknownModel>.titleOf(item: UnknownModel): String =
+    defaultTitleFields().joinToString(" ") { it.get(item).toString() }
 
 class PerAuthCache<T>(val calculate: (LightningServerAuthentication?) -> T) {
     val forNull by lazy { calculate(null) }

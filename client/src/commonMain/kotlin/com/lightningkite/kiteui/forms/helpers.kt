@@ -67,8 +67,6 @@ public fun ElementWriter.CanAddTheme.subrendererSelector(
  *
  * When description is provided, shows a small info icon next to the label
  * that displays the description in a popover when clicked.
- *
- * by Claude
  */
 public inline fun ElementWriter.fieldWithDescription(label: String, description: String?, content: ElementWriter.CanAddTheme.() -> Unit) {
     if (description == null) {

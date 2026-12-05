@@ -9,6 +9,7 @@ import com.lightningkite.kiteui.forms.naturalSort
 import com.lightningkite.kiteui.forms.*
 import com.lightningkite.kiteui.models.Icon
 import com.lightningkite.kiteui.models.DangerSemantic
+import com.lightningkite.kiteui.models.WarningSemantic
 import com.lightningkite.kiteui.models.SelectedSemantic
 import com.lightningkite.kiteui.models.ThemeDerivation
 import com.lightningkite.kiteui.navigation.CanBlockBack
@@ -65,12 +66,12 @@ fun ViewWriter.liveControls(collectionName: String, live: Signal<Boolean>, mc: M
 private val statisticsIcon = Icon(1.5.rem, 1.5.rem, 0, -960, 960, 960, listOf("M640-160v-280h160v280H640Zm-240 0v-640h160v640H400Zm-240 0v-440h160v440H160Z"))
 
 /**
- * What a list's text search adds to its filter: each word must be in at least one of [columns] that holds text (an AND
- * of ORs).  Null for a blank search.
+ * The records a list shows: those matching [filter] and its text [search], each word of which must be in at least one of
+ * [columns] that holds text (an AND of ORs).
  */
-fun textSearchCondition(text: String, columns: List<AnyOptic<UnknownModel>>): Condition<UnknownModel>? {
-    if (text.isBlank()) return null
-    return Condition.And(text.split(' ').map { term ->
+fun listCondition(filter: Condition<UnknownModel>, search: String, columns: List<AnyOptic<UnknownModel>>): Condition<UnknownModel> {
+    if (search.isBlank()) return Condition.And(listOf(filter))
+    val searched = Condition.And(search.split(' ').map { term ->
         columns.mapNotNull { column ->
             @Suppress("UNCHECKED_CAST")
             val path = column as Optic<UnknownModel, Any?>
@@ -85,7 +86,12 @@ fun textSearchCondition(text: String, columns: List<AnyOptic<UnknownModel>>): Co
             }
         }.takeUnless { it.isEmpty() }?.let { Condition.Or(it) } ?: Condition.Always
     })
+    return Condition.And(listOf(searched, filter))
 }
+
+/** "1 racer", "408 racers". */
+fun KSerializer<*>.counted(count: Int): String =
+    "$count " + (if (count == 1) displayName else displayName.pluralize()).lowercase()
 
 /**
  * Main CRUD screen for managing a collection in the admin panel.
@@ -103,7 +109,6 @@ fun textSearchCondition(text: String, columns: List<AnyOptic<UnknownModel>>): Co
  *
  * @param collectionName The collection identifier from the server schema
  */
-// by Claude - refactored to use inner CollectionContents class for cleaner reactive bindings
 @Routable("collections/{collectionName}")
 class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
 
@@ -116,14 +121,38 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
         private val SIDE_BY_SIDE_FROM = 100.rem
     }
 
-    /** The record shown beside the list, by its ID as written in its own page's URL. */
+    /** The record chosen to show beside the list, by its ID as written in its own page's URL. */
     @QueryParameter("selected")
     val selectedId: Signal<String?> = Signal(null)
 
-    /** The record page in the side pane, whose unsaved changes leaving this page asks about. */
-    private var opened: DetailAdminPage? = null
+    /** The record the side pane shows: [selectedId], once the one it showed may be left; see [guardSelection]. */
+    private val shownId = Signal<String?>(null)
 
-    override fun onNavigateAwayAttempt(): Boolean = opened?.onNavigateAwayAttempt() ?: true
+    /** The record page in the side pane, whose unsaved changes leaving this page asks about. */
+    private val opened = Signal<DetailAdminPage?>(null)
+
+    override fun onNavigateAwayAttempt(): Boolean = opened.value?.onNavigateAwayAttempt() ?: true
+
+    /**
+     * Follows [selectedId] however it changes (a row, Close, the URL, back and forward), but asks before discarding the
+     * shown record's unsaved changes; declined, [selectedId] goes back to the shown record.
+     */
+    private fun ElementWriter.CanAddTheme.guardSelection() {
+        reactive {
+            val wanted = selectedId()
+            val shown = shownId.value
+            if (wanted == shown) return@reactive
+            if (opened.value?.onNavigateAwayAttempt() != false) {
+                shownId.value = wanted
+                return@reactive
+            }
+            selectedId.value = shown
+            context.confirmDanger("Discard changes?", "Your changes to this record haven't been saved.", "Discard") {
+                shownId.value = wanted
+                selectedId.value = wanted
+            }
+        }
+    }
 
     /** Text search query - searches across visible string columns */
     @QueryParameter("query")
@@ -161,6 +190,7 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
     }
 
     override fun ElementWriter.CanAddTheme.render() {
+        guardSelection()
         col {
             reactive<Unit> {
                 clearChildren()
@@ -194,7 +224,6 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
         val forms: FormModule,
         val scope: CoroutineScope
     ) {
-        // by Claude - converted from functions to properties since mc/forms are now in scope
         val condition: MutableReactiveValue<Condition<UnknownModel>> =
             conditionString.lensJson(Condition.serializer(mc.serializer)) { Condition.Always }
 
@@ -219,12 +248,7 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
          */
         val query: Reactive<Query<UnknownModel>> = remember {
             Query(
-                condition = Condition.And(
-                    listOfNotNull(
-                        textSearchCondition(textSearchD(), columns().map { it.path }),
-                        conditionD()
-                    )
-                ),
+                condition = listCondition(conditionD(), textSearchD(), columns().map { it.path }),
                 orderBy = sortD()
             )
         }
@@ -242,7 +266,10 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
         }
 
         fun ViewWriter.render() {
-            val sideBySide = remember { adminSettings().sideBySide && AppState.windowInfo().width >= SIDE_BY_SIDE_FROM }
+            // A record being edited beside the list stays there when the window narrows, rather than losing the edit.
+            val sideBySide = remember {
+                adminSettings().sideBySide && (AppState.windowInfo().width >= SIDE_BY_SIDE_FROM || opened()?.editing?.invoke() == true)
+            }
             expanding.swapView {
                 swapping(current = { sideBySide() }) { wide ->
                     if (wide) row {
@@ -252,19 +279,19 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
                             renderTable(wide = true)
                         }
                         weight(3f).swapView {
-                            swapping(current = { selectedId() }) { id ->
+                            swapping(current = { shownId() }) { id ->
                                 if (id == null) {
-                                    opened = null
+                                    opened.value = null
                                     centered.subtext("Select a ${mc.serializer.displayName.lowercase()} to see it here.")
                                 } else {
                                     val page = DetailAdminPage(collectionName, id).also { it.closePane = { selectedId.value = null } }
-                                    opened = page
+                                    opened.value = page
                                     with(page) { render() }
                                 }
                             }
                         }
                     } else col {
-                        opened = null
+                        opened.value = null
                         renderToolbar(wide = false)
                         renderSummary()
                         renderTable(wide = false)
@@ -283,24 +310,17 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
                 // Wraps so the last buttons stay reachable on a phone, where the saved view's name can be long.
                 rowWrapping {
                     renderFilterButton()
-                    for ((label, mine) in forms.isMeFilters(mc.serializer)) {
-                        // The filter's own parts, as its editor and chips list them.
-                        val parts = remember {
-                            when (val c = condition()) {
-                                Condition.Always -> listOf()
-                                is Condition.And -> c.conditions
-                                else -> listOf(c)
-                            }
-                        }
+                    // Known once the server says who is signed in; the list doesn't wait for it.
+                    rowOfExpensive(remember { forms.isMeFilters(mc.serializer) }) { (label, mine) ->
                         button {
-                            dynamicTheme { if (mine in parts()) SelectedSemantic else null }
+                            dynamicTheme { if (mine in condition().parts()) SelectedSemantic else null }
                             row {
                                 centered.icon(Icon.person.resize(1.rem), label)
                                 centered.text(label)
                             }
                             onClick {
-                                val kept = if (mine in parts()) parts() - mine else parts() + mine
-                                condition.value = if (kept.isEmpty()) Condition.Always else Condition.And(kept)
+                                val parts = condition().parts()
+                                condition.value = (if (mine in parts) parts - mine else parts + mine).joined()
                             }
                         }
                     }
@@ -316,7 +336,7 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
                     liveControls(collectionName, live, mc)
                     renderBulkActionsMenu()
 
-                    shownWhen { loadedPermissions()[collectionName]?.create != Condition.Never }.link {
+                    shownWhen { permissionsOf(collectionName).create != Condition.Never }.link {
                         icon(Icon.add, "Add New")
                         to = {
                             NewItemAdminPage(collectionName).apply {
@@ -487,7 +507,8 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
         private fun ViewWriter.renderPermissionsSection() {
             col {
                 subtext("My Permissions")
-                val permissions = remember { loadedPermissions().get(collectionName) ?: ModelPermissions() }
+                shownWhen { loadedPermissions()[collectionName]?.isFailure == true }.text("Couldn't be loaded.")
+                val permissions = remember { permissionsOf(collectionName) }
 
                 permissionRow("Read") { permissions().read.simplify().friendly() }
                 permissionRow(
@@ -529,10 +550,6 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
             }
         }
 
-        /** "1 racer", "408 racers". */
-        private fun counted(count: Int): String =
-            "$count " + (if (count == 1) mc.serializer.displayName else mc.serializer.displayName.pluralize()).lowercase()
-
         private fun ViewWriter.renderSummary() {
             rowWrapping {
                 centered.subtext {
@@ -548,10 +565,10 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
 
                         when {
                             c == Condition.Never -> "Showing NO ITEMS where"
-                            !hasTextSearch && !hasFilter -> "Showing all ${counted(itemCount())}"
-                            hasTextSearch && !hasFilter -> "Showing ${counted(itemCount())} matching \"$ts\""
-                            !hasTextSearch && hasFilter -> "Showing ${counted(itemCount())} where"
-                            else -> "Showing ${counted(itemCount())} matching \"$ts\" where"
+                            !hasTextSearch && !hasFilter -> "Showing all ${mc.serializer.counted(itemCount())}"
+                            hasTextSearch && !hasFilter -> "Showing ${mc.serializer.counted(itemCount())} matching \"$ts\""
+                            !hasTextSearch && hasFilter -> "Showing ${mc.serializer.counted(itemCount())} where"
+                            else -> "Showing ${mc.serializer.counted(itemCount())} matching \"$ts\" where"
                         }
                     }
                 }
@@ -589,14 +606,8 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
                     val id = idOf(row)
                     ;{ DetailAdminPage(collectionName, id) }
                 },
-                action = if (!wide) null else { row ->
-                    val id = idOf(row)
-                    if (opened?.onNavigateAwayAttempt() != false) selectedId.value = id
-                    else confirmDanger("Discard changes?", "Your changes to this ${mc.serializer.displayName.lowercase()} haven't been saved.", "Discard") {
-                        selectedId.value = id
-                    }
-                },
-                rowTheme = { if (wide && idOf(it) == selectedId()) SelectedSemantic else ThemeDerivation.None },
+                action = if (!wide) null else { row -> selectedId.value = idOf(row) },
+                rowTheme = { if (wide && idOf(it) == shownId()) SelectedSemantic else ThemeDerivation.None },
             )
         }
 
@@ -622,6 +633,11 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
                     }
                     checked bind asShown.equalTo(false)
                 }
+                // Unknown permissions might mask something too.
+                val masksSomething = remember { loadedPermissions()[collectionName]?.getOrNull()?.readMask?.pairs?.isNotEmpty() ?: true }
+                shownWhen { !asShown() && masksSomething() }.themed(WarningSemantic).subtext(
+                    "Some fields are hidden from you, so the file holds placeholders for them, and importing it would write those over the real values."
+                )
                 suspend fun csv(): String {
                     // Straight from the server: the cache answers at once with the rows the table has loaded so far.
                     val data = mc.uncached.query(query().copy(limit = EXPORT_LIMIT))
@@ -696,9 +712,9 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
                             ::content {
                                 val c = query().condition.simplify()
                                 when (c) {
-                                    Condition.Always -> "This will delete ALL ${counted(itemCount())} in the collection."
+                                    Condition.Always -> "This will delete ALL ${mc.serializer.counted(itemCount())} in the collection."
                                     Condition.Never -> "No items will be deleted."
-                                    else -> "This will delete ${counted(itemCount())} where ${c.friendly()}"
+                                    else -> "This will delete ${mc.serializer.counted(itemCount())} where ${c.friendly()}"
                                 }
                             }
                         }

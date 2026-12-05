@@ -94,10 +94,35 @@ class PermissionsRenderingTest {
     }
 
     @Test
-    fun failingToLoadPermissionsLeavesTheFormEditable() = uiTest(content = {
-        with(module { error("no permissions endpoint") }) { field(racer, FieldsTestRacer.name) }
+    fun failingToLoadPermissionsLeavesTheFieldsReadOnlyAndSaysSoOnce() = uiTest(content = {
+        with(module { error("no permissions endpoint") }) { fields(racer, listOf(FieldsTestRacer.name, FieldsTestRacer.address)) }
     }) {
-        waitFor(description = "the name to be editable") { findWithAction("Ann", "setValue") != null }
+        waitForText("Your permissions couldn't be loaded")
+        val snapshot = snapshot()
+        assertEquals(1, Regex("permissions couldn't be loaded").findAll(snapshot).count(), snapshot)
+        assertTrue("Ann" in snapshot && "Provo" in snapshot, snapshot)
+        assertNull(findWithAction("Ann", "setValue"), snapshot)
+        assertNull(findWithAction("Provo", "setValue"), snapshot)
+        assertTrue(findClickable("Remove").isEmpty(), snapshot)
+    }
+
+    @Test
+    fun aModuleAndItsCopyLoadThePermissionsOnce() {
+        var loads = 0
+        val module = module {
+            loads++
+            ModelPermissions.allowAll()
+        }
+        val copy = module.copy()
+        uiTest(content = {
+            col {
+                with(module) { field(racer, FieldsTestRacer.name) }
+                with(copy) { field(racer, FieldsTestRacer.address.notNull.city) }
+            }
+        }) {
+            waitFor(description = "both fields to be editable") { findWithAction("Ann", "setValue") != null && findWithAction("Provo", "setValue") != null }
+            assertEquals(1, loads)
+        }
     }
 
     @Test

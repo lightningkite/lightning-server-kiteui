@@ -26,11 +26,9 @@ import kotlinx.serialization.descriptors.StructureKind
  * 1. @DisplayName annotation if present
  * 2. VirtualEnumValue name if present
  * 3. Title-cased enum name as fallback
- *
- * by Claude
  */
 public object EnumSetRenderer : Renderer<Set<Any?>> {
-    override val name: String = "Checkboxes"  // by Claude
+    override val name: String = "Checkboxes"
 
     override fun priority(context: RenderContext<Set<Any?>>, module: FormModule): Float {
         val descriptor = context.serializer.descriptor
@@ -104,7 +102,6 @@ public object EnumSetRenderer : Renderer<Set<Any?>> {
     override suspend fun exportText(context: RenderContext<Set<Any?>>, value: Set<Any?>, module: FormModule): String =
         context.exportElements(value, module)
 
-    // by Claude - copied from EnumRenderer for consistency
     private fun toDisplayName(value: Any?, serializer: KSerializer<*>): String {
         return if (value == null) "N/A"
         else (value as? VirtualEnumValue)?.let {

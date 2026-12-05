@@ -1,4 +1,3 @@
-// by Claude
 @file:OptIn(ExperimentalSerializationApi::class)
 
 package com.lightningkite.kiteui.forms

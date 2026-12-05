@@ -16,11 +16,9 @@ import kotlinx.serialization.KSerializer
  *
  * Unwraps the value class and delegates to the inner type's renderer.
  * Uses WrappingSerializer to handle the wrapping/unwrapping.
- *
- * by Claude
  */
 public object WrapperRenderer : Renderer<Any> {
-    override val name: String = "Value"  // by Claude
+    override val name: String = "Value"
 
     override fun priority(context: RenderContext<Any>, module: FormModule): Float {
         // Only match if the serializer is a WrappingSerializer
