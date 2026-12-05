@@ -14,13 +14,20 @@ import com.lightningkite.services.data.nowLocal
 import com.lightningkite.optics.lensWithBuffer
 import com.lightningkite.reactive.lensing.validation.validated
 import kotlinx.datetime.*
+import kotlinx.datetime.format.char
 import kotlin.time.Instant
+
+// Exports use ISO-style dates, which spreadsheets read as dates; the views' wording ("December 4, 2026") is locale prose.
+internal val exportDateTimeFormat = LocalDateTime.Format { date(LocalDate.Formats.ISO); char(' '); hour(); char(':'); minute() }
+internal val exportTimeFormat = LocalTime.Format { hour(); char(':'); minute() }
 
 // ===== Instant (UTC timestamp) =====
 // by Claude
 
 public object InstantRenderer : Renderer<Instant> {
     override val name: String = "Date & Time"  // by Claude
+    override suspend fun exportText(context: RenderContext<Instant>, value: Instant, module: FormModule): String =
+        exportDateTimeFormat.format(value.toLocalDateTime(TimeZone.currentSystemDefault()))
     override fun form(
         context: RenderContext<Instant>,
         value: MutableReactive<Instant>,
@@ -58,6 +65,8 @@ public object InstantRenderer : Renderer<Instant> {
 
 public object NullableInstantRenderer : Renderer<Instant?> {
     override val name: String = "Date & Time"  // by Claude
+    override suspend fun exportText(context: RenderContext<Instant?>, value: Instant?, module: FormModule): String =
+        value?.let { exportDateTimeFormat.format(it.toLocalDateTime(TimeZone.currentSystemDefault())) } ?: ""
     override fun form(
         context: RenderContext<Instant?>,
         value: MutableReactive<Instant?>,
@@ -98,6 +107,8 @@ public object NullableInstantRenderer : Renderer<Instant?> {
 
 public object LocalDateTimeRenderer : Renderer<LocalDateTime> {
     override val name: String = "Date & Time"  // by Claude
+    override suspend fun exportText(context: RenderContext<LocalDateTime>, value: LocalDateTime, module: FormModule): String =
+        exportDateTimeFormat.format(value)
     override fun form(
         context: RenderContext<LocalDateTime>,
         value: MutableReactive<LocalDateTime>,
@@ -135,6 +146,8 @@ public object LocalDateTimeRenderer : Renderer<LocalDateTime> {
 
 public object NullableLocalDateTimeRenderer : Renderer<LocalDateTime?> {
     override val name: String = "Date & Time"  // by Claude
+    override suspend fun exportText(context: RenderContext<LocalDateTime?>, value: LocalDateTime?, module: FormModule): String =
+        value?.let { exportDateTimeFormat.format(it) } ?: ""
     override fun form(
         context: RenderContext<LocalDateTime?>,
         value: MutableReactive<LocalDateTime?>,
@@ -242,6 +255,8 @@ public object NullableLocalDateRenderer : Renderer<LocalDate?> {
 
 public object LocalTimeRenderer : Renderer<LocalTime> {
     override val name: String = "Time"  // by Claude
+    override suspend fun exportText(context: RenderContext<LocalTime>, value: LocalTime, module: FormModule): String =
+        exportTimeFormat.format(value)
     override fun form(
         context: RenderContext<LocalTime>,
         value: MutableReactive<LocalTime>,
@@ -279,6 +294,8 @@ public object LocalTimeRenderer : Renderer<LocalTime> {
 
 public object NullableLocalTimeRenderer : Renderer<LocalTime?> {
     override val name: String = "Time"  // by Claude
+    override suspend fun exportText(context: RenderContext<LocalTime?>, value: LocalTime?, module: FormModule): String =
+        value?.let { exportTimeFormat.format(it) } ?: ""
     override fun form(
         context: RenderContext<LocalTime?>,
         value: MutableReactive<LocalTime?>,

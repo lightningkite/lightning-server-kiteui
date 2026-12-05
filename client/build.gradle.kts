@@ -57,6 +57,7 @@ kotlin {
                 api(sa.currency)
                 api(kui.library)
                 implementation(libs.qrcode.kotlin)
+                implementation(csv.kotlinx.serialization.csv.durable)
             }
             kotlin {
                 srcDir(file("build/generated/ksp/common/commonMain/kotlin"))

@@ -75,23 +75,28 @@ public object DataClassRenderer : Renderer<Any> {
         value: Reactive<Any>,
         module: FormModule
     ): ElementWriter.CanAddTheme.() -> Unit {
-        // In cell view, show only the "title" field (name, title, subject, etc.)
-        val properties = context.serializer.fields
-        val titleProp = properties?.let {
-            it.find { it.name == "name" }
-                ?: it.find { it.name == "title" }
-                ?: it.find { it.name == "subject" }
-                ?: it.find { it.name == "label" }
-                ?: it.firstOrNull()
-        } ?: return { text { ::content { value().toString() } } }
-
-        @Suppress("UNCHECKED_CAST")
-        val title = titleProp as Field<Any, Any?>
+        val title = titleField(context) ?: return { text { ::content { value().toString() } } }
         val titleContext = RenderContext(title.serializer, title.serializableAnnotationsWithPkAnnotationIfId(context.serializer.descriptor.serialName))
         return {
             module.cellView(titleContext, value.lens { title.get(it) })()
         }
     }
+
+    override suspend fun exportText(context: RenderContext<Any>, value: Any, module: FormModule): String {
+        val title = titleField(context) ?: return value.toString()
+        val titleContext = RenderContext(title.serializer, title.serializableAnnotationsWithPkAnnotationIfId(context.serializer.descriptor.serialName))
+        return module.select(titleContext).exportText(titleContext, title.get(value), module)
+    }
+
+    /** The field a cell or an export shows for the whole record: its name, title, subject or label, else its first. */
+    @Suppress("UNCHECKED_CAST")
+    private fun titleField(context: RenderContext<Any>): Field<Any, Any?>? = context.serializer.fields?.let {
+        it.find { it.name == "name" }
+            ?: it.find { it.name == "title" }
+            ?: it.find { it.name == "subject" }
+            ?: it.find { it.name == "label" }
+            ?: it.firstOrNull()
+    } as Field<Any, Any?>?
 
     // cellForm uses default dialog behavior
 

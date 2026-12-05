@@ -152,6 +152,9 @@ public object SetRenderer : Renderer<Set<Any?>> {
 
     override fun columnWidth(context: RenderContext<Set<Any?>>, module: FormModule): Double = 10.0
 
+    override suspend fun exportText(context: RenderContext<Set<Any?>>, value: Set<Any?>, module: FormModule): String =
+        context.exportElements(value, module)
+
     // by Claude - Sets use section header instead of field() wrapper to avoid nesting
     override fun labeledForm(
         context: RenderContext<Set<Any?>>,

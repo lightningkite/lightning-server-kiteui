@@ -75,6 +75,7 @@ The core of the library is a pluggable **form rendering system** in `client/.../
 - **Reverse relations** (`ReverseRelation.kt`): `module.reverseRelations(typeName)` finds every field, on the types in `FormModule.types`, that references `typeName` (field or typed-ID `@References`, nullable, or list/set elements), named by `@Reverse` or derived; `relation.condition(id)` matches the records pointing at `id`. Set `types` alongside `typeInfo`.
 - **Status chips** (`StatusChips.kt`): `statusChips(on, serializer)` shows a chip per `@Status` field with something to say (an enum's value; the field's name for a true Boolean or a set nullable); table cells of `@Status` columns show the same chip.
 - **Absent values**: a nullable data class edits as "Add …" / a section with "Remove" (`OptionalSectionRenderer`; `NullableRenderer`'s checkbox is the alternative). Read-only labeled values that are null or empty read "Not set", in `labeledViewWithSwitcher`, so renderers needn't handle it.
+- **Export** (`Renderer.exportText`, `exportCsv(module, items, columns)` in `TableRenderer.kt`): each renderer says how its value reads in a spreadsheet (titles for references, display names, ISO dates); `exportCsv` uses each column's chosen renderer and leaves masked cells empty. A new renderer whose `toString()` isn't what a person would type should override `exportText`.
 - **Editors that can't always build a value** (dates, IDs, `LocalDateRange` with its end before its start) edit a buffer through `lensWithBuffer` and report an issue rather than writing or throwing.
 
 ### ModelCache - Live Data Management
@@ -95,6 +96,8 @@ The core of the library is a pluggable **form rendering system** in `client/.../
 - **Where claims come from**: mostly one inference - a query returning fewer rows than its limit has
   run off the end of its results, so it knows that condition completely. A query that fills its limit
   knows only as far as its last row, and pagination extends that boundary with a cursor.
+- **Trap**: reading a `query(...)` once (`mc.query(q)()`) answers at once with what is held, which can be only
+  the rows a table has paged in so far. To read every matching row (an export), use `mc.uncached.query(q)`.
 
 ### Authentication System
 
@@ -118,6 +121,8 @@ Schema-driven auto-generated admin interface:
 - **Permissions-Aware**: Respects `ModelPermissions` from server
 - **Record page** (`DetailAdminScreen.kt`): opens read-only with a header (model, ID with copy, title, status chips, Edit / Actions / Delete); Edit (or `?edit=true`) shows the form with Cancel and Save. The page is `CanBlockBack`, asking before leaving unsaved changes; its draft is made per render because browser back re-renders the same page object.
 - **Related records and actions**: a record's page shows `reverseRelations` below the form (inline table up to `AdminSettings.inlineRelatedUpTo`, else a counted link) with "Add" in a dialog, and offers as actions the endpoints that take the model's typed ID as a route parameter or body (`detectItemActions`; untyped IDs fall back to name/path scoring)
+- **Saved views** (`SavedViews.kt`): a list's query parameters (the same strings `CollectionAdminPage` keeps in its URL) under a name, in local storage per server URL; pinned ones are cards on Home. `SavedView.problem(serializer)` decodes them against the current schema, so a stale view shows disabled instead of silently falling back to the page's defaults.
+- **Statistics** (`CollectionStatsPage.kt`): groups are labelled with `exportText`; a group opens the list through `drillDownCondition`, which writes the shape `SimpleConditionRenderer` reads back.
 - **Real-time**: Built on `ModelCache` for live data updates
 
 Related files: `admin/src/commonMain/kotlin/com/lightningkite/lightningserver/admin/`

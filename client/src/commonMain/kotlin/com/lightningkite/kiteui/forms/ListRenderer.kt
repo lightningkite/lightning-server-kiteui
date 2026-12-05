@@ -180,6 +180,9 @@ public object ListRenderer : Renderer<List<Any?>> {
 
     override fun columnWidth(context: RenderContext<List<Any?>>, module: FormModule): Double = 10.0
 
+    override suspend fun exportText(context: RenderContext<List<Any?>>, value: List<Any?>, module: FormModule): String =
+        context.exportElements(value, module)
+
     // by Claude - Lists use section header instead of field() wrapper to avoid nesting
     override fun labeledForm(
         context: RenderContext<List<Any?>>,

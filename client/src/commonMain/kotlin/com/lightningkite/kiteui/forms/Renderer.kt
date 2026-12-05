@@ -148,6 +148,9 @@ public interface Renderer<T> {
     public fun cellForm(context: RenderContext<T>, value: MutableReactive<T>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit =
         module.defaultCellForm(context, value, this)
 
+    /** The value as a person would type it in a spreadsheet: a reference's title, an enum's display name, a formatted date. */
+    public suspend fun exportText(context: RenderContext<T>, value: T, module: FormModule): String = value?.toString() ?: ""
+
     // ===== Labeled Rendering =====
 
     /**

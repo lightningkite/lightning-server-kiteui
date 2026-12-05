@@ -13,6 +13,7 @@ import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.kiteui.views.l2.dialog
 import com.lightningkite.kiteui.views.direct.icon
 import com.lightningkite.kiteui.views.themed
+import com.lightningkite.reactive.context.awaitOnce
 import com.lightningkite.reactive.context.reactive
 import com.lightningkite.reactive.core.AppScope
 import com.lightningkite.reactive.core.Constant
@@ -185,25 +186,41 @@ public class FormModule {
 
     /** [visibility] of [path] on a record that is saved as [saved]. */
     internal fun <T> savedVisibility(saved: Reactive<T>, path: AnyOptic<T>): Reactive<FieldVisibility> {
-        val byAnnotation = annotationVisibility(path)
-        if (byAnnotation == FieldVisibility.HIDDEN) return Constant(byAnnotation)
-        val isOwnId = path.fields.singleOrNull()?.name == "_id"
-        val byRules = if (isOwnId && !savedIdsEditable) minOf(byAnnotation, FieldVisibility.READ) else byAnnotation
+        val byRules = savedRulesVisibility(path)
+        if (byRules == FieldVisibility.HIDDEN) return Constant(byRules)
         // Reads only the saved value, so typing into a draft doesn't recalculate; remember skips unchanged results.
         return remember {
             val saved = saved()
             val permissions = permissionsAt(saved, path) ?: return@remember byRules
             if (permissions.state { !it.ready }) return@remember minOf(byRules, FieldVisibility.READ)
             @Suppress("UNCHECKED_CAST")
-            val loaded = permissions() as ModelPermissions<T>? ?: return@remember byRules
-            val byPermissions = try {
-                loaded.fieldVisibility(saved, path)
-            } catch (e: Exception) {
-                println("WARN: Could not apply permissions to ${path.fields.joinToString(".") { it.name }}; it follows annotations only. $e")
-                return@remember byRules
-            }
-            minOf(byRules, byPermissions)
+            visibilityUnder(permissions() as ModelPermissions<T>?, byRules, saved, path)
         }
+    }
+
+    /** [savedVisibility] of [path] on [saved], once the type's permissions have loaded: for reading records outside a screen. */
+    internal suspend fun <T> loadedVisibility(saved: T, path: AnyOptic<T>): FieldVisibility {
+        val byRules = savedRulesVisibility(path)
+        if (byRules == FieldVisibility.HIDDEN) return byRules
+        @Suppress("UNCHECKED_CAST")
+        return visibilityUnder(permissionsAt(saved, path)?.awaitOnce() as ModelPermissions<T>?, byRules, saved, path)
+    }
+
+    private fun savedRulesVisibility(path: AnyOptic<*>): FieldVisibility {
+        val byAnnotation = annotationVisibility(path)
+        val isOwnId = path.fields.singleOrNull()?.name == "_id"
+        return if (isOwnId && !savedIdsEditable) minOf(byAnnotation, FieldVisibility.READ) else byAnnotation
+    }
+
+    private fun <T> visibilityUnder(permissions: ModelPermissions<T>?, byRules: FieldVisibility, saved: T, path: AnyOptic<T>): FieldVisibility {
+        if (permissions == null) return byRules
+        val byPermissions = try {
+            permissions.fieldVisibility(saved, path)
+        } catch (e: Exception) {
+            println("WARN: Could not apply permissions to ${path.fields.joinToString(".") { it.name }}; it follows annotations only. $e")
+            return byRules
+        }
+        return minOf(byRules, byPermissions)
     }
 
     /**

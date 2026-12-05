@@ -33,8 +33,15 @@
 package com.lightningkite.lightningserver.admin
 
 import com.lightningkite.kiteui.Routable
+import com.lightningkite.kiteui.forms.ColumnInfo
+import com.lightningkite.kiteui.forms.defaultColumns
 import com.lightningkite.kiteui.models.*
+import com.lightningkite.kiteui.navigation.DefaultJson
 import com.lightningkite.kiteui.navigation.Page
+import com.lightningkite.lightningserver.db.ModelCache
+import com.lightningkite.reactive.context.reactive
+import com.lightningkite.services.database.Condition
+import kotlinx.serialization.builtins.ListSerializer
 import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.lightningserver.networking.LsHttpMethod
@@ -64,6 +71,7 @@ class HomePage : Page {
                     h3("You're not signed in")
                     text("Sign in from the Account menu at the top right to see this server's collections and status.")
                 }
+                pinnedViews()
                 card.col {
                     h2("Settings")
                     settingRow(
@@ -178,6 +186,48 @@ class HomePage : Page {
                     }
                 }
 
+            }
+        }
+    }
+
+    /** A card per pinned saved view, with how many records it matches; one that can't be opened is shown disabled with Delete. */
+    private fun ViewWriter.pinnedViews() {
+        shownWhen { adminAuthentication() != null && savedViews().any { it.pinned } }.col {
+            h2("Pinned views")
+            rowWrapping {
+                reactive {
+                    clearChildren()
+                    val server = adminServer()
+                    for (view in savedViews().filter { it.pinned }) {
+                        val model = server.models[view.collection]
+                        val problem = view.problemWarned(model?.serializer)
+                        if (model == null || problem != null) sizeConstraints(width = 18.rem).card.col {
+                            themeChoice += DisabledSemantic
+                            text(view.name)
+                            subtext("Can't be opened.  $problem")
+                            button {
+                                text("Delete")
+                                onClick { changeSavedViews { it - view } }
+                            }
+                        } else sizeConstraints(width = 18.rem).card.link {
+                            to = { CollectionAdminPage(view.collection).also { it.showView(view) } }
+                            col {
+                                gap = 0.rem
+                                text(view.name)
+                                subtext(collectionTitle(view.collection))
+                                h3 {
+                                    @Suppress("UNCHECKED_CAST")
+                                    val mc = model.cache(adminAuthentication()) as ModelCache<UnknownModel, UnknownId>
+                                    val condition = view.condition?.let { DefaultJson.decodeFromString(Condition.serializer(mc.serializer), it) } ?: Condition.Always
+                                    val columns = view.columns?.let { DefaultJson.decodeFromString(ListSerializer(ColumnInfo.serializer(mc.serializer)), it).map { it.path } }
+                                        ?: mc.serializer.defaultColumns()
+                                    val count = mc.count(Condition.And(listOfNotNull(condition, textSearchCondition(view.search, columns))))
+                                    ::content { count().toString() }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

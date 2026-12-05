@@ -130,6 +130,13 @@ public object NullableRenderer : Renderer<Any?> {
         }
     }
 
+    @Suppress("UNCHECKED_CAST")
+    override suspend fun exportText(context: RenderContext<Any?>, value: Any?, module: FormModule): String {
+        if (value == null) return ""
+        val innerContext = RenderContext(context.serializer.nullElement() as KSerializer<Any?>, context.fieldAnnotations)
+        return module.select(innerContext).exportText(innerContext, value, module)
+    }
+
     override fun columnWidth(context: RenderContext<Any?>, module: FormModule): Double? {
         val innerSerializer = context.serializer.nullElement() ?: return null
         val innerContext = RenderContext(innerSerializer, context.fieldAnnotations)

@@ -13,11 +13,7 @@ considered and turned down (with the reason).
 
 ## Planned
 
-| Idea | Where |
-|---|---|
-| Export as shown: each column's renderer supplies spreadsheet text | forms, admin |
-| Saved views (filter, sort, columns) in local storage; pinned ones on Home with live counts | admin |
-| Statistics page: group by references, click a group to open its rows | admin |
+None at the moment.
 
 ## Done
 
@@ -37,6 +33,9 @@ considered and turned down (with the reason).
 | `LocalDateRange` and `ClosedLocalDateRange` types with editors | service-abstractions, forms |
 | "Not set" for nulls and empty values in read-only views | forms |
 | Copy button on the record's ID (detail page header) | admin |
+| Export as shown: each column's renderer supplies spreadsheet text | forms, admin |
+| Saved views (filter, sort, columns, search) in local storage; pinned ones on Home with live counts | admin |
+| Statistics page: group by references, shares, click a group to open its rows | admin |
 
 ## Open
 

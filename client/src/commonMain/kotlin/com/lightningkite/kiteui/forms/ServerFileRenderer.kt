@@ -117,6 +117,8 @@ public object ServerFileRenderer : Renderer<ServerFile?> {
         text { ::content { value().fileName() ?: "—" } }
     }
 
+    override suspend fun exportText(context: RenderContext<ServerFile?>, value: ServerFile?, module: FormModule): String = value.url() ?: ""
+
     override fun columnWidth(context: RenderContext<ServerFile?>, module: FormModule): Double = 12.0
 
     // Claude: a blank location (the default for a new non-null ServerFile) means no file; loading it as an image spins forever.

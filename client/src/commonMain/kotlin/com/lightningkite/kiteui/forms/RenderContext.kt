@@ -7,6 +7,7 @@ import com.lightningkite.services.database.SerializableAnnotation
 import com.lightningkite.services.database.optics.Optic
 import com.lightningkite.services.database.SerializableAnnotationValue
 import com.lightningkite.services.database.serializableAnnotations
+import com.lightningkite.services.database.listElement
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 
@@ -66,5 +67,13 @@ public data class RenderContext<T>(
  */
 internal fun RenderContext<*>.elementContext(elementSerializer: KSerializer<Any?>): RenderContext<Any?> =
     RenderContext(elementSerializer, fieldAnnotations.filter { it.fqn == Annotations.References || it.fqn == Annotations.MultipleReferences })
+
+/** A collection as its elements' [Renderer.exportText]s, joined with "; ". */
+@Suppress("UNCHECKED_CAST")
+internal suspend fun RenderContext<*>.exportElements(values: Collection<Any?>, module: FormModule): String {
+    val element = elementContext(serializer.listElement() as KSerializer<Any?>)
+    val renderer = module.select(element)
+    return values.map { renderer.exportText(element, it, module) }.joinToString("; ")
+}
 
 public class FieldLocation<R>(public val record: Reactive<R>, public val path: Optic<R, *>)

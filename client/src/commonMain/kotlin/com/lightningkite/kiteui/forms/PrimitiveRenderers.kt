@@ -31,6 +31,7 @@ public object BooleanRenderer : Renderer<Boolean> {
     }
 
     override fun cellForm(context: RenderContext<Boolean>, value: MutableReactive<Boolean>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
+    override suspend fun exportText(context: RenderContext<Boolean>, value: Boolean, module: FormModule): String = if (value) "Yes" else "No"
     override fun columnWidth(context: RenderContext<Boolean>, module: FormModule): Double = 3.0
 
     // by Claude - Boolean renders better as inline row with checkbox + label
@@ -94,6 +95,11 @@ public object NullableBooleanRenderer : Renderer<Boolean?> {
     }
 
     override fun cellForm(context: RenderContext<Boolean?>, value: MutableReactive<Boolean?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
+    override suspend fun exportText(context: RenderContext<Boolean?>, value: Boolean?, module: FormModule): String = when (value) {
+        true -> "Yes"
+        false -> "No"
+        null -> ""
+    }
     override fun columnWidth(context: RenderContext<Boolean?>, module: FormModule): Double = 5.0
 }
 

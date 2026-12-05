@@ -126,6 +126,9 @@ public object OptionalSectionRenderer : Renderer<Any?> {
 
     override fun columnWidth(context: RenderContext<Any?>, module: FormModule): Double? = NullableRenderer.columnWidth(context, module)
 
+    override suspend fun exportText(context: RenderContext<Any?>, value: Any?, module: FormModule): String =
+        NullableRenderer.exportText(context, value, module)
+
     @Suppress("UNCHECKED_CAST")
     private fun <R> FieldLocation<R>.notNull(): FieldLocation<R> = FieldLocation(record, (path as Optic<R, Any?>).notNull)
 }

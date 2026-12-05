@@ -82,6 +82,13 @@ public object WrapperRenderer : Renderer<Any> {
     }
 
     @Suppress("UNCHECKED_CAST")
+    override suspend fun exportText(context: RenderContext<Any>, value: Any, module: FormModule): String {
+        val wrapper = context.serializer as WrappingSerializer<Any, Any?>
+        val innerContext = RenderContext(wrapper.getDeferred() as KSerializer<Any?>, context.fieldAnnotations)
+        return module.select(innerContext).exportText(innerContext, wrapper.inner(value), module)
+    }
+
+    @Suppress("UNCHECKED_CAST")
     override fun columnWidth(context: RenderContext<Any>, module: FormModule): Double? {
         val wrapper = context.serializer as WrappingSerializer<Any, Any?>
         val innerSerializer = wrapper.getDeferred() as KSerializer<Any?>

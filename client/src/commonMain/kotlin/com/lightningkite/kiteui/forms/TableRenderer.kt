@@ -25,6 +25,10 @@ import com.lightningkite.reactive.context.ReactiveContext
 import com.lightningkite.reactive.extensions.contains
 import com.lightningkite.reactive.extensions.withWrite
 import com.lightningkite.services.database.*
+import com.lightningkite.kotlinx.serialization.csv.appendCsvRows
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
@@ -93,6 +97,9 @@ public object TableRenderer : Renderer<List<Any?>> {
     }
 
     override fun columnWidth(context: RenderContext<List<Any?>>, module: FormModule): Double = 10.0
+
+    override suspend fun exportText(context: RenderContext<List<Any?>>, value: List<Any?>, module: FormModule): String =
+        context.exportElements(value, module)
 
     // by Claude - Tables use section header instead of field() wrapper to avoid nesting
     override fun labeledForm(
@@ -170,6 +177,30 @@ public data class ColumnInfo<T>(
     public fun columnWidth(formModule: FormModule): Double = renderer(formModule).columnWidth(ctx, formModule) ?: 8.0
 }
 
+/** What the table's header and an export's header row call this column. */
+internal val ColumnInfo<*>.header: String get() = path.fields.joinToString(" ") { it.displayName }
+
+/** CSV of [items] with one column per entry of [columns], each cell from that column's chosen renderer. */
+@Suppress("UNCHECKED_CAST")
+public suspend fun <T> exportCsv(module: FormModule, items: List<T>, columns: List<ColumnInfo<T>>): String {
+    // A column holds few distinct values (a club, a status), so each is worked out once and concurrently: a reference's
+    // title is fetched once per ID, and the lookups can share a request.
+    val textsByColumn = columns.map { HashMap<Any?, Deferred<String>>() }
+    val rows = coroutineScope {
+        items.map { item ->
+            columns.mapIndexed { index, column ->
+                // Empty where the row's permissions hide the field, as the table shows it; the server sent a placeholder.
+                if (module.loadedVisibility(item, column.path) == FieldVisibility.HIDDEN) null
+                else {
+                    val value = (column.path as Optic<T, Any?>).get(item)
+                    textsByColumn[index].getOrPut(value) { async { column.renderer(module).exportText(column.ctx, value, module) } }
+                }
+            }
+        }.map { row -> row.map { it?.await() ?: "" } }
+    }
+    return buildString { appendCsvRows(sequenceOf(columns.map { it.header }) + rows.asSequence()) }
+}
+
 /** The last field's annotations, marking a typed `_id` that names its own type as the record's key rather than a reference. */
 private fun AnyOptic<*>.leafAnnotations(): List<SerializableAnnotation> {
     val leaf = fields.lastOrNull() ?: return listOf()
@@ -186,7 +217,7 @@ private fun AnyOptic<*>.leafAnnotations(): List<SerializableAnnotation> {
 public fun <T> ColumnInfo<T>.tableColumn(module: FormModule): TableColumn<T> {
     val status = path.fields.lastOrNull()?.takeIf { it.isStatus }?.statusWording()
     return TableColumn(
-        name = { path.fields.joinToString(" ") { it.displayName } },
+        name = { header },
         sizing = TableColumn.Sizing.Fixed(columnWidth(module).rem),
         render = { row ->
             val visibility = module.savedVisibility(row, path)

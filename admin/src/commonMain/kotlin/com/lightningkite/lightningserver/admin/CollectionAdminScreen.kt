@@ -59,6 +59,31 @@ fun ViewWriter.liveControls(collectionName: String, live: Signal<Boolean>, mc: M
 }
 
 
+private val statisticsIcon = Icon(1.5.rem, 1.5.rem, 0, -960, 960, 960, listOf("M640-160v-280h160v280H640Zm-240 0v-640h160v640H400Zm-240 0v-440h160v440H160Z"))
+
+/**
+ * What a list's text search adds to its filter: each word must be in at least one of [columns] that holds text (an AND
+ * of ORs).  Null for a blank search.
+ */
+fun textSearchCondition(text: String, columns: List<AnyOptic<UnknownModel>>): Condition<UnknownModel>? {
+    if (text.isBlank()) return null
+    return Condition.And(text.split(' ').map { term ->
+        columns.mapNotNull { column ->
+            @Suppress("UNCHECKED_CAST")
+            val path = column as Optic<UnknownModel, Any?>
+            val baseSerialName = (path.serializer.nullElement() ?: path.serializer).descriptor.serialName.substringBefore('/')
+            val searchPath = if (path.serializer.descriptor.isNullable) NotNullOptic(path) else path
+            @Suppress("UNCHECKED_CAST")
+            when {
+                baseSerialName == "kotlin.String" -> searchPath.mapCondition(Condition.StringContains(term, ignoreCase = true) as Condition<Any?>)
+                baseSerialName in IsRawString.serialNames -> (searchPath as Optic<UnknownModel, IsRawString>).raw
+                    .mapCondition(Condition.StringContains(term, ignoreCase = true))
+                else -> null
+            }
+        }.takeUnless { it.isEmpty() }?.let { Condition.Or(it) } ?: Condition.Always
+    })
+}
+
 /**
  * Main CRUD screen for managing a collection in the admin panel.
  *
@@ -104,6 +129,13 @@ class CollectionAdminPage(val collectionName: String) : Page {
 
     @QueryParameter("live")
     val live: Signal<Boolean> = Signal(false)
+
+    fun showView(view: SavedView) {
+        textSearch.value = view.search
+        conditionString.value = view.condition
+        sortString.value = view.sort
+        columnsString.value = view.columns
+    }
 
     /**
      * The ModelCache instance for this collection (nullable for existence check).
@@ -165,6 +197,7 @@ class CollectionAdminPage(val collectionName: String) : Page {
 
         private val conditionD = condition.debounce(DEBOUNCE_MS, scope)
         private val sortD = sort.debounce(DEBOUNCE_MS, scope)
+        private val textSearchD = textSearch.debounce(DEBOUNCE_MS, scope)
 
         /**
          * Builds a complete Query from text search, condition, sort, and columns.
@@ -174,48 +207,24 @@ class CollectionAdminPage(val collectionName: String) : Page {
             Query(
                 condition = Condition.And(
                     listOfNotNull(
-                        buildTextSearchCondition(),
+                        textSearchCondition(textSearchD(), columns().map { it.path }),
                         conditionD()
                     )
                 ),
                 orderBy = sortD()
             )
-
         }
 
-        private val textSearchD = textSearch.debounce(DEBOUNCE_MS, scope)
-        /**
-         * Builds a text search condition from the current search text: each word must match at least one
-         * visible string column (AND of ORs).
-         */
-        private fun ReactiveContext.buildTextSearchCondition(): Condition<UnknownModel>? {
-            val text = textSearchD().takeUnless { it.isBlank() } ?: return null
-            val cols = columns()
-            return text.split(' ').map { term ->
-                cols.mapNotNull { c ->
-                    @Suppress("UNCHECKED_CAST")
-                    val path = c.path as Optic<UnknownModel, Any?>
-                    val baseSerialName = path.serializer
-                        .let { it.nullElement() ?: it }
-                        .descriptor.serialName.substringBefore('/')
-
-                    val searchPath = if (path.serializer.descriptor.isNullable) {
-                        NotNullOptic(path)
-                    } else {
-                        path
-                    }
-
-                    @Suppress("UNCHECKED_CAST")
-                    when {
-                        baseSerialName == "kotlin.String" -> searchPath.mapCondition(
-                            Condition.StringContains(term, ignoreCase = true) as Condition<Any?>
-                        )
-                        baseSerialName in IsRawString.serialNames -> (searchPath as Optic<UnknownModel, IsRawString>).raw
-                            .mapCondition(Condition.StringContains(term, ignoreCase = true))
-                        else -> null
-                    }
-                }.takeUnless { it.isEmpty() }?.let { Condition.Or(it) } ?: Condition.Always
-            }.let { Condition.And(it) }
+        /** The page's list as a [SavedView] without a name, its parameters written as the page writes them. */
+        val shownView: Reactive<SavedView> = remember {
+            SavedView(
+                name = "",
+                collection = collectionName,
+                condition = DefaultJson.encodeToString(Condition.serializer(mc.serializer), condition()),
+                sort = DefaultJson.encodeToString(ListSerializer(SortPartSerializer(mc.serializer)), sort()),
+                columns = DefaultJson.encodeToString(ListSerializer(ColumnInfo.serializer(mc.serializer)), columns()),
+                search = textSearch(),
+            )
         }
 
         fun ViewWriter.render() {
@@ -231,11 +240,18 @@ class CollectionAdminPage(val collectionName: String) : Page {
                     content bind textSearch
                 }
 
-                row {
+                // Wraps so the last buttons stay reachable on a phone, where the saved view's name can be long.
+                rowWrapping {
                     renderFilterButton()
                     renderSortButton()
-
-
+                    renderViewsButton()
+                    link {
+                        icon(statisticsIcon, "Statistics")
+                        ::to {
+                            val condition = conditionString()
+                            ;{ CollectionStatsPage(collectionName).also { it.conditionString.value = condition } }
+                        }
+                    }
                     liveControls(collectionName, live, mc)
                     renderBulkActionsMenu()
 
@@ -290,13 +306,99 @@ class CollectionAdminPage(val collectionName: String) : Page {
             }
         }
 
+        private fun ViewWriter.renderViewsButton() {
+            val views = remember { savedViews().filter { it.collection == collectionName } }
+            val shownName = remember { views().find { it.showsSameAs(shownView()) }?.name }
+            menuButton {
+                dynamicTheme { if (shownName() != null) SelectedSemantic else null }
+                requireClick = true
+                row {
+                    centered.icon(Icon.list, "Views")
+                    centered.text { ::content { shownName() ?: "Views" } }
+                }
+                opensMenu {
+                    col {
+                        shownWhen { views().isEmpty() }.subtext("No saved views yet.")
+                        colOfExpensive(views) { view ->
+                            val problem = view.problemWarned(mc.serializer)
+                            row {
+                                expanding.button {
+                                    enabled = problem == null
+                                    col {
+                                        gap = 0.rem
+                                        text(view.name)
+                                        if (problem != null) subtext("Can't be opened.  $problem")
+                                    }
+                                    onClick {
+                                        showView(view)
+                                        closePopovers()
+                                    }
+                                }
+                                if (problem == null) {
+                                    centered.button {
+                                        icon(if (view.pinned) Icon.starFilled else Icon.star, if (view.pinned) "Unpin from Home" else "Pin to Home")
+                                        onClick { changeSavedViews { all -> all.map { if (it == view) it.copy(pinned = !it.pinned) else it } } }
+                                    }
+                                    centered.button {
+                                        text("Rename")
+                                        onClick { nameViewDialog(view, renaming = view) }
+                                    }
+                                }
+                                centered.button {
+                                    icon(Icon.delete, "Delete view")
+                                    onClick { changeSavedViews { it - view } }
+                                }
+                            }
+                        }
+                        separator()
+                        button {
+                            text("Save current view…")
+                            onClick { nameViewDialog(shownView(), renaming = null) }
+                        }
+                    }
+                }
+            }
+        }
+
+        /** Asks for a name and saves [view] under it, in place of [renaming] if given, asking first before replacing another view of that name. */
+        private fun ViewWriter.nameViewDialog(view: SavedView, renaming: SavedView?) = dialog { close ->
+            col {
+                h3(if (renaming == null) "Save view" else "Rename view")
+                val name = Signal(view.name)
+                fieldTheme.textInput {
+                    hint = "Name"
+                    content bind name
+                }
+                row {
+                    expanding.button {
+                        centered.text("Cancel")
+                        onClick { close() }
+                    }
+                    expanding.important.button {
+                        ::enabled { name().isNotBlank() }
+                        centered.text("Save")
+                        onClick {
+                            val named = view.copy(name = name.value.trim())
+                            val clash = savedViews().find { it != renaming && it.collection == collectionName && it.name == named.name }
+                            fun save() = changeSavedViews { all ->
+                                val kept = all - setOfNotNull(clash)
+                                if (renaming == null) kept + named else kept.map { if (it == renaming) named else it }
+                            }
+                            close()
+                            if (clash == null) save()
+                            else context.confirmDanger("Replace \"${named.name}\"?", "There is already a view with this name.", "Replace") { save() }
+                        }
+                    }
+                }
+            }
+        }
+
         private fun ViewWriter.renderBulkActionsMenu() {
             menuButton {
                 icon(Icon.moreVert, "Bulk Actions")
                 requireClick = true
                 opensMenu {
                     col {
-                        menuItem(Icon.info, "Statistics") { pageNavigator.navigate(CollectionStatsPage(collectionName)) }
                         menuItem(Icon.download, "Export...") { exportDialog() }
                         menuItem(Icon.upload, "Import...") { importDialog() }
                         menuItem(Icon.deleteForever, "Bulk Delete...", isDanger = true) { bulkDeleteDialog() }
@@ -429,13 +531,34 @@ class CollectionAdminPage(val collectionName: String) : Page {
                 h2("Export")
                 text("Exports the items matching the current search and filter, up to ${EXPORT_LIMIT.toString().reversed().chunked(3).joinToString(",").reversed()}, as CSV.")
 
+                val asShown = Signal(true)
+                radioToggleButton {
+                    col {
+                        gap = 0.rem
+                        text("As shown")
+                        subtext("The visible columns, worded as the table shows them, for reading or a spreadsheet.")
+                    }
+                    checked bind asShown.equalTo(true)
+                }
+                radioToggleButton {
+                    col {
+                        gap = 0.rem
+                        text("Raw, re-importable")
+                        subtext("Every field as stored, in the format Import reads back.")
+                    }
+                    checked bind asShown.equalTo(false)
+                }
+                suspend fun csv(): String {
+                    // Straight from the server: the cache answers at once with the rows the table has loaded so far.
+                    val data = mc.uncached.query(query().copy(limit = EXPORT_LIMIT))
+                    return if (asShown.value) exportCsv(forms, data, columns())
+                    else createCsvFormat().encodeToString(ListSerializer(mc.serializer), data)
+                }
+
                 important.button {
-                    centered.text("Direct CSV")
+                    centered.text("Download CSV")
                     action = Action("Download", Icon.download) {
-                        val csv = createCsvFormat()
-                        val data = mc.query(query().copy(limit = EXPORT_LIMIT))()
-                        val content = csv.encodeToString(ListSerializer(mc.serializer), data)
-                        ExternalServices.download("${mc.serializer.displayName.pluralize().lowercase().replace(' ', '-')}.csv", content.toBlob("text/csv"), DownloadLocation.Downloads)
+                        ExternalServices.download("${mc.serializer.displayName.pluralize().lowercase().replace(' ', '-')}.csv", csv().toBlob("text/csv"), DownloadLocation.Downloads)
                         close()
                     }
                 }
@@ -449,10 +572,7 @@ class CollectionAdminPage(val collectionName: String) : Page {
                         expanding.stack()
                     }
                     action = Action("Copy", Icon.download) {
-                        val csv = createCsvFormat()
-                        val data = mc.query(query().copy(limit = EXPORT_LIMIT))()
-                        val content = csv.encodeToString(ListSerializer(mc.serializer), data)
-                        ExternalServices.setClipboardText(content)
+                        ExternalServices.setClipboardText(csv())
                         success.value = true
                         close()
                     }

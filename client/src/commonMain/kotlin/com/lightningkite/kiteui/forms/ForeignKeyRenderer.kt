@@ -21,6 +21,7 @@ import com.lightningkite.services.data.serialNameFQN
 import com.lightningkite.services.database.*
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.descriptors.StructureKind
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -237,6 +238,21 @@ public object ForeignKeyRenderer : Renderer<Any?> {
                         ?: "—"
                 }
             }
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    override suspend fun exportText(context: RenderContext<Any?>, value: Any?, module: FormModule): String {
+        val id = value as? Comparable<Comparable<*>> ?: return ""
+        val typeName = (context.getReferencesAnno()!!.values["references"] as SerializableAnnotationValue.ClassValue).fqn
+        val typeInfo = module.typeInfo(typeName)!! as TypeInfo<HasId<Comparable<Comparable<*>>>, Comparable<Comparable<*>>>
+        return try {
+            typeInfo.renderToString(id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            println("WARN: Could not look up the title of $typeName $id, so it exports as its ID. $e")
+            id.toString()
         }
     }
 

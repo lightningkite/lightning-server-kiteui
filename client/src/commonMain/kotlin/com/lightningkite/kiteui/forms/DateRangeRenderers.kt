@@ -27,6 +27,10 @@ private fun formatRange(start: LocalDate, endInclusive: LocalDate?): String =
     if (endInclusive == null) "${start.renderToString()} onward"
     else "${start.renderToString()} – ${endInclusive.renderToString()}"
 
+/** [formatRange] with ISO dates, which spreadsheets read as dates. */
+private fun exportRange(start: LocalDate, endInclusive: LocalDate?): String =
+    if (endInclusive == null) "$start onward" else "$start – $endInclusive"
+
 /** A [LocalDateRange] as a start and an end date, with "No end date" for a range still running. */
 public object LocalDateRangeRenderer : Renderer<LocalDateRange> {
     override val name: String = "Date Range"
@@ -69,6 +73,9 @@ public object LocalDateRangeRenderer : Renderer<LocalDateRange> {
         text { ::content { value().let { formatRange(it.start, it.endInclusive) } } }
     }
 
+    override suspend fun exportText(context: RenderContext<LocalDateRange>, value: LocalDateRange, module: FormModule): String =
+        exportRange(value.start, value.endInclusive)
+
     override fun columnWidth(context: RenderContext<LocalDateRange>, module: FormModule): Double = 22.0
 }
 
@@ -102,6 +109,9 @@ public object ClosedLocalDateRangeRenderer : Renderer<ClosedLocalDateRange> {
     override fun view(context: RenderContext<ClosedLocalDateRange>, value: Reactive<ClosedLocalDateRange>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         text { ::content { value().let { formatRange(it.start, it.endInclusive) } } }
     }
+
+    override suspend fun exportText(context: RenderContext<ClosedLocalDateRange>, value: ClosedLocalDateRange, module: FormModule): String =
+        exportRange(value.start, value.endInclusive)
 
     override fun columnWidth(context: RenderContext<ClosedLocalDateRange>, module: FormModule): Double = 22.0
 }
