@@ -55,17 +55,16 @@ public object ForeignKeyRenderer : Renderer<Any?> {
                 .mapNotNull(SerializableAnnotation::parseOrNull)
                 .find { it.fqn == REFERENCES_FQN } // only @References can be applied to classes
 
+    /** The serial name of the model this value references, by a field or typed-ID `@References`; null when none. */
+    internal fun referencedTypeName(context: RenderContext<*>): String? =
+        (context.getReferencesAnno()?.values?.get("references") as? SerializableAnnotationValue.ClassValue)?.fqn
+
     override fun priority(context: RenderContext<Any?>, module: FormModule): Float {
         // Only match if we have a @References annotation (on field or type) and typeInfo is available
-        val anno = context.getReferencesAnno() ?: return -1f
+        val typeName = referencedTypeName(context) ?: return -1f
         if (context.hasAnnotation(IS_PRIMARY_KEY_FQN)) return -1f
         // On a collection the reference describes each element, which the collection's renderer picks a key for.
         if (context.serializer.descriptor.kind == StructureKind.LIST) return -1f
-
-        val typeName = anno.values["references"]
-            ?.let { it as? SerializableAnnotationValue.ClassValue }
-            ?.fqn
-            ?: return -1f
 
         // Check that we can resolve this type
         if (module.typeInfo(typeName) == null) return -1f

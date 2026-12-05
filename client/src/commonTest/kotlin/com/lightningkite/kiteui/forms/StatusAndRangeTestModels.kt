@@ -33,4 +33,5 @@ data class StatusTestRecord(
     val employed: LocalDateRange = LocalDateRange(LocalDate(2026, 12, 4)),
     val season: ClosedLocalDateRange = ClosedLocalDateRange(LocalDate(2026, 6, 1), LocalDate(2026, 8, 31)),
     val trial: LocalDateRange? = null,
+    @Status val contract: ClosedLocalDateRange? = null,
 ) : HasId<Uuid>

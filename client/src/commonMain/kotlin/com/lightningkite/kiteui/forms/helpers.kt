@@ -214,8 +214,8 @@ public fun Condition<*>.friendly(): String {
         is Condition.Or<*> -> conditions.joinToString(" or ") { it.friendly() }
         Condition.Never -> "None"
         is Condition.OnField<*, *> -> this.key.displayName.lowercase() + " " + condition.friendly()
-        is Condition.Equal<*> -> "is $value"
-        is Condition.NotEqual<*> -> "isn't $value"
+        is Condition.Equal<*> -> if (value == null) "is not set" else "is $value"
+        is Condition.NotEqual<*> -> if (value == null) "is set" else "isn't $value"
         is Condition.GreaterThan<*> -> "> $value"
         is Condition.GreaterThanOrEqual<*> -> ">= $value"
         is Condition.LessThan<*> -> "< $value"

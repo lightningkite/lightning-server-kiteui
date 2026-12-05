@@ -152,7 +152,7 @@ class SimpleConditionRenderingTest {
     @Test
     fun chipsShowAndRemoveEachPart() {
         val condition = Signal<Condition<FilterTestRecord>>(Condition.And(listOf(nameIsAOrB, bibAtLeast5)))
-        uiTest(content = { conditionChips(condition) }) {
+        uiTest(content = { with(module) { conditionChips(condition) } }) {
             val snapshot = snapshot()
             assertTrue(snapshot.contains("\"${nameIsAOrB.friendly()}\""), snapshot)
             assertTrue(snapshot.contains("\"${bibAtLeast5.friendly()}\""), snapshot)
@@ -164,7 +164,7 @@ class SimpleConditionRenderingTest {
     @Test
     fun chipsShowNothingForAlways() {
         val condition = Signal<Condition<FilterTestRecord>>(Condition.Always)
-        uiTest(content = { conditionChips(condition) }) {
+        uiTest(content = { with(module) { conditionChips(condition) } }) {
             assertTrue(!snapshot().contains("TextView"), snapshot())
         }
     }

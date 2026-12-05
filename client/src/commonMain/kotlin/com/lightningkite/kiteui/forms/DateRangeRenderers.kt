@@ -1,7 +1,9 @@
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.kiteui.locale.renderToString
+import com.lightningkite.kiteui.models.DisabledSemantic
 import com.lightningkite.kiteui.models.rem
+import com.lightningkite.kiteui.views.dynamicThemed
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.centered
 import com.lightningkite.kiteui.views.direct.*
@@ -50,7 +52,8 @@ public object LocalDateRangeRenderer : Renderer<LocalDateRange> {
                     localDateField { content bind dates.lens(get = { it.first }, modify = { old, start -> start to old.second }) }
                 }
                 expanding.field("End") {
-                    localDateField {
+                    // A disabled date input looks like an enabled one on the web.
+                    dynamicThemed { if (dates().second == null) DisabledSemantic else null }.localDateField {
                         ::enabled { dates().second != null }
                         content bind dates.lens(get = { it.second }, modify = { old, end -> old.first to end })
                     }

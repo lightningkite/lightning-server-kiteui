@@ -242,6 +242,7 @@ public fun <T> ColumnInfo<T>.tableColumn(module: FormModule): TableColumn<T> {
  * @param linkTo Makes each row a link.
  * @param action Makes each row a button, used when [linkTo] is null.
  * @param extraColumns Computed columns, shown after [columns] and not editable by the viewer.
+ * @param rowTheme An extra theme for a row, such as [com.lightningkite.kiteui.models.SelectedSemantic] for the selected one.
  */
 @Suppress("UNCHECKED_CAST")
 public fun <T> ElementWriter.CanAddTheme.renderTable(
@@ -252,6 +253,7 @@ public fun <T> ElementWriter.CanAddTheme.renderTable(
     linkTo: ((T) -> () -> Page)? = null,
     action: (suspend (T) -> Unit)? = null,
     extraColumns: List<TableColumn<T>> = emptyList(),
+    rowTheme: ReactiveContext.(T) -> ThemeDerivation = { ThemeDerivation.None },
 ) {
     val properties = innerSerializer.fields as? Array<Field<T, Any?>>
     if (properties == null) {
@@ -358,6 +360,7 @@ public fun <T> ElementWriter.CanAddTheme.renderTable(
         data = remember { items()() },
         id = { (it as? HasId<*>)?._id ?: it },
         columns = tableColumns,
+        rowTheme = rowTheme,
         rowContainer = rowContainer,
         onLastVisible = { index ->
             val list = items.state.raw as? LimitReactiveList<T>

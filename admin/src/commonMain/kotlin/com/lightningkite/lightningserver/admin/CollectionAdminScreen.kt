@@ -10,6 +10,9 @@ import com.lightningkite.kiteui.forms.*
 import com.lightningkite.kiteui.models.Icon
 import com.lightningkite.kiteui.models.DangerSemantic
 import com.lightningkite.kiteui.models.SelectedSemantic
+import com.lightningkite.kiteui.models.ThemeDerivation
+import com.lightningkite.kiteui.navigation.CanBlockBack
+import com.lightningkite.kiteui.reactive.AppState
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.navigation.DefaultJson
 import com.lightningkite.kiteui.navigation.Page
@@ -102,14 +105,25 @@ fun textSearchCondition(text: String, columns: List<AnyOptic<UnknownModel>>): Co
  */
 // by Claude - refactored to use inner CollectionContents class for cleaner reactive bindings
 @Routable("collections/{collectionName}")
-class CollectionAdminPage(val collectionName: String) : Page {
+class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
 
     override val title: Reactive<String> = remember { collectionTitle(collectionName) }
 
     companion object {
         private const val DEBOUNCE_MS = 500L
         private const val EXPORT_LIMIT = 100_000
+        /** Narrower than this, a list's records open in its place rather than beside it. */
+        private val SIDE_BY_SIDE_FROM = 100.rem
     }
+
+    /** The record shown beside the list, by its ID as written in its own page's URL. */
+    @QueryParameter("selected")
+    val selectedId: Signal<String?> = Signal(null)
+
+    /** The record page in the side pane, whose unsaved changes leaving this page asks about. */
+    private var opened: DetailAdminPage? = null
+
+    override fun onNavigateAwayAttempt(): Boolean = opened?.onNavigateAwayAttempt() ?: true
 
     /** Text search query - searches across visible string columns */
     @QueryParameter("query")
@@ -228,13 +242,39 @@ class CollectionAdminPage(val collectionName: String) : Page {
         }
 
         fun ViewWriter.render() {
-            renderToolbar()
-            renderSummary()
-            renderTable()
+            val sideBySide = remember { adminSettings().sideBySide && AppState.windowInfo().width >= SIDE_BY_SIDE_FROM }
+            expanding.swapView {
+                swapping(current = { sideBySide() }) { wide ->
+                    if (wide) row {
+                        weight(2f).col {
+                            renderToolbar(wide = true)
+                            renderSummary()
+                            renderTable(wide = true)
+                        }
+                        weight(3f).swapView {
+                            swapping(current = { selectedId() }) { id ->
+                                if (id == null) {
+                                    opened = null
+                                    centered.subtext("Select a ${mc.serializer.displayName.lowercase()} to see it here.")
+                                } else {
+                                    val page = DetailAdminPage(collectionName, id).also { it.closePane = { selectedId.value = null } }
+                                    opened = page
+                                    with(page) { render() }
+                                }
+                            }
+                        }
+                    } else col {
+                        opened = null
+                        renderToolbar(wide = false)
+                        renderSummary()
+                        renderTable(wide = false)
+                    }
+                }
+            }
         }
 
-        private fun ViewWriter.renderToolbar() {
-            rowCollapsingToColumn(50.rem) {
+        private fun ViewWriter.renderToolbar(wide: Boolean) {
+            fun RowCollapsingToColumn.contents() {
                 expanding.fieldTheme.textInput {
                     hint = "Search ${mc.serializer.displayName.pluralize().lowercase()}"
                     content bind textSearch
@@ -243,6 +283,27 @@ class CollectionAdminPage(val collectionName: String) : Page {
                 // Wraps so the last buttons stay reachable on a phone, where the saved view's name can be long.
                 rowWrapping {
                     renderFilterButton()
+                    for ((label, mine) in forms.isMeFilters(mc.serializer)) {
+                        // The filter's own parts, as its editor and chips list them.
+                        val parts = remember {
+                            when (val c = condition()) {
+                                Condition.Always -> listOf()
+                                is Condition.And -> c.conditions
+                                else -> listOf(c)
+                            }
+                        }
+                        button {
+                            dynamicTheme { if (mine in parts()) SelectedSemantic else null }
+                            row {
+                                centered.icon(Icon.person.resize(1.rem), label)
+                                centered.text(label)
+                            }
+                            onClick {
+                                val kept = if (mine in parts()) parts() - mine else parts() + mine
+                                condition.value = if (kept.isEmpty()) Condition.Always else Condition.And(kept)
+                            }
+                        }
+                    }
                     renderSortButton()
                     renderViewsButton()
                     link {
@@ -265,6 +326,9 @@ class CollectionAdminPage(val collectionName: String) : Page {
                     }
                 }
             }
+            // Beside a record, the list is too narrow for the search and the buttons on one line.
+            if (wide) rowCollapsingToColumn(50.rem, SIDE_BY_SIDE_FROM) { contents() }
+            else rowCollapsingToColumn(50.rem) { contents() }
         }
 
         @Suppress("UNCHECKED_CAST")
@@ -491,7 +555,7 @@ class CollectionAdminPage(val collectionName: String) : Page {
                         }
                     }
                 }
-                centered.conditionChips(condition)
+                with(forms) { centered.conditionChips(condition) }
                 // The row's gap separates this from what's before it, so it starts with no comma.
                 centered.shownWhen { sort().isNotEmpty() }.subtext {
                     ::content {
@@ -513,16 +577,26 @@ class CollectionAdminPage(val collectionName: String) : Page {
         }
 
         @Suppress("UNCHECKED_CAST")
-        private fun ViewWriter.renderTable() {
+        /** The rows link to their records, or, [wide], select the one shown beside the list. */
+        private fun ViewWriter.renderTable(wide: Boolean) {
+            fun idOf(row: UnknownModel) = UrlProperties.encodeToString(mc.serializer._id().serializer, row._id)
             expanding.renderTable(
                 module = forms,
                 innerSerializer = mc.serializer,
                 items = remember { mc.query(query(), if (live()) RefreshPolicy.LIVE else RefreshPolicy(Duration.ZERO, 5.minutes)) },
                 columns = columns as MutableReactive<List<ColumnInfo<UnknownModel>>>,
-                linkTo = {
-                    val id = UrlProperties.encodeToString(mc.serializer._id().serializer, it._id)
-                    return@renderTable { DetailAdminPage(collectionName, id) }
-                }
+                linkTo = if (wide) null else { row ->
+                    val id = idOf(row)
+                    ;{ DetailAdminPage(collectionName, id) }
+                },
+                action = if (!wide) null else { row ->
+                    val id = idOf(row)
+                    if (opened?.onNavigateAwayAttempt() != false) selectedId.value = id
+                    else confirmDanger("Discard changes?", "Your changes to this ${mc.serializer.displayName.lowercase()} haven't been saved.", "Discard") {
+                        selectedId.value = id
+                    }
+                },
+                rowTheme = { if (wide && idOf(it) == selectedId()) SelectedSemantic else ThemeDerivation.None },
             )
         }
 

@@ -36,6 +36,10 @@ None at the moment.
 | Export as shown: each column's renderer supplies spreadsheet text | forms, admin |
 | Saved views (filter, sort, columns, search) in local storage; pinned ones on Home with live counts | admin |
 | Statistics page: group by references, shares, click a group to open its rows | admin |
+| Master-detail on wide screens: the record beside the list from 100rem, selection in the URL | admin |
+| "Mine" filter: "<Field> is me" in the simple filter and as a toolbar toggle (not yet a saved-view preset) | forms, admin |
+| Status from a date range: Upcoming / Active / Past chip (no filter yet) | forms |
+| Relative times on read views of timestamps within a week (countdowns elsewhere still open) | forms |
 
 ## Open
 
@@ -43,8 +47,6 @@ None at the moment.
 - **Board view.** Columns per value of an enum field; dropping a card changes the value; count per column;
   show/hide columns; optional second grouping inside columns. Offered beside the table for any model with an
   enum. (time tracker's main screen)
-- **Master-detail on wide screens.** List beside the open record, selection in the URL; list then detail on a
-  phone. (human-relay; usbe shows parent and child pages side by side app-wide)
 - **Cards or gallery instead of rows** when a model has an image, a title and a description. (usbe, instaclub)
 - **Tree view** for a self-reference or an ID that contains its parent's ID: lazy expand, add child on a node,
   deep-link to a node. (usbe, time tracker)
@@ -58,7 +60,6 @@ None at the moment.
 ### Finding things
 - **Command palette.** One shortcut searches every collection's title fields and the navigation. (time tracker)
 - **Keyboard shortcuts** for search, list movement and open. (time tracker)
-- **"Mine" filter** for any field referencing the user model, also as a saved-view preset. (usbe, time tracker)
 - **Tenant scoping.** A reference repeated on most models (organization) becomes "pick one, then every list is
   filtered to it", with navigation grouped under it. (human-relay, TCG)
 - **Navigation entries that are pre-filtered lists.** Covered by pinned saved views. (usbe)
@@ -67,7 +68,6 @@ None at the moment.
 ### On a record
 - **Change history.** Before and after per change, who and when; a per-user "recent actions" page. Needs a
   log endpoint on the model. (usbe on about 20 screens, time tracker)
-- **Status from a date range.** Upcoming / Active / Past chip and filter. (usbe, TCG)
 - **Activity feed.** Time-stamped child records on the parent as a feed instead of a table. (human-relay,
   time tracker)
 - **Members panel for join tables.** Two references and a role: pick the user by email, choose the role,
@@ -98,7 +98,6 @@ None at the moment.
 - Ordered enums offered only up to the editor's own level. (usbe)
 
 ### Small touches
-- Relative times ("3 min ago", countdowns to a deadline). (instaclub, human-relay)
 - Copy buttons on tokens and links, and on IDs elsewhere than a record's header. (human-relay, usbe)
 - Initials avatar when a person has no image. (instaclub, time tracker)
 - Empty states that say what to do, taken from the model's description. (human-relay)

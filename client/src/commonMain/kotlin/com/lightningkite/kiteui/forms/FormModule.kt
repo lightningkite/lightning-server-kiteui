@@ -91,6 +91,9 @@ public class FormModule {
     /** Every type [typeInfo] knows, for looking across them; see [reverseRelations]. */
     public var types: () -> Collection<TypeInfo<*, *>> = { emptyList() }
 
+    /** Who is signed in, for "is me" filters; null when unknown. */
+    public var signedIn: SignedIn? = null
+
     /**
      * Kotlinx serialization module for resolving contextual serializers.
      *
@@ -153,6 +156,7 @@ public class FormModule {
         it.fileUpload = fileUpload
         it.typeInfo = typeInfo
         it.types = types
+        it.signedIn = signedIn
         it.serializersModule = serializersModule
         it.visibilitySettings.putAll(visibilitySettings)
         it.enableRendererSwitching = enableRendererSwitching

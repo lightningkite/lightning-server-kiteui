@@ -173,7 +173,7 @@ data class StaffMember(
     val badge: String = "",
     val salary: Int = 0,
     @References(User::class) val user: Uuid? = null,
-    val employed: LocalDateRange = LocalDateRange(Clock.System.todayIn(TimeZone.currentSystemDefault())),
+    @Status val employed: LocalDateRange = LocalDateRange(Clock.System.todayIn(TimeZone.currentSystemDefault())),
     @Status val terminatedAt: Instant? = null,
 ) : HasId<StaffMember.ID> {
     @Serializable

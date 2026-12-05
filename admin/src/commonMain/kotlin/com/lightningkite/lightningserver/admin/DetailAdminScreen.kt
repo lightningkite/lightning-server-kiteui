@@ -67,6 +67,9 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
     @QueryParameter("edit")
     val editing: Signal<Boolean> = Signal(false)
 
+    /** Set when the record is shown beside its list rather than as the page: closes it there. */
+    var closePane: (() -> Unit)? = null
+
     private val mcOrNull = remember { adminServer().models[collectionName]?.cache(adminAuthentication()) as? ModelCache<UnknownModel, UnknownId> }
     private val mc = remember { mcOrNull()!! }
 
@@ -177,6 +180,16 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
                             opensMenu { itemActionButtons(collectionName, itemId) }
                         }
                         liveControls(collectionName, live, mc)
+                        closePane?.let { close ->
+                            link {
+                                icon(Icon.externalLink.resize(1.rem), "Open full page")
+                                to = { DetailAdminPage(collectionName, itemId) }
+                            }
+                            button {
+                                icon(Icon.close.resize(1.rem), "Close")
+                                onClick { close() }
+                            }
+                        }
                         shownWhen { permissions().delete(item.published()) }.danger.button {
                             text("Delete")
                             onClick {
@@ -195,7 +208,7 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
                                         }
                                     }
                                     // Not goBack(): there may be nothing to go back to after a deep link.
-                                    pageNavigator.replace(CollectionAdminPage(collectionName))
+                                    closePane?.invoke() ?: pageNavigator.replace(CollectionAdminPage(collectionName))
                                 }
                             }
                         }
@@ -314,7 +327,8 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
                     }
                 }
                 when {
-                    count == 0 -> row {
+                    // Padded as the cards are, so its text lines up with theirs.
+                    count == 0 -> padded.row {
                         centered.expanding.subtext("${relation.name}: none")
                         add()
                     }

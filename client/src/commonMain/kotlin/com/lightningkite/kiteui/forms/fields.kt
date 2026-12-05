@@ -11,6 +11,10 @@ import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.lensing.validation.Issue
 import com.lightningkite.reactive.lensing.validation.MutableValidated
 import com.lightningkite.reactive.lensing.validation.auditReactive
+import com.lightningkite.reactive.lensing.validation.issues
+import com.lightningkite.reactive.lensing.validation.reportReactive
+import com.lightningkite.reactive.lensing.validation.validated
+import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.services.database.VirtualInstance
 import com.lightningkite.services.database.VirtualStruct
 import com.lightningkite.services.database.optics.AnyOptic
@@ -119,15 +123,22 @@ internal fun <T> ElementWriter.CanAddTheme.editableField(form: FormModule, on: M
     val value = on.lens(field.path as Optic<T, Any?>)
     val visibility = form.visibilityAt(field.location)
     val limitedToIssue = form.limitedToIssueAt(field.location)
+    // The field's editor reports into a tree of its own, which reaches the record's as one issue under the field's
+    // label: an editor's own issues ("The end is before the start.") don't know which field they are about.
+    val editing = object : MutableReactive<Any?> by value {}.validated()
     // One audit for both: an audit's issue is seen above it, not by the audits and lenses made from it.
-    val checked = value.auditReactive(checkForSetOnIssue = false) {
+    val checked = editing.auditReactive(checkForSetOnIssue = false) {
         val record = on()
         val annotationIssue = field.path.ownerSerializer(record)?.let { form.annotationIssues(it, record).issueFor(field.path) }
         val problems = listOfNotNull(annotationIssue, limitedToIssue())
-        if (problems.isEmpty()) null
-        else Issue(problems.joinToString("\n"), "${field.label}: ${problems.joinToString("; ")}")
+        if (problems.isEmpty()) null else Issue(problems.joinToString("\n"))
     }
     swapView {
+        value.reportReactive {
+            val issues = editing.issues()
+            if (issues.isEmpty()) null
+            else Issue(issues.joinToString("\n") { it.summary }, "${field.label}: ${issues.joinToString("; ") { it.summary }}")
+        }
         ::shown { visibility() != FieldVisibility.HIDDEN }
         swapping(current = { visibility() }) {
             when (it) {

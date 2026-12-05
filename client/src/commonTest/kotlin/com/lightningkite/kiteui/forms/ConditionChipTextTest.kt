@@ -1,0 +1,76 @@
+package com.lightningkite.kiteui.forms
+
+import com.lightningkite.lightningserver.db.runTest2
+import com.lightningkite.services.database.Condition
+import com.lightningkite.services.database.eq
+import com.lightningkite.services.database.inside
+import com.lightningkite.services.database.neq
+import com.lightningkite.services.database.optics.notNull
+import kotlinx.serialization.KSerializer
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.uuid.Uuid
+
+@Suppress("UNCHECKED_CAST")
+class ConditionChipTextTest {
+    private val striders = FkTestUser(name = "Striders")
+    private val module = FormModule().apply {
+        defaults()
+        typeInfo = { name ->
+            if (name == FkTestUser.serializer().descriptor.serialName) TypeInfo(
+                FkTestUser.serializer(),
+                cache = { error("cache not exercised") },
+                page = { null },
+                renderToString = { id -> if (id == striders._id) striders.name else error("no such user") },
+            ) else null
+        }
+    }
+
+    private fun racers(make: (com.lightningkite.services.database.optics.Lens<ExportTestRacer, ExportTestRacer>) -> Condition<ExportTestRacer>) = Condition(make)
+
+    @Test
+    fun aReferenceReadsAsItsRecordsTitle() = runTest2 {
+        assertEquals("club is Striders", module.chipText(racers { it.club.notNull eq striders._id }))
+        assertEquals("club is Striders or ${Uuid.NIL}", module.chipText(racers { it.club.notNull inside setOf(striders._id, Uuid.NIL) }))
+    }
+
+    @Test
+    fun aReferenceThatCantBeLookedUpReadsAsItsId() = runTest2 {
+        assertEquals("club is ${Uuid.NIL}", module.chipText(racers { it.club.notNull eq Uuid.NIL }))
+    }
+
+    @Test
+    fun nullReadsAsSetOrNotSet() = runTest2 {
+        val notSet = racers { it.club eq null }
+        val set = racers { it.club neq null }
+        assertEquals("club is not set", module.chipText(notSet))
+        assertEquals("club is set", module.chipText(set))
+        assertEquals("club is not set", notSet.friendly())
+        assertEquals("club is set", set.friendly())
+    }
+
+    @Test
+    fun otherValuesReadAsTheyExport() = runTest2 {
+        assertEquals("status is Did not finish", module.chipText(racers { it.status eq ExportTestStatus.DidNotFinish }))
+        assertEquals("name is Ann", module.chipText(racers { it.name eq "Ann" }))
+    }
+
+    @Test
+    fun theSignedInUserReadsAsMe() = runTest2 {
+        val module = module.copy().apply { signedIn = SignedIn(FkTestUser.serializer().descriptor.serialName, striders._id) }
+        assertEquals("club is me", module.chipText(racers { it.club.notNull eq striders._id }))
+        assertEquals("club is ${Uuid.NIL}", module.chipText(racers { it.club.notNull eq Uuid.NIL }))
+    }
+
+    @Test
+    fun isMeIsOfferedForFieldsReferencingTheSignedInUserAndReadsBackAsARow() {
+        assertEquals(listOf(), module.isMeFilters(ExportTestRacer.serializer()), "nobody is signed in")
+        val module = module.copy().apply { signedIn = SignedIn(FkTestUser.serializer().descriptor.serialName, striders._id) }
+        val offered = module.isMeFilters(ExportTestRacer.serializer())
+        assertEquals(listOf("Club is me"), offered.map { it.first })
+        val row = (offered.single().second as Condition<Any?>).toFilterRow(ExportTestRacer.serializer() as KSerializer<Any?>)
+        assertEquals(FilterOperator.Is, row?.operator)
+        assertEquals(striders._id, row?.value)
+        assertEquals(listOf(), module.copy().apply { signedIn = SignedIn("some.OtherModel", striders._id) }.isMeFilters(ExportTestRacer.serializer()))
+    }
+}

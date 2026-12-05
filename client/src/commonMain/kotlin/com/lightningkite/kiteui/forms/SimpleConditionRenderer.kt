@@ -9,6 +9,7 @@ import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.lightningserver.admin.walkDataClassPathsLimitedRecursion
 import com.lightningkite.reactive.context.invoke
+import com.lightningkite.reactive.context.reactiveSuspending
 import com.lightningkite.reactive.core.Constant
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
@@ -119,6 +120,15 @@ public object SimpleConditionRenderer : Renderer<Condition<Any?>> {
                         content bind search
                     }
                     sizeConstraints(maxHeight = 20.rem).scrolling.col {
+                        for ((label, mine) in module.isMeFilters(type)) {
+                            shownWhen { label.contains(search(), ignoreCase = true) }.button {
+                                text(label)
+                                onClick {
+                                    picking.value = false
+                                    parts set (parts() + mine)
+                                }
+                            }
+                        }
                         for (path in filterablePaths(type)) {
                             val label = path.label
                             shownWhen { label.contains(search(), ignoreCase = true) }.button {
@@ -171,7 +181,8 @@ public object SimpleConditionRenderer : Renderer<Condition<Any?>> {
     }
 }
 
-/** Each part of an And as a removable chip, worded with friendly(), wrapping onto more lines as needed. */
+/** Each part of an And as a removable chip, worded by [chipText], wrapping onto more lines as needed. */
+context(form: FormModule)
 public fun <T> ElementWriter.CanAddTheme.conditionChips(condition: MutableReactive<Condition<T>>) {
     val parts = condition.lens(get = { it.parts() }, set = { it.joined() })
     // Hidden while empty, so it leaves no gap in the row it sits in.
@@ -184,7 +195,14 @@ public fun <T> ElementWriter.CanAddTheme.conditionChips(condition: MutableReacti
     renderListIn(chipRow, parts) { part ->
         card.row {
             gap = 0.25.rem
-            centered.text { ::content { part().friendly() } }
+            // The plain wording first, so a reference shows its ID until its title has loaded.
+            val wording = Signal("")
+            reactiveSuspending {
+                val shown = part()
+                wording.value = shown.friendly()
+                wording.value = form.chipText(shown)
+            }
+            centered.text { ::content { wording() } }
             centered.button {
                 icon(Icon.close.copy(width = 0.75.rem, height = 0.75.rem), "Remove filter")
                 onClick { parts set (parts() - part()) }
@@ -201,6 +219,58 @@ internal fun <T> Condition<T>.parts(): List<Condition<T>> = when (this) {
 }
 
 internal fun <T> List<Condition<T>>.joined(): Condition<T> = if (isEmpty()) Condition.Always else Condition.And(this)
+
+/** The signed-in user: the serial name of their model, and their ID. */
+public data class SignedIn(val typeName: String, val id: Any)
+
+/**
+ * "<Field> is me" for each field of [type] that references the signed-in user, with the condition the simple filter
+ * writes for that field and the user's ID, so it reads back as an ordinary row.
+ */
+@Suppress("UNCHECKED_CAST")
+public fun <T> FormModule.isMeFilters(type: KSerializer<T>): List<Pair<String, Condition<T>>> {
+    val me = signedIn ?: return emptyList()
+    return filterablePaths(type as KSerializer<Any?>)
+        .filter { FilterOperator.Is in it.serializer.filterOperators() && it.referencedTypeName() == me.typeName }
+        .map { "${it.label} is me" to FilterRow(it, FilterOperator.Is, me.id).toCondition() as Condition<T> }
+}
+
+private fun Optic<Any?, Any?>.referencedTypeName(): String? =
+    ForeignKeyRenderer.referencedTypeName(RenderContext(nonNullType, fields.last().serializableAnnotations))
+
+/**
+ * How a chip words [part]: as [friendly], except that the value a field is compared with reads as the field's renderer
+ * exports it (a reference as its record's title), and the signed-in user as "me".
+ */
+@Suppress("UNCHECKED_CAST")
+internal suspend fun FormModule.chipText(part: Condition<*>): String {
+    val path = mutableListOf<Field<*, *>>()
+    var rest: Condition<*> = part
+    while (true) {
+        val current = rest
+        rest = when (current) {
+            is Condition.OnField<*, *> -> {
+                path += current.key
+                current.condition
+            }
+            is Condition.IfNotNull<*> -> current.condition
+            else -> break
+        }
+    }
+    val field = path.lastOrNull() ?: return part.friendly()
+    val valueType = (field.serializer.nullElement() ?: field.serializer) as KSerializer<Any?>
+    val context = RenderContext(valueType, field.serializableAnnotations)
+    val me = signedIn?.takeIf { it.typeName == ForeignKeyRenderer.referencedTypeName(context) }
+    suspend fun text(value: Any?) = if (me != null && value == me.id) "me" else select(context).exportText(context, value, this)
+    val name = path.joinToString(" ") { it.displayName.lowercase() }
+    return when (rest) {
+        is Condition.Equal<*> -> rest.value?.let { "$name is ${text(it)}" } ?: "$name is not set"
+        is Condition.NotEqual<*> -> rest.value?.let { "$name isn't ${text(it)}" } ?: "$name is set"
+        is Condition.Inside<*> -> "$name is " + rest.values.map { text(it) }.joinToString(" or ")
+        is Condition.NotInside<*> -> "$name isn't " + rest.values.map { text(it) }.joinToString(" or ")
+        else -> part.friendly()
+    }
+}
 
 internal enum class FilterOperator(val label: String) {
     TextContains("contains"),

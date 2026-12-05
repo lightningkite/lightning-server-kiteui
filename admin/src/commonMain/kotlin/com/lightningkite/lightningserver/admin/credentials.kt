@@ -30,9 +30,6 @@
 //    `adminAuthentication`, `serverSchema`, `adminSettings`, etc. lack KDoc comments
 //    explaining their purpose and usage.
 //
-// 8. THREAD SAFETY: The `nowByMinute` reactive process emits time updates every minute.
-//    Consider documenting that this is intentionally coarse-grained for performance.
-//
 package com.lightningkite.lightningserver.admin
 
 import com.lightningkite.services.database.optics.*
@@ -40,6 +37,10 @@ import com.lightningkite.kiteui.fetch
 import com.lightningkite.kiteui.forms.FieldOrder
 import com.lightningkite.kiteui.forms.FieldVisibility
 import com.lightningkite.kiteui.forms.FormModule
+import com.lightningkite.kiteui.forms.SignedIn
+import com.lightningkite.kiteui.forms.nowByMinute
+import com.lightningkite.lightningserver.sessions.proofs.LiveAuthClientEndpoints
+import kotlin.coroutines.cancellation.CancellationException
 import com.lightningkite.kiteui.navigation.DefaultJson
 import com.lightningkite.kiteui.navigation.DefaultUriFormat
 import com.lightningkite.kiteui.navigation.UrlProperties
@@ -50,7 +51,6 @@ import com.lightningkite.lightningserver.auth.LightningServerAuthentication
 import com.lightningkite.lightningserver.typed.LightningServerKSchema
 import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.core.Reactive
-import com.lightningkite.reactive.core.reactiveProcess
 import com.lightningkite.reactive.core.remember
 import com.lightningkite.reactive.core.rememberSuspending
 import com.lightningkite.services.database.HasId
@@ -61,12 +61,10 @@ import com.lightningkite.services.database.optics.fields
 import com.lightningkite.services.database.typeParametersSerializersOrNull
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.delay
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.elementDescriptors
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -105,15 +103,11 @@ data class AdminSettings(
     val showEndpoints: Boolean = false,
     val unlockDestructiveActions: Instant? = null,
     val liveData: Boolean = true,
+    /** On a wide window, a list opens the selected record beside it instead of in its place. */
+    val sideBySide: Boolean = true,
 )
 
 val adminSettings = PersistentProperty("adminSettings", AdminSettings())
-val nowByMinute = reactiveProcess {
-    while (true) {
-        emit(Clock.System.now())
-        delay(1.minutes)
-    }
-}
 val unlockDestructiveActions = remember {
     nowByMinute() < (adminSettings().unlockDestructiveActions ?: Instant.DISTANT_PAST) + 30.minutes
 }
@@ -167,8 +161,24 @@ val adminServer = remember {
         throw e
     }
 }
+/** Who the admin is signed in as; null when signed out or when the server won't say. */
+private val adminSignedIn: Reactive<SignedIn?> = rememberSuspending {
+    val auth = adminAuthentication() ?: return@rememberSuspending null
+    val subject = adminServer().authEndpoints(auth).subjects[auth.subjectPath] as? LiveAuthClientEndpoints<*, *>
+        ?: return@rememberSuspending null
+    try {
+        SignedIn(subject.subjectSerializer.descriptor.serialName, subject.getSelf()._id)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        println("WARN: Could not read who is signed in, so \"is me\" filters aren't offered. $e")
+        null
+    }
+}
+
 val adminFormModule = remember {
     adminServer().formModule(adminAuthentication()).also {
+        it.signedIn = adminSignedIn()
         val settings = adminSettings()
         if (settings.showHiddenFields) {
             it.visibilitySettings.forEach { (fqn, visibility) ->

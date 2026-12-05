@@ -50,6 +50,13 @@ public object InstantRenderer : Renderer<Instant> {
         context: RenderContext<Instant>,
         value: Reactive<Instant>,
         module: FormModule
+    ): ElementWriter.CanAddTheme.() -> Unit = { instantView(value) }
+
+    // A table compares rows, which relative wording ("2 hours ago", "yesterday at …") makes harder.
+    override fun cellView(
+        context: RenderContext<Instant>,
+        value: Reactive<Instant>,
+        module: FormModule
     ): ElementWriter.CanAddTheme.() -> Unit = {
         text { ::content { value().renderToString() } }
     }
@@ -87,6 +94,12 @@ public object NullableInstantRenderer : Renderer<Instant?> {
     }
 
     override fun view(
+        context: RenderContext<Instant?>,
+        value: Reactive<Instant?>,
+        module: FormModule
+    ): ElementWriter.CanAddTheme.() -> Unit = { instantView(value) }
+
+    override fun cellView(
         context: RenderContext<Instant?>,
         value: Reactive<Instant?>,
         module: FormModule
