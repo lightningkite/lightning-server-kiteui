@@ -106,6 +106,20 @@ class HomePage : Page {
                         { "Lists fields in the order the model declares them, instead of most important first." },
                         adminSettings.lens(get = { it.fieldsInDeclaredOrder }, modify = { o, it -> o.copy(fieldsInDeclaredOrder = it) })
                     )
+                    row {
+                        expanding.col {
+                            gap = 0.rem
+                            text("List Related Records Up To")
+                            subtext("A record's page lists the records pointing at it when there are at most this many, and links to them otherwise.  0 always links.")
+                        }
+                        centered.sizeConstraints(width = 5.rem).fieldTheme.numberInput {
+                            align = Align.End
+                            content bind adminSettings.lens(
+                                get = { it.inlineRelatedUpTo.toDouble() },
+                                modify = { o, it -> o.copy(inlineRelatedUpTo = it?.toInt()?.coerceAtLeast(0) ?: 0) }
+                            )
+                        }
+                    }
                     separator()
                     subtext("Developer")
                     settingRow(

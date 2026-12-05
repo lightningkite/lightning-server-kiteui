@@ -20,16 +20,21 @@ considered and turned down (with the reason).
 | Validation issues under each field, shown after leaving it or a submit attempt | forms, kiteui |
 | Table with weighted/fixed columns, sticky columns, stacked narrow layout, computed columns | kiteui L2, forms |
 | Simple condition editor (field, operator by type, value) and condition chips | forms |
-| Reverse relations on the parent, inline when few and a counted link when many; `@Reverse` names them | service-abstractions, forms, admin |
-| Record actions from custom endpoints, inferred, or declared with `actsOn` | lightning-server, admin |
 | Detail page reads first; pencil to edit; Save/Cancel bar; unsaved-changes guard; record header | admin |
 | `@Status` fields shown as chips beside the title and in lists | service-abstractions, forms |
-| "Add" from a related-records section, prefilled with the parent | admin |
 | Export as shown: each column's renderer supplies spreadsheet text | forms, admin |
 | Saved views (filter, sort, columns) in local storage; pinned ones on Home with live counts | admin |
 | Statistics page: group by references, click a group to open its rows | admin |
 | Optional embedded objects as "Add …" / "Remove" instead of a checkbox | forms |
 | `LocalDateRange` and `ClosedLocalDateRange` types with editors | service-abstractions, forms |
+
+## Done
+
+| Idea | Where |
+|---|---|
+| Reverse relations on the parent, inline when few and a counted link when many; `@Reverse` names them | service-abstractions, forms, admin |
+| Record actions from custom endpoints, inferred from typed IDs (no `actsOn`) | admin |
+| "Add" from a related-records section, prefilled with the parent | admin |
 
 ## Open
 

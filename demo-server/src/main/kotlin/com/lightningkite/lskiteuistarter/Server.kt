@@ -84,6 +84,7 @@ object Server : ServerBuilder() {
     val race = path.path("race") module RaceEndpoints
     val documents = path.path("documents") module DocumentEndpoints
     val staffMembers = path.path("staff-members") module StaffMemberEndpoints
+    val staffNotes = path.path("staff-notes") module StaffNoteEndpoints
 
     val multiplex = path.path("multiplex") bind MultiplexWebSocketHandler()
     val base = path bind QueryParamWebSocketHandler()

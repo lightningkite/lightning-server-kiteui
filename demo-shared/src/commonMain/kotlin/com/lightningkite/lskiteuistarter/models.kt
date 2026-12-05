@@ -3,6 +3,8 @@ package com.lightningkite.lskiteuistarter
 import com.lightningkite.services.database.optics.*
 import com.lightningkite.services.data.*
 import com.lightningkite.services.database.HasId
+import com.lightningkite.services.database.TypedId
+import kotlin.jvm.JvmInline
 import com.lightningkite.services.files.ServerFile
 import kotlinx.datetime.*
 import kotlinx.serialization.Serializable
@@ -165,9 +167,25 @@ data class Document(
  */
 @Queryable
 data class StaffMember(
-    override val _id: Uuid = Uuid.random(),
+    override val _id: StaffMember.ID = ID(Uuid.random()),
     @MaxLength(30) val name: String = "",
     val badge: String = "",
     val salary: Int = 0,
     @References(User::class) val user: Uuid? = null,
+) : HasId<StaffMember.ID> {
+    @Serializable
+    @JvmInline
+    @References(StaffMember::class)
+    value class ID(override val raw: Uuid) : TypedId<Uuid, ID> {
+        override fun toString(): String = raw.toString()
+    }
+}
+
+/** A note on a staff member.  The typed [staff] reference alone lists notes on the staff member's page; @Reverse only names them. */
+@Queryable
+data class StaffNote(
+    override val _id: Uuid = Uuid.random(),
+    @Reverse("Notes") val staff: StaffMember.ID,
+    val text: String = "",
+    val createdAt: Instant = Clock.System.now(),
 ) : HasId<Uuid>

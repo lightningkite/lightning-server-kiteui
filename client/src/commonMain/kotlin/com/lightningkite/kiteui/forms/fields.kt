@@ -12,6 +12,7 @@ import com.lightningkite.reactive.lensing.validation.Issue
 import com.lightningkite.reactive.lensing.validation.MutableValidated
 import com.lightningkite.reactive.lensing.validation.auditReactive
 import com.lightningkite.services.database.VirtualInstance
+import com.lightningkite.services.database.VirtualStruct
 import com.lightningkite.services.database.optics.AnyOptic
 import com.lightningkite.services.database.optics.Field
 import com.lightningkite.services.database.optics.Optic
@@ -72,10 +73,15 @@ internal class FormField<T>(
     )
 }
 
-// Virtual fields (the admin's) don't know their owner; the admin's forms reach them through DataClassRenderer, which does.
+// A virtual field (the admin's) doesn't know its owner, so it is found as the registered struct holding that very field.
 @OptIn(InternalSerializationApi::class)
-private fun Optic<*, *>.ownerSerialName(): String? =
-    (fields.last() as? Field.Generated<*, *>)?.parent?.descriptor?.serialName
+internal fun Optic<*, *>.ownerSerialName(): String? = when (val leaf = fields.last()) {
+    is Field.Generated<*, *> -> leaf.parent.descriptor.serialName
+    is Field.FromVirtualField -> leaf.registry.virtualTypes.values
+        .firstOrNull { type -> type is VirtualStruct && type.fields.any { it === leaf.source } }
+        ?.serialName
+    else -> null
+}
 
 @Suppress("UNCHECKED_CAST")
 private fun FormModule.visibilityAt(location: FieldLocation<*>): Reactive<FieldVisibility> {

@@ -87,6 +87,9 @@ public class FormModule {
      */
     public var typeInfo: (typeName: String) -> TypeInfo<*, *>? = { null }
 
+    /** Every type [typeInfo] knows, for looking across them; see [reverseRelations]. */
+    public var types: () -> Collection<TypeInfo<*, *>> = { emptyList() }
+
     /**
      * Kotlinx serialization module for resolving contextual serializers.
      *
@@ -148,6 +151,7 @@ public class FormModule {
         it.renderers.addAll(renderers)
         it.fileUpload = fileUpload
         it.typeInfo = typeInfo
+        it.types = types
         it.serializersModule = serializersModule
         it.visibilitySettings.putAll(visibilitySettings)
         it.enableRendererSwitching = enableRendererSwitching

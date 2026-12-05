@@ -156,12 +156,9 @@ public data class ColumnInfo<T>(
     val rendererSelected: String? = null
 ) {
     public constructor(path: AnyOptic<T>, renderer: Renderer<*>): this(path, renderer.name)
-    public constructor(path: AnyOptic<T>, formModule: FormModule): this(path, formModule.select(RenderContext(path.readSerializer, path.fields.lastOrNull()?.serializableAnnotations ?: listOf())))
+    public constructor(path: AnyOptic<T>, formModule: FormModule): this(path, formModule.select(RenderContext(path.readSerializer, path.leafAnnotations())))
     @Transient private var cached: Renderer<Any?>? = null
-    @Transient val ctx: RenderContext<Any?> = RenderContext(
-        path.readSerializer,
-        path.fields.lastOrNull()?.serializableAnnotations ?: listOf()
-    )
+    @Transient val ctx: RenderContext<Any?> = RenderContext(path.readSerializer, path.leafAnnotations())
     public fun renderer(formModule: FormModule): Renderer<Any?> {
         return cached ?: run {
             val n = formModule.selectAll(ctx).find { it.name == rendererSelected }
@@ -171,6 +168,13 @@ public data class ColumnInfo<T>(
         }
     }
     public fun columnWidth(formModule: FormModule): Double = renderer(formModule).columnWidth(ctx, formModule) ?: 8.0
+}
+
+/** The last field's annotations, marking a typed `_id` that names its own type as the record's key rather than a reference. */
+private fun AnyOptic<*>.leafAnnotations(): List<SerializableAnnotation> {
+    val leaf = fields.lastOrNull() ?: return listOf()
+    val owner = coerceToOptic().ownerSerialName() ?: return leaf.serializableAnnotations
+    return leaf.serializableAnnotationsWithPkAnnotationIfId(owner)
 }
 
 /**

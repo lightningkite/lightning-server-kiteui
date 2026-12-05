@@ -100,6 +100,8 @@ data class AdminSettings(
     val editAllFields: Boolean = false,
     val showAlternativeEditOptions: Boolean = false,
     val fieldsInDeclaredOrder: Boolean = false,
+    /** A record's related records are listed on its page when there are at most this many; 0 shows only links. */
+    val inlineRelatedUpTo: Int = 10,
     val showEndpoints: Boolean = false,
     val unlockDestructiveActions: Instant? = null,
     val liveData: Boolean = true,

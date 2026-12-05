@@ -47,7 +47,11 @@ data class ItemAction(
 /**
  * Finds the endpoints that act on a single item, keyed by the path of the collection they act on.
  *
- * Most models share an ID type (usually Uuid), so a matching type only narrows it down: the
+ * A typed ID (a value class the schema declares, used as the ID of exactly one model) says which model by itself: an
+ * endpoint taking one as a route parameter, or as its whole body, acts on that model.  An input object that merely
+ * contains one does not.
+ *
+ * Other ID types (usually Uuid) are shared, so a matching type only narrows it down: the
  * endpoint must also point at one model specifically - by living under its path, by naming its
  * ID parameter after it (`sessionId`), or by naming it in its summary or path ("Scratch Racer").
  * Endpoints that point at two models equally are left out rather than guessed.
@@ -58,10 +62,36 @@ fun LightningServerKSchema.detectItemActions(): Map<String, List<ItemAction>> {
     val models = interfaces
         .filter { it.matches.serialName == "com.lightningkite.lightningserver.typed.ClientModelRestEndpoints" }
         .map { Model(it.path, it.matches.arguments[0].serialName.substringAfterLast('.').lowercase(), it.matches.arguments[1].serialName) }
+    val modelByTypedId = models.groupBy { it.idType }
+        .filterKeys { it in aliases }
+        .mapNotNull { (idType, owners) -> owners.singleOrNull()?.let { idType to it } }
+        .toMap()
     val result = LinkedHashMap<String, MutableList<ItemAction>>()
     for (endpoint in endpoints) {
         if (endpoint.method == "WEBSOCKET") continue
         if (endpoint.belongsToInterface?.serialName?.startsWith("com.lightningkite.lightningserver.typed.ClientModelRest") == true) continue
+        val typedRoutes = endpoint.routes.filterValues { it.serialName in modelByTypedId }
+        if (typedRoutes.isNotEmpty()) {
+            val owners = typedRoutes.values.map { modelByTypedId.getValue(it.serialName).path }.distinct()
+            if (owners.size > 1) {
+                println("WARN: ${endpoint.method} ${endpoint.path} takes the typed IDs of ${owners.joinToString(" and ")}, so it is not shown as an action on either.")
+                continue
+            }
+            if (endpoint.routes.size > 1) {
+                println("WARN: ${endpoint.method} ${endpoint.path} takes route parameters besides the ID, which the admin can't fill in; it is not shown as an action.")
+                continue
+            }
+            val (route, type) = typedRoutes.entries.single()
+            result.getOrPut(modelByTypedId.getValue(type.serialName).path) { mutableListOf() }.add(ItemAction(endpoint, route))
+            continue
+        }
+        if (endpoint.routes.isEmpty() && endpoint.input.arguments.isEmpty()) {
+            val model = modelByTypedId[endpoint.input.serialName]
+            if (model != null) {
+                result.getOrPut(model.path) { mutableListOf() }.add(ItemAction(endpoint, null))
+                continue
+            }
+        }
         val (idType, idRoute) = when {
             endpoint.routes.size == 1 -> endpoint.routes.entries.single().let { it.value.serialName to it.key }
             endpoint.routes.isEmpty() && endpoint.input.arguments.isEmpty() -> endpoint.input.serialName to null
@@ -173,8 +203,9 @@ private fun ViewWriter.itemActionDialog(collectionName: String, itemId: String, 
                             outSerializer = outSerializer,
                         )
                         result.value = ActionResult(output)
-                        // The action may well have changed the item; show it as it is now.
-                        model.cache(adminAuthentication.await()).invalidateAll()
+                        // The action may well have changed the item or the records shown beside it; show them as they are now.
+                        val auth = adminAuthentication.await()
+                        server.models.values.forEach { it.cache(auth).invalidateAll() }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {

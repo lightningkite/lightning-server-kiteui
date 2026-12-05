@@ -72,6 +72,7 @@ The core of the library is a pluggable **form rendering system** in `client/.../
 - **Visibility**: `FormModule.visibility(record, path)` says whether a field is hidden, read-only or editable: `visibilitySettings` over the annotations on every field the path passes through and, for a record held in a `Draft`, the type's permissions (`TypeInfo.permissions`); a saved record's `_id` is read-only unless `savedIdsEditable`. `defaultFields(serializer)` is the fields annotations don't hide, ordered by `fieldOrder` (importance or declaration).
 - **Validation**: each edited field reports issues on its own `MutableValidated` node: `FormModule.validators` (annotation rules), the permissions' `limitedTo`, and text an editor can't read. They show under the field once KiteUI's `context.submitAttempted` is `true`. A screen sets `context.submitAttempted = Signal(false)` at its top; on Save it sets it to `true` and sends nothing while `record.issues()` isn't empty. A plain `MutableReactive` shows no issues.
 - **`DataClassRenderer`** renders a data class as its `defaultFields`, so `form(module, serializer, value)` gives the whole generated form.
+- **Reverse relations** (`ReverseRelation.kt`): `module.reverseRelations(typeName)` finds every field, on the types in `FormModule.types`, that references `typeName` (field or typed-ID `@References`, nullable, or list/set elements), named by `@Reverse` or derived; `relation.condition(id)` matches the records pointing at `id`. Set `types` alongside `typeInfo`.
 
 ### ModelCache - Live Data Management
 
@@ -112,6 +113,7 @@ Schema-driven auto-generated admin interface:
 - **ExternalLightningServer**: Bridges server schema to client-side `ModelCache` instances
 - **Collection Screens**: Auto-generated CRUD with filtering, sorting, bulk import/export (CSV), customizable columns
 - **Permissions-Aware**: Respects `ModelPermissions` from server
+- **Related records and actions**: a record's page shows `reverseRelations` below the form (inline table up to `AdminSettings.inlineRelatedUpTo`, else a counted link) with "Add" in a dialog, and offers as actions the endpoints that take the model's typed ID as a route parameter or body (`detectItemActions`; untyped IDs fall back to name/path scoring)
 - **Real-time**: Built on `ModelCache` for live data updates
 
 Related files: `admin/src/commonMain/kotlin/com/lightningkite/lightningserver/admin/`

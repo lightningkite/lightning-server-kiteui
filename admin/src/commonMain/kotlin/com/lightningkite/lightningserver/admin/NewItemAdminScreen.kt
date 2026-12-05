@@ -111,6 +111,8 @@ import com.lightningkite.reactive.extensions.asyncReactive
 import com.lightningkite.reactive.extensions.flatten
 import com.lightningkite.services.database.optics.Field
 import com.lightningkite.services.database.default
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.serialization.KSerializer
 
 @Routable("collections/{collectionName}/new-item")
 class NewItemAdminPage(val collectionName: String) : Page {
@@ -146,22 +148,15 @@ class NewItemAdminPage(val collectionName: String) : Page {
 
     private fun RowOrCol.renderContent() {
         val submitAttempted = context.submitAttempted
-        val item = asyncReactive {
-            val coerceCondition = conditionString.value?.let {
+        val item = newItem(mc) { serializer ->
+            conditionString.value?.let {
                 try {
-                    DefaultJson.decodeFromString(Condition.serializer(mc().serializer), it)
+                    DefaultJson.decodeFromString(Condition.serializer(serializer), it)
                 } catch (e: Exception) {
                     null
                 }
             } ?: Condition.Always
-            Signal(
-                try {
-                    mc().uncached.default().coerce(coerceCondition)
-                } catch (e: Exception) {
-                    mc().serializer.default().coerce(coerceCondition)
-                }
-            )
-        }.flatten().validated()
+        }
         scrolling.col {
             card.col {
                 reactive {
@@ -196,10 +191,36 @@ class NewItemAdminPage(val collectionName: String) : Page {
     }
 }
 
+/** A record to fill in before it's created: the server's defaults for [mc]'s type, set to match [prefill]. */
+fun CoroutineScope.newItem(
+    mc: Reactive<ModelCache<UnknownModel, UnknownId>>,
+    prefill: (KSerializer<UnknownModel>) -> Condition<UnknownModel>,
+) = asyncReactive {
+    val mc = mc()
+    val condition = prefill(mc.serializer)
+    Signal(
+        try {
+            mc.uncached.default().coerce(condition)
+        } catch (e: Exception) {
+            mc.serializer.default().coerce(condition)
+        }
+    )
+}.flatten().validated()
+
 fun <T> T.coerce(condition: Condition<T>): T = when(condition) {
     is Condition.And<T> -> condition.conditions.fold(this) { a, b -> a.coerce(b) }
     is Condition.Or<T> -> condition.conditions.fold(this) { a, b -> a.coerce(b) }
     is Condition.Equal<T> -> condition.value
+    is Condition.IfNotNull<*> -> this?.coerce(condition.condition as Condition<T>) ?: this
+    is Condition.CollectionAnyElements<*, *> -> {
+        val element = (condition.condition as? Condition.Equal<*>)?.value
+        when {
+            element == null -> this
+            this is Set<*> -> (this + element) as T
+            this is List<*> && element !in this -> (this + element) as T
+            else -> this
+        }
+    }
     is Condition.OnField<T, *> -> {
         val key = condition.key as Field<T, Any?>
         val sub: Any? = key.get(this).coerce(condition.condition as Condition<Any?>)
