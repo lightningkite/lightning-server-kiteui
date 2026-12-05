@@ -178,21 +178,30 @@ private fun AnyOptic<*>.leafAnnotations(): List<SerializableAnnotation> {
 }
 
 /**
- * A table column showing [ColumnInfo.path] with its renderer's [Renderer.cellView], as wide as [ColumnInfo.columnWidth].
+ * A table column showing [ColumnInfo.path] with its renderer's [Renderer.cellView], as wide as [ColumnInfo.columnWidth];
+ * a `@Status` field shows as its status chip instead.
  * A cell is empty where the row's permissions hide the field, as the server sends a placeholder there.
  */
 @Suppress("UNCHECKED_CAST")
-public fun <T> ColumnInfo<T>.tableColumn(module: FormModule): TableColumn<T> = TableColumn(
-    name = { path.fields.joinToString(" ") { it.displayName } },
-    sizing = TableColumn.Sizing.Fixed(columnWidth(module).rem),
-    render = { row ->
-        val visibility = module.savedVisibility(row, path)
-        frame {
-            ::shown { visibility() != FieldVisibility.HIDDEN }
-            renderer(module).cellView(ctx, row.lens(path as Optic<Any?, Any?>), module)()
-        }
-    },
-)
+public fun <T> ColumnInfo<T>.tableColumn(module: FormModule): TableColumn<T> {
+    val status = path.fields.lastOrNull()?.takeIf { it.isStatus }?.statusWording()
+    return TableColumn(
+        name = { path.fields.joinToString(" ") { it.displayName } },
+        sizing = TableColumn.Sizing.Fixed(columnWidth(module).rem),
+        render = { row ->
+            val visibility = module.savedVisibility(row, path)
+            val value = row.lens(path as Optic<Any?, Any?>)
+            frame {
+                ::shown { visibility() != FieldVisibility.HIDDEN }
+                if (status != null) atStart.card.text {
+                    ::shown { status(value()) != null }
+                    ::content { status(value()) ?: "" }
+                }
+                else renderer(module).cellView(ctx, value, module)()
+            }
+        },
+    )
+}
 
 /**
  * A recycled table of [items], one column per entry of [columns], which the viewer can reorder by dragging headers,

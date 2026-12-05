@@ -29,6 +29,7 @@ public object Annotations {
     // Field Organization
     public const val Group: String = "com.lightningkite.services.data.Group"
     public const val Importance: String = "com.lightningkite.services.data.Importance"
+    public const val Status: String = "com.lightningkite.services.data.Status"
 
     // Visibility & Access
     public const val AdminHidden: String = "com.lightningkite.services.data.AdminHidden"

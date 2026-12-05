@@ -38,7 +38,7 @@ public class EnumRendererInstance<T>(serializer: KSerializer<T>) : Renderer<T> {
 
     private val baseSerializer = serializer.nullElement() ?: serializer
 
-    private fun toDisplayName(it: T): String {
+    internal fun toDisplayName(it: T): String {
         return if (it == null) "N/A"
         else (it as? VirtualEnumValue)?.let {
             it.enum.options[it.index].let {
@@ -81,7 +81,7 @@ public object EnumRenderer : Renderer<Any> {
     private val cache = mutableMapOf<KSerializer<*>, EnumRendererInstance<*>>()
 
     @Suppress("UNCHECKED_CAST")
-    private fun <T> getInstance(serializer: KSerializer<T>): EnumRendererInstance<T> {
+    internal fun <T> getInstance(serializer: KSerializer<T>): EnumRendererInstance<T> {
         return cache.getOrPut(serializer) { EnumRendererInstance(serializer) } as EnumRendererInstance<T>
     }
 

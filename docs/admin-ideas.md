@@ -15,26 +15,28 @@ considered and turned down (with the reason).
 
 | Idea | Where |
 |---|---|
-| Field-level rendering: `field(on, path)` / `fields(on, paths)` | forms |
-| Server permissions hide and lock individual fields | forms |
-| Validation issues under each field, shown after leaving it or a submit attempt | forms, kiteui |
-| Table with weighted/fixed columns, sticky columns, stacked narrow layout, computed columns | kiteui L2, forms |
-| Simple condition editor (field, operator by type, value) and condition chips | forms |
-| Detail page reads first; pencil to edit; Save/Cancel bar; unsaved-changes guard; record header | admin |
-| `@Status` fields shown as chips beside the title and in lists | service-abstractions, forms |
 | Export as shown: each column's renderer supplies spreadsheet text | forms, admin |
 | Saved views (filter, sort, columns) in local storage; pinned ones on Home with live counts | admin |
 | Statistics page: group by references, click a group to open its rows | admin |
-| Optional embedded objects as "Add …" / "Remove" instead of a checkbox | forms |
-| `LocalDateRange` and `ClosedLocalDateRange` types with editors | service-abstractions, forms |
 
 ## Done
 
 | Idea | Where |
 |---|---|
+| Field-level rendering: `field(on, path)` / `fields(on, paths)` | forms |
+| Server permissions hide and lock individual fields | forms |
+| Validation issues under each field, shown after a submit attempt (after leaving a field still waits for a focus-lost hook) | forms, kiteui |
+| Table with weighted/fixed columns, sticky columns, stacked narrow layout, computed columns | kiteui L2, forms |
+| Simple condition editor (field, operator by type, value) and condition chips | forms |
 | Reverse relations on the parent, inline when few and a counted link when many; `@Reverse` names them | service-abstractions, forms, admin |
 | Record actions from custom endpoints, inferred from typed IDs (no `actsOn`) | admin |
 | "Add" from a related-records section, prefilled with the parent | admin |
+| Detail page reads first; pencil to edit; Save/Cancel bar; unsaved-changes guard (browser back too); record header | admin, kiteui |
+| `@Status` fields shown as chips beside the title and in lists | service-abstractions, forms |
+| Optional embedded objects as "Add …" / "Remove" instead of a checkbox | forms |
+| `LocalDateRange` and `ClosedLocalDateRange` types with editors | service-abstractions, forms |
+| "Not set" for nulls and empty values in read-only views | forms |
+| Copy button on the record's ID (detail page header) | admin |
 
 ## Open
 
@@ -98,8 +100,7 @@ considered and turned down (with the reason).
 
 ### Small touches
 - Relative times ("3 min ago", countdowns to a deadline). (instaclub, human-relay)
-- Copy buttons on IDs, tokens and links. (human-relay, usbe)
-- "Not set" for nulls. (usbe)
+- Copy buttons on tokens and links, and on IDs elsewhere than a record's header. (human-relay, usbe)
 - Initials avatar when a person has no image. (instaclub, time tracker)
 - Empty states that say what to do, taken from the model's description. (human-relay)
 - Live lists wherever the endpoint has updates. (human-relay)

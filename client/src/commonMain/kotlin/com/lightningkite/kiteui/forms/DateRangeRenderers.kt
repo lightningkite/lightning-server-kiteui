@@ -1,0 +1,112 @@
+package com.lightningkite.kiteui.forms
+
+import com.lightningkite.kiteui.locale.renderToString
+import com.lightningkite.kiteui.models.rem
+import com.lightningkite.kiteui.views.ElementWriter
+import com.lightningkite.kiteui.views.centered
+import com.lightningkite.kiteui.views.direct.*
+import com.lightningkite.kiteui.views.expanding
+import com.lightningkite.kiteui.views.l2.field
+import com.lightningkite.optics.lensWithBuffer
+import com.lightningkite.reactive.context.invoke
+import com.lightningkite.reactive.core.MutableReactive
+import com.lightningkite.reactive.core.Reactive
+import com.lightningkite.reactive.lensing.validation.IssueTracking
+import com.lightningkite.reactive.lensing.validation.validated
+import com.lightningkite.services.data.ClosedLocalDateRange
+import com.lightningkite.services.data.LocalDateRange
+import kotlinx.datetime.LocalDate
+
+// Start and end are edited as typed, in a buffer: a range ending before it starts can't be constructed, so it is
+// reported as an issue and kept on screen rather than written.
+
+private const val END_BEFORE_START = "The end is before the start."
+
+/** "Dec 4, 2026 – Jan 10, 2027", or "Dec 4, 2026 onward" for an open end, in the LocalDate renderer's format. */
+private fun formatRange(start: LocalDate, endInclusive: LocalDate?): String =
+    if (endInclusive == null) "${start.renderToString()} onward"
+    else "${start.renderToString()} – ${endInclusive.renderToString()}"
+
+/** A [LocalDateRange] as a start and an end date, with "No end date" for a range still running. */
+public object LocalDateRangeRenderer : Renderer<LocalDateRange> {
+    override val name: String = "Date Range"
+
+    override fun form(context: RenderContext<LocalDateRange>, value: MutableReactive<LocalDateRange>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
+        val dates = value.validated().lensWithBuffer<LocalDateRange, Pair<LocalDate?, LocalDate?>>(
+            read = { it.start to it.endInclusive },
+            build = { (start, end) ->
+                requireNotNull(start) { "Enter a start date" }
+                require(end == null || end >= start) { END_BEFORE_START }
+                LocalDateRange(start, end)
+            },
+        )
+        col {
+            rowCollapsingToColumn(30.rem) {
+                expanding.field("Start") {
+                    localDateField { content bind dates.lens(get = { it.first }, modify = { old, start -> start to old.second }) }
+                }
+                expanding.field("End") {
+                    localDateField {
+                        ::enabled { dates().second != null }
+                        content bind dates.lens(get = { it.second }, modify = { old, end -> old.first to end })
+                    }
+                }
+            }
+            row {
+                centered.checkbox {
+                    // Unticking starts the end on the start day, the shortest range there is.
+                    checked bind dates.lens(get = { it.second == null }, modify = { old, open -> old.first to if (open) null else old.first })
+                }
+                centered.text("No end date")
+            }
+        }
+    }
+
+    override fun labeledForm(context: RenderContext<LocalDateRange>, value: MutableReactive<LocalDateRange>, module: FormModule, label: String, description: String?): ElementWriter.CanAddTheme.() -> Unit =
+        { fieldWithoutBorder(label, description, validate = value as? IssueTracking) { form(context, value, module)() } }
+
+    override fun view(context: RenderContext<LocalDateRange>, value: Reactive<LocalDateRange>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
+        text { ::content { value().let { formatRange(it.start, it.endInclusive) } } }
+    }
+
+    override fun columnWidth(context: RenderContext<LocalDateRange>, module: FormModule): Double = 22.0
+}
+
+/** A [ClosedLocalDateRange] as a start and an end date. */
+public object ClosedLocalDateRangeRenderer : Renderer<ClosedLocalDateRange> {
+    override val name: String = "Date Range"
+
+    override fun form(context: RenderContext<ClosedLocalDateRange>, value: MutableReactive<ClosedLocalDateRange>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
+        val dates = value.validated().lensWithBuffer<ClosedLocalDateRange, Pair<LocalDate?, LocalDate?>>(
+            read = { it.start to it.endInclusive },
+            build = { (start, end) ->
+                requireNotNull(start) { "Enter a start date" }
+                requireNotNull(end) { "Enter an end date" }
+                require(end >= start) { END_BEFORE_START }
+                ClosedLocalDateRange(start, end)
+            },
+        )
+        rowCollapsingToColumn(30.rem) {
+            expanding.field("Start") {
+                localDateField { content bind dates.lens(get = { it.first }, modify = { old, start -> start to old.second }) }
+            }
+            expanding.field("End") {
+                localDateField { content bind dates.lens(get = { it.second }, modify = { old, end -> old.first to end }) }
+            }
+        }
+    }
+
+    override fun labeledForm(context: RenderContext<ClosedLocalDateRange>, value: MutableReactive<ClosedLocalDateRange>, module: FormModule, label: String, description: String?): ElementWriter.CanAddTheme.() -> Unit =
+        { fieldWithoutBorder(label, description, validate = value as? IssueTracking) { form(context, value, module)() } }
+
+    override fun view(context: RenderContext<ClosedLocalDateRange>, value: Reactive<ClosedLocalDateRange>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
+        text { ::content { value().let { formatRange(it.start, it.endInclusive) } } }
+    }
+
+    override fun columnWidth(context: RenderContext<ClosedLocalDateRange>, module: FormModule): Double = 22.0
+}
+
+public fun FormModule.registerDateRanges() {
+    register(Selector(type = LocalDateRange.serializer().descriptor.serialName), LocalDateRangeRenderer)
+    register(Selector(type = ClosedLocalDateRange.serializer().descriptor.serialName), ClosedLocalDateRangeRenderer)
+}

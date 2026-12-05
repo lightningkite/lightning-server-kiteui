@@ -477,6 +477,31 @@ public class FormModule {
         label: String,
         description: String?
     ): ElementWriter.CanAddTheme.() -> Unit {
+        val labeled = labeledViewOf(context, value, label, description)
+        // Here rather than in each renderer, so every labeled value that is absent or empty reads alike.
+        return {
+            swapView {
+                swapping(current = { value().isNotSet() }) { absent ->
+                    if (absent) fieldWithoutBorder(label, description) { notSet() } else labeled()
+                }
+            }
+        }
+    }
+
+    private fun Any?.isNotSet(): Boolean = when (this) {
+        null -> true
+        is String -> isBlank()
+        is Collection<*> -> isEmpty()
+        is Map<*, *> -> isEmpty()
+        else -> false
+    }
+
+    private fun <T> labeledViewOf(
+        context: RenderContext<T>,
+        value: Reactive<T>,
+        label: String,
+        description: String?
+    ): ElementWriter.CanAddTheme.() -> Unit {
         val renderers = selectAll(context)
         val selectedRenderer = selectWithOverride(context)
 

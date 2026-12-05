@@ -111,15 +111,6 @@ fun LightningServerKSchema.detectItemActions(): Map<String, List<ItemAction>> {
     return result
 }
 
-/** A card of buttons for the actions that apply to item [itemId] of [collectionName]; hidden when there are none. */
-fun ViewWriter.itemActionsCard(collectionName: String, itemId: String) {
-    val actions = remember { adminServer().itemActions[collectionName].orEmpty() }
-    shownWhen { actions().isNotEmpty() }.card.col {
-        h4("Actions")
-        itemActionButtons(collectionName, itemId)
-    }
-}
-
 /** One button per action that applies to item [itemId] of [collectionName], each opening its dialog. */
 fun ViewWriter.itemActionButtons(collectionName: String, itemId: String) {
     val actions = remember { adminServer().itemActions[collectionName].orEmpty() }
@@ -130,6 +121,8 @@ fun ViewWriter.itemActionButtons(collectionName: String, itemId: String) {
                 button {
                     text(action.title)
                     onClick(action.title) {
+                        // Left open, the menu stays behind the dialog and re-anchors oddly.
+                        context.currentPopover?.close()
                         itemActionDialog(collectionName, itemId, action, adminServer.await(), adminFormModule.await())
                     }
                 }

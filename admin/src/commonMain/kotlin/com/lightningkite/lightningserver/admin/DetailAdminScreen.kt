@@ -1,51 +1,23 @@
-//
-// CODE REVIEW SUMMARY
-// ===================
-// DetailAdminPage is the item edit screen for a single record in a collection.
-// Features: form editing, delete, cancel changes, save, and related records panel.
-//
-// IMPROVEMENT SUGGESTIONS:
-//
-// 1. FORCE UNWRAP (Line 107): `mc.insert(newItem)()!!._id` will crash if insert fails.
-//    Should handle null/error gracefully with user feedback.
-//
-// 2. ERROR HANDLING: No try-catch around delete/save operations. Network errors
-//    or validation failures should show user-friendly messages.
-//
-// 3. MAGIC NUMBER (Line 62): `100.rem` for rowCollapsingToColumn is hardcoded.
-//    Consider extracting to a constant.
-//
-// 4. DELETE CONFIRMATION (Line 73): "Are you sure?" is generic. Consider showing
-//    the item ID or name to confirm what's being deleted.
-//
-// 6. LOADING STATE: No loading indicator while fetching item data or saving.
-//
-// 7. MISSING KDOC: No documentation on the page's purpose or the Draft pattern.
-//
-// 8. ID DISPLAY: No display of the current item's ID for reference. Users may
-//    need to know the ID for API calls or debugging.
-//
-// 9. NAVIGATION AFTER DELETE (Line 84): Goes back, but what if user came directly
-//    to this page? Should have fallback to collection page.
-//
 package com.lightningkite.lightningserver.admin
 
-import com.lightningkite.services.database.optics.*
+import com.lightningkite.kiteui.ExternalServices
 import com.lightningkite.kiteui.QueryParameter
 import com.lightningkite.kiteui.Routable
 import com.lightningkite.kiteui.forms.ColumnInfo
+import com.lightningkite.kiteui.forms.FormModule
 import com.lightningkite.kiteui.forms.ReverseRelation
 import com.lightningkite.kiteui.forms.defaultColumns
 import com.lightningkite.kiteui.forms.defaultTitleFields
 import com.lightningkite.kiteui.forms.displayName
 import com.lightningkite.kiteui.forms.field
 import com.lightningkite.kiteui.forms.fields
-import com.lightningkite.kiteui.forms.labeledForm
+import com.lightningkite.kiteui.forms.naturalSort
 import com.lightningkite.kiteui.forms.pluralize
 import com.lightningkite.kiteui.forms.reverseRelations
+import com.lightningkite.kiteui.forms.statusChips
 import com.lightningkite.kiteui.forms.tableColumn
+import com.lightningkite.kiteui.models.ErrorSemantic
 import com.lightningkite.kiteui.models.Icon
-import com.lightningkite.kiteui.models.MediaQuery
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.navigation.*
 import com.lightningkite.kiteui.views.*
@@ -53,20 +25,12 @@ import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.direct.icon
 import com.lightningkite.kiteui.views.l2.dialog
 import com.lightningkite.kiteui.views.l2.linkTo
+import com.lightningkite.kiteui.views.l2.submitAttempted
 import com.lightningkite.kiteui.views.l2.table
 import com.lightningkite.kiteui.views.l2.toast
-import com.lightningkite.kiteui.views.l2.submitAttempted
-import com.lightningkite.kiteui.models.ErrorSemantic
-import com.lightningkite.reactive.context.awaitOnce
-import com.lightningkite.reactive.lensing.validation.issues
-import com.lightningkite.reactive.lensing.validation.validated
-import com.lightningkite.services.database.Condition
-import com.lightningkite.services.database.ConditionSerializer
-import com.lightningkite.services.database.ModelPermissions
-import com.lightningkite.services.database.Query
-import com.lightningkite.services.database._id
 import com.lightningkite.lightningserver.db.ModelCache
 import com.lightningkite.lightningserver.db.RefreshPolicy
+import com.lightningkite.reactive.context.awaitOnce
 import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.context.reactive
 import com.lightningkite.reactive.core.Constant
@@ -76,26 +40,49 @@ import com.lightningkite.reactive.core.Signal
 import com.lightningkite.reactive.core.remember
 import com.lightningkite.reactive.extensions.flatten
 import com.lightningkite.reactive.extensions.notNull
+import com.lightningkite.reactive.lensing.validation.ValidatedDraft
+import com.lightningkite.reactive.lensing.validation.issues
+import com.lightningkite.reactive.lensing.validation.validated
+import com.lightningkite.services.database.Condition
+import com.lightningkite.services.database.ConditionSerializer
+import com.lightningkite.services.database.ModelPermissions
+import com.lightningkite.services.database.Query
+import com.lightningkite.services.database._id
 import com.lightningkite.services.database.default
 import com.lightningkite.services.database.optics.fields
+import kotlinx.serialization.KSerializer
 
-/** At least this wide, the detail page puts actions in a sidebar; narrower, in a menu. */
-private val SIDEBAR_BREAKPOINT = 100.rem
+private val pencilIcon = Icon(1.rem, 1.rem, 0, -960, 960, 960, listOf("M180-180h44l472-471-44-44-472 471v44Zm-60 60v-128l575-574q8-8 19-12.5t23-4.5q11 0 22 4.5t20 12.5l44 44q9 9 13 20t4 22q0 11-4.5 22.5T823-694L248-120H120Zm659-617-41-41 41 41Zm-105 64-22-22 44 44-22-22Z"))
 
+private fun titleOf(serializer: KSerializer<UnknownModel>, item: UnknownModel): String =
+    serializer.defaultTitleFields().joinToString(" ") { it.get(item).toString() }
+
+/** A record, read first; "Edit" switches to its form, which Save or Cancel leaves. */
 @Routable("collections/{collectionName}/detail/{itemId}")
-class DetailAdminPage(val collectionName: String, val itemId: String) : Page {
+class DetailAdminPage(val collectionName: String, val itemId: String) : Page, CanBlockBack {
     @QueryParameter("live")
     val live: Signal<Boolean> = Signal(false)
 
-    // by Claude - added null safety for missing collections
+    /** In the URL, so a link can open the record straight into its form. */
+    @QueryParameter("edit")
+    val editing: Signal<Boolean> = Signal(false)
+
     private val mcOrNull = remember { adminServer().models[collectionName]?.cache(adminAuthentication()) as? ModelCache<UnknownModel, UnknownId> }
     private val mc = remember { mcOrNull()!! }
+
+    // Made per render, not once per page: browser back re-renders this same page, and a draft that outlived its
+    // listeners came back holding the abandoned edit, and blank after Cancel.
+    private var shownDraft: ValidatedDraft<UnknownModel>? = null
+
+    // Not changesMade: nothing listens to it, so its state is stale.  The page listens to both of these.
+    override fun onNavigateAwayAttempt(): Boolean =
+        shownDraft?.let { it.state.getOrNull() == it.published.state.getOrNull() } ?: true
 
     override val title: Reactive<String> = remember {
         val type = itemTypeTitle(collectionName)
         val mc = mcOrNull() ?: return@remember type
         val item = mc.ref(DefaultUriFormat.decodeFromString(mc.serializer._id().serializer, itemId))() ?: return@remember type
-        val name = mc.serializer.defaultTitleFields().joinToString(" ") { it.get(item).toString() }
+        val name = titleOf(mc.serializer, item)
         if (name.isBlank()) type else "$type: $name"
     }
 
@@ -121,7 +108,6 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page {
     }
 
     private fun RowOrCol.renderContent() {
-        val submitAttempted = context.submitAttempted
         val tracked = remember {
             val mc = mc()
             val actualId = DefaultUriFormat.decodeFromString(mc.serializer._id().serializer, itemId)
@@ -134,152 +120,169 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page {
             val actualId = DefaultUriFormat.decodeFromString(mc.serializer._id().serializer, itemId)
             tracked().notNull(mc.serializer._id().setCopy(mc.serializer.default(), actualId))
         }.flatten()).validated()
+        shownDraft = item
         val permissions = remember {
             loadedPermissions()[collectionName] as? ModelPermissions<UnknownModel> ?: ModelPermissions()
         }
-        val hasActions = remember { adminServer().itemActions[collectionName].orEmpty().isNotEmpty() }
-        rowCollapsingToColumn(SIDEBAR_BREAKPOINT) {
-            space { reactive { item() } }
-            weight(2f).col {
-                card.col {
-                    reactive {
-                        clearChildren()
-                        val forms = adminFormModule()
-                        val mc = mc()
-                        if (!exists()) {
-                            h2("${mc.serializer.displayName} Not Found")
-                            text("There is no ${mc.serializer.displayName} with the ID '$itemId'.  It may have been deleted.")
-                            link {
-                                text("Back to ${mc.serializer.displayName.pluralize()}")
-                                to = { CollectionAdminPage(collectionName) }
+        val canUpdate = remember { permissions().update(item.published()) }
+        val editingNow = remember { editing() && canUpdate() }
+        space { reactive { item() } }
+        card.col {
+            reactive {
+                clearChildren()
+                val forms = adminFormModule()
+                val mc = mc()
+                if (!exists()) {
+                    h2("${mc.serializer.displayName} Not Found")
+                    text("There is no ${mc.serializer.displayName} with the ID '$itemId'.  It may have been deleted.")
+                    link {
+                        text("Back to ${mc.serializer.displayName.pluralize()}")
+                        to = { CollectionAdminPage(collectionName) }
+                    }
+                    return@reactive
+                }
+                rowCollapsingToColumn(48.rem) {
+                    expanding.col {
+                        gap = 0.25.rem
+                        rowWrapping {
+                            gap = 0.5.rem
+                            centered.subtext(mc.serializer.displayName)
+                            centered.subtext(itemId)
+                            centered.unpadded.button {
+                                val copied = Signal(false)
+                                centered.icon { ::source { if (copied()) Icon.done.resize(1.rem) else Icon.copy.resize(1.rem) } }
+                                onClick("Copy ID") {
+                                    ExternalServices.setClipboardText(itemId)
+                                    copied.value = true
+                                }
                             }
-                            return@reactive
                         }
-                        labeledForm(forms, mc.serializer, item, "Edit ${mc.serializer.displayName}")
-                        shownWhen { submitAttempted() && item.issues().isNotEmpty() }.themed(ErrorSemantic).text {
-                            ::content { item.issues().joinToString("\n") { it.description } }
+                        h2 { ::content { titleOf(mc.serializer, item.published()).ifBlank { mc.serializer.displayName } } }
+                        with(forms) { statusChips(item, mc.serializer) }
+                    }
+                    atTop.rowWrapping {
+                        shownWhen { canUpdate() && !editingNow() }.important.button {
+                            row {
+                                centered.icon(pencilIcon, "Edit")
+                                centered.text("Edit")
+                            }
+                            onClick { editing.value = true }
                         }
-                        atEnd.rowWrapping {
-                            liveControls(collectionName, live, mc)
-                            shownForQuery(MediaQuery.MaxWidth(SIDEBAR_BREAKPOINT)).frame {
-                                shownWhen { hasActions() }.menuButton {
-                                    icon(Icon.moreVert, "Actions")
-                                    requireClick = true
-                                    opensMenu {
-                                        col {
-                                            subtext("Actions")
-                                            itemActionButtons(collectionName, itemId)
-                                        }
-                                    }
-                                }
+                        shownWhen { adminServer().itemActions[collectionName].orEmpty().isNotEmpty() }.menuButton {
+                            row {
+                                centered.text("Actions")
+                                centered.icon(Icon.moreVert.resize(1.rem), "Actions")
                             }
-                            shownWhen { permissions().delete(item.published()) }.danger.button {
-                                text("Delete")
-                                onClick {
-                                    val name = mc.serializer.defaultTitleFields().joinToString(" ") { it.get(item.published()).toString() }
-                                    confirmDanger(
-                                        "Delete ${mc.serializer.displayName}",
-                                        "Delete ${name.ifBlank { "this ${mc.serializer.displayName}" }}?  This can't be undone.",
-                                        "Delete"
-                                    ) {
-                                        val mc = mc()
-                                        val actualId =
-                                            DefaultUriFormat.decodeFromString(mc.serializer._id().serializer, itemId)
-                                        mc.ref(actualId).delete()
-                                        toast {
-                                            row {
-                                                centered.icon(Icon.deleteForever, "Deleted")
-                                                centered.text("${mc.serializer.displayName} deleted.")
-                                            }
-                                        }
-                                        // Not goBack(): there may be nothing to go back to after a deep link.
-                                        pageNavigator.replace(CollectionAdminPage(collectionName))
-                                    }
-                                }
-                            }
-                            card.button {
-                                text("Cancel")
-                                ::enabled { item.changesMade() }
-                                onClick {
-                                    confirmDanger("Cancel Changes", "Are you sure you want to undo your local changes?") {
-                                        item set item.published()
-                                    }
-                                }
-                            }
-                            shownWhen { item.published()._id != item()._id }.danger.button {
-                                text("Re-create and Delete")
-                                ::enabled { item.changesMade() }
-                                onClick {
-                                    submitAttempted.value = true
-                                    if (item.issues.awaitOnce().isNotEmpty()) return@onClick
-                                    confirmDanger("Re-create and Delete", "Are you sure you want to recreate this item with a new ID and then delete the old one?  This DOES COUNT as a creation followed by a deletion.") {
-                                        val mc = mc()
-                                        val actualId =
-                                            DefaultUriFormat.decodeFromString(mc.serializer._id().serializer, itemId)
-                                        val newItem = item()
-                                        val newId = mc.insert(newItem)._id
-                                        mc.ref(actualId).delete()
-                                        toast {
-                                            row {
-                                                centered.icon(Icon.done, "Done")
-                                                centered.text("Your changes have been saved")
-                                            }
-                                        }
-                                        pageNavigator.replace(DetailAdminPage(collectionName, DefaultUriFormat.encodeToString(mc.serializer._id().serializer, newId)))
-                                    }
-                                }
-                            }
-                            shownWhen { item.published()._id == item()._id && permissions().update(item.published()) }.important.button {
-                                text("Save")
-                                ::enabled { item.changesMade() }
-                                onClick {
-                                    submitAttempted.value = true
-                                    if (item.issues.awaitOnce().isNotEmpty()) return@onClick
-                                    item.publish()
+                            requireClick = true
+                            opensMenu { itemActionButtons(collectionName, itemId) }
+                        }
+                        liveControls(collectionName, live, mc)
+                        shownWhen { permissions().delete(item.published()) }.danger.button {
+                            text("Delete")
+                            onClick {
+                                val name = titleOf(mc.serializer, item.published())
+                                confirmDanger(
+                                    "Delete ${mc.serializer.displayName}",
+                                    "Delete ${name.ifBlank { "this ${mc.serializer.displayName}" }}?  This can't be undone.",
+                                    "Delete"
+                                ) {
+                                    val actualId = DefaultUriFormat.decodeFromString(mc.serializer._id().serializer, itemId)
+                                    mc.ref(actualId).delete()
                                     toast {
                                         row {
-                                            centered.icon(Icon.done, "Done")
-                                            centered.text("Your changes have been saved")
+                                            centered.icon(Icon.deleteForever, "Deleted")
+                                            centered.text("${mc.serializer.displayName} deleted.")
                                         }
                                     }
+                                    // Not goBack(): there may be nothing to go back to after a deep link.
+                                    pageNavigator.replace(CollectionAdminPage(collectionName))
                                 }
                             }
                         }
                     }
                 }
-                // Below the form rather than in the sidebar: a related table needs the width, and the sidebar only
-                // appears on very wide screens anyway.
-                shownWhen { exists() }.col {
-                    reactive {
-                        clearChildren()
-                        val forms = adminFormModule()
-                        val server = adminServer()
-                        val permissions = loadedPermissions()
-                        val inlineUpTo = adminSettings().inlineRelatedUpTo
-                        val mc = mc()
-                        val id = DefaultUriFormat.decodeFromString(mc.serializer._id().serializer, itemId)
-                        for (relation in forms.reverseRelations(mc.serializer.descriptor.serialName)) {
-                            val typeName = relation.type.serializer.descriptor.serialName
-                            val collection = server.models.entries.find { it.value.serializer.descriptor.serialName == typeName }?.key
-                                ?: continue
-                            val allowed = permissions[collection]
-                            if (allowed?.read == Condition.Never) continue
-                            relatedRecords(
-                                relation as ReverseRelation<UnknownModel, UnknownId>,
-                                collection,
-                                id,
-                                inlineUpTo,
-                                canAdd = allowed?.create != Condition.Never,
-                            )
+                swapView {
+                    swapping(current = { editingNow() }) { edit ->
+                        if (edit) editor(forms, mc, item)
+                        else col {
+                            val shown: Reactive<UnknownModel> = item
+                            // The ID is in the header, beside its copy button.
+                            with(forms) { fields(shown, defaultFields(mc.serializer).filter { it.name != "_id" }) }
                         }
                     }
                 }
             }
-            // Wide: a sidebar beside the form.  Narrow: the same actions in the form's ⋮ menu.
-            // (Nested because an element takes only one of shownWhen/shownForQuery.)
-            atTop.weight(1f).shownWhen { exists() && hasActions() }.col {
-                shownForQuery(MediaQuery.MinWidth(SIDEBAR_BREAKPOINT)).col {
-                    itemActionsCard(collectionName, itemId)
+        }
+        // Below the record rather than beside it: a related table needs the width.
+        shownWhen { exists() }.col {
+            reactive {
+                clearChildren()
+                val forms = adminFormModule()
+                val server = adminServer()
+                val permissions = loadedPermissions()
+                val inlineUpTo = adminSettings().inlineRelatedUpTo
+                val mc = mc()
+                val id = DefaultUriFormat.decodeFromString(mc.serializer._id().serializer, itemId)
+                for (relation in forms.reverseRelations(mc.serializer.descriptor.serialName)) {
+                    val typeName = relation.type.serializer.descriptor.serialName
+                    val collection = server.models.entries.find { it.value.serializer.descriptor.serialName == typeName }?.key
+                        ?: continue
+                    val allowed = permissions[collection]
+                    if (allowed?.read == Condition.Never) continue
+                    relatedRecords(
+                        relation as ReverseRelation<UnknownModel, UnknownId>,
+                        collection,
+                        id,
+                        inlineUpTo,
+                        canAdd = allowed?.create != Condition.Never,
+                    )
+                }
+            }
+        }
+    }
+
+    /** The record's form, with Cancel (discards) and Save (back to reading once saved). */
+    private fun ViewWriter.editor(forms: FormModule, mc: ModelCache<UnknownModel, UnknownId>, item: ValidatedDraft<UnknownModel>) = col {
+        val submitAttempted = context.submitAttempted
+        with(forms) { fields(item, defaultFields(mc.serializer)) }
+        shownWhen { submitAttempted() && item.issues().isNotEmpty() }.themed(ErrorSemantic).text {
+            ::content { item.issues().joinToString("\n") { it.description } }
+        }
+        atEnd.rowWrapping {
+            button {
+                text("Cancel")
+                onClick {
+                    item.cancel()
+                    submitAttempted.value = false
+                    editing.value = false
+                }
+            }
+            shownWhen { item.published()._id != item()._id }.danger.button {
+                text("Re-create and Delete")
+                onClick {
+                    submitAttempted.value = true
+                    if (item.issues.awaitOnce().isNotEmpty()) return@onClick
+                    confirmDanger("Re-create and Delete", "Are you sure you want to recreate this item with a new ID and then delete the old one?  This DOES COUNT as a creation followed by a deletion.") {
+                        val actualId = DefaultUriFormat.decodeFromString(mc.serializer._id().serializer, itemId)
+                        val newId = mc.insert(item())._id
+                        mc.ref(actualId).delete()
+                        item.cancel()
+                        context.toast("Your changes have been saved")
+                        pageNavigator.replace(DetailAdminPage(collectionName, DefaultUriFormat.encodeToString(mc.serializer._id().serializer, newId)))
+                    }
+                }
+            }
+            shownWhen { item.published()._id == item()._id }.important.button {
+                text("Save")
+                onClick {
+                    submitAttempted.value = true
+                    if (item.issues.awaitOnce().isNotEmpty()) return@onClick
+                    if (item.changesMade.awaitOnce()) {
+                        item.publish()
+                        context.toast("Your changes have been saved")
+                    }
+                    submitAttempted.value = false
+                    editing.value = false
                 }
             }
         }
@@ -311,7 +314,7 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page {
                     }
                 }
                 when {
-                    count == 0 -> padded.row {
+                    count == 0 -> row {
                         centered.expanding.subtext("${relation.name}: none")
                         add()
                     }
@@ -323,10 +326,11 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page {
                         val idSerializer = adminServer().models.getValue(collection).vidserializer
                         val forms = adminFormModule()
                         val referencingField = relation.field.fields.map { it.name }
+                        val type = relation.type.serializer
                         table(
-                            data = relation.type.cache().query(Query(relation.condition(id), limit = inlineUpTo)),
+                            data = relation.type.cache().query(Query(relation.condition(id), orderBy = type.naturalSort(), limit = inlineUpTo)),
                             columns = Constant(
-                                relation.type.serializer.defaultColumns()
+                                type.defaultColumns()
                                     .filter { it.fields.map { it.name } != referencingField }
                                     .map { ColumnInfo(it, forms).tableColumn(forms) }
                             ),

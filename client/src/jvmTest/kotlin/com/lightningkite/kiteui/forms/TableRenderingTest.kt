@@ -69,6 +69,23 @@ class TableRenderingTest {
     }
 
     @Test
+    fun aStatusColumnShowsItsChip() = uiTest(content = {
+        col {
+            debugName = "page"
+            table(
+                Constant(listOf(StatusTestRecord(stage = StatusTestStage.InReview, featured = true), StatusTestRecord(featured = false))),
+                Constant(listOf(StatusTestRecord.stage, StatusTestRecord.featured).map { ColumnInfo(it, module).tableColumn(module) }),
+            )
+        }
+    }) {
+        val snapshot = snapshot("page")
+        assertTextVisible("In Review", "page")
+        assertTextVisible("Draft", "page")
+        assertEquals(1, Regex("\"Featured\"").findAll(snapshot).count() - 1, "the header, and a chip only where it's true:\n$snapshot")
+        assertFalse(snapshot.contains("false") || snapshot.contains("true"), snapshot)
+    }
+
+    @Test
     fun removingAColumn() = uiTest(content = { table(racers) }) {
         click(buttons()[1])
         waitFor(description = "the club column to be removed") { columns.value.map { it.path } == listOf(FieldsTestRacer.name) }

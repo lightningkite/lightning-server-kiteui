@@ -5,10 +5,10 @@ package com.lightningkite.kiteui.forms
  *
  * Call this to get a fully-functional form module with renderers for:
  * - Primitives: Boolean, Int, Long, Double, String
- * - Date/Time: Instant, LocalDateTime, LocalDate, LocalTime, TimeZone
+ * - Date/Time: Instant, LocalDateTime, LocalDate, LocalTime, TimeZone, LocalDateRange, ClosedLocalDateRange
  * - Special types: UUID, EmailAddress, PhoneNumber, GeoCoordinate
  * - Enums: Any enum type
- * - Nullable: Generic wrapper for T? types
+ * - Nullable: Generic wrapper for T? types; a nullable data class as an "Add …" button or a section with "Remove"
  * - Collections: List<T>, Set<T>, Map<K, V>
  * - EnumSets: Set<EnumType> rendered as checkboxes
  * - Objects: Data classes with field-by-field rendering
@@ -26,6 +26,7 @@ public fun FormModule.defaults() {
     // Specific type renderers (higher priority)
     registerPrimitives()
     registerDateTimes()
+    registerDateRanges()
     registerSpecialTypes()
     registerServerFile()       // by Claude - file upload support
     registerSortPath()         // by Claude - SortPart<T> for sorting config
@@ -49,6 +50,7 @@ public fun FormModule.defaults() {
     registerTable()            // by Claude - table rendering for lists
     registerObject()
     registerNullable()
+    registerOptionalSection()
 
     // Alternative renderers (lower priority, selectable via switcher) - by Claude
     registerJson()             // by Claude - JSON text for any type

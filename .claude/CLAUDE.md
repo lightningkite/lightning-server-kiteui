@@ -73,6 +73,9 @@ The core of the library is a pluggable **form rendering system** in `client/.../
 - **Validation**: each edited field reports issues on its own `MutableValidated` node: `FormModule.validators` (annotation rules), the permissions' `limitedTo`, and text an editor can't read. They show under the field once KiteUI's `context.submitAttempted` is `true`. A screen sets `context.submitAttempted = Signal(false)` at its top; on Save it sets it to `true` and sends nothing while `record.issues()` isn't empty. A plain `MutableReactive` shows no issues.
 - **`DataClassRenderer`** renders a data class as its `defaultFields`, so `form(module, serializer, value)` gives the whole generated form.
 - **Reverse relations** (`ReverseRelation.kt`): `module.reverseRelations(typeName)` finds every field, on the types in `FormModule.types`, that references `typeName` (field or typed-ID `@References`, nullable, or list/set elements), named by `@Reverse` or derived; `relation.condition(id)` matches the records pointing at `id`. Set `types` alongside `typeInfo`.
+- **Status chips** (`StatusChips.kt`): `statusChips(on, serializer)` shows a chip per `@Status` field with something to say (an enum's value; the field's name for a true Boolean or a set nullable); table cells of `@Status` columns show the same chip.
+- **Absent values**: a nullable data class edits as "Add …" / a section with "Remove" (`OptionalSectionRenderer`; `NullableRenderer`'s checkbox is the alternative). Read-only labeled values that are null or empty read "Not set", in `labeledViewWithSwitcher`, so renderers needn't handle it.
+- **Editors that can't always build a value** (dates, IDs, `LocalDateRange` with its end before its start) edit a buffer through `lensWithBuffer` and report an issue rather than writing or throwing.
 
 ### ModelCache - Live Data Management
 
@@ -113,6 +116,7 @@ Schema-driven auto-generated admin interface:
 - **ExternalLightningServer**: Bridges server schema to client-side `ModelCache` instances
 - **Collection Screens**: Auto-generated CRUD with filtering, sorting, bulk import/export (CSV), customizable columns
 - **Permissions-Aware**: Respects `ModelPermissions` from server
+- **Record page** (`DetailAdminScreen.kt`): opens read-only with a header (model, ID with copy, title, status chips, Edit / Actions / Delete); Edit (or `?edit=true`) shows the form with Cancel and Save. The page is `CanBlockBack`, asking before leaving unsaved changes; its draft is made per render because browser back re-renders the same page object.
 - **Related records and actions**: a record's page shows `reverseRelations` below the form (inline table up to `AdminSettings.inlineRelatedUpTo`, else a counted link) with "Add" in a dialog, and offers as actions the endpoints that take the model's typed ID as a route parameter or body (`detectItemActions`; untyped IDs fall back to name/path scoring)
 - **Real-time**: Built on `ModelCache` for live data updates
 

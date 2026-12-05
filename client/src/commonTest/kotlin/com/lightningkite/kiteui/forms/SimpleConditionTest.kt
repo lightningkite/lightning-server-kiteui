@@ -1,6 +1,8 @@
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.services.data.EmailAddress
+import com.lightningkite.services.data.endInclusive
+import com.lightningkite.services.data.start
 import com.lightningkite.services.data.Index
 import com.lightningkite.services.data.Queryable
 import com.lightningkite.services.data.toEmailAddress
@@ -196,5 +198,22 @@ class SimpleConditionTest {
         assertTrue(FilterTestRecord.address.notNull.city in paths, paths.toString())
         assertTrue(FilterTestRecord.home !in paths,"a non-null object has no operators of its own: $paths")
         assertTrue(paths.none { it.fields.size == 2 && it.fields.first() == FilterTestRecord.email }, "a value class isn't opened up: $paths")
+    }
+
+    @Test
+    fun aDateRangeIsFilteredByItsEnds() {
+        val type = StatusTestRecord.serializer() as KSerializer<Any?>
+        val paths: List<Optic<*, *>> = filterablePaths(type)
+        assertTrue(StatusTestRecord.employed.start in paths, paths.toString())
+        assertTrue(StatusTestRecord.employed.endInclusive in paths, paths.toString())
+        assertTrue(StatusTestRecord.season.endInclusive in paths, paths.toString())
+        assertTrue(StatusTestRecord.employed !in paths && StatusTestRecord.season !in paths, "a range has no operator of its own: $paths")
+        for (path in paths.filter { it.fields.first().name in setOf("employed", "season", "trial") }) {
+            path as Optic<Any?, Any?>
+            for (operator in path.serializer.filterOperators()) {
+                val row = FilterRow(path, operator, path.defaultValue(operator))
+                assertEquals(row, row.toCondition().toFilterRow(type), "$path $operator")
+            }
+        }
     }
 }

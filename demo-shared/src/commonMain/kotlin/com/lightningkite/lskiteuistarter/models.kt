@@ -7,6 +7,7 @@ import com.lightningkite.services.database.TypedId
 import kotlin.jvm.JvmInline
 import com.lightningkite.services.files.ServerFile
 import kotlinx.datetime.*
+import com.lightningkite.services.data.LocalDateRange  // not kotlinx.datetime's
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -172,6 +173,8 @@ data class StaffMember(
     val badge: String = "",
     val salary: Int = 0,
     @References(User::class) val user: Uuid? = null,
+    val employed: LocalDateRange = LocalDateRange(Clock.System.todayIn(TimeZone.currentSystemDefault())),
+    @Status val terminatedAt: Instant? = null,
 ) : HasId<StaffMember.ID> {
     @Serializable
     @JvmInline
