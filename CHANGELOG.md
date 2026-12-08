@@ -71,6 +71,9 @@
 - Admin: related-record "none" lines line up with the cards' contents.
 - Demo: `StaffMember.employed` is `@Status`.
 - Admin: **fixed a console error (`$: null`) while permissions load.** The form module's permissions threw instead of waiting for them, which also rebuilt the form module, and every open form, once they arrived. They now wait.
+- **A type's permissions that fail in any way leave its fields read-only with one warning naming the type**, including a `TypeInfo.permissions` that throws a `Throwable` other than an `Exception` (such as `ReactiveLoading`) or times out inside itself; these used to leave the fields loading forever without a word. The load being cancelled is not a failure.
+- Admin: an item action's dialog and Create wait for the admin's server, form module and the new record's issues to load, instead of failing while they load.
+- `renderTable`'s `extraColumns` and `ColumnInfo.tableColumn` follow KiteUI's `TableColumn`, whose header, footer and cells are view slots that can align their content.
 
 ### Networking
 

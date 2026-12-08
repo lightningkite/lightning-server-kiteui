@@ -38,7 +38,8 @@ import kotlinx.serialization.InternalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.modules.EmptySerializersModule
 import kotlinx.serialization.modules.SerializersModule
-import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * Central registry for type renderers.
@@ -316,9 +317,11 @@ public class FormModule {
             AppScope.asyncReactive {
                 try {
                     Result.success(info.permissions())
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
+                } catch (e: Throwable) {
+                    // Only this load being cancelled may leave the result unset.  Anything else the lambda throws, even
+                    // a Throwable like ReactiveLoading or a CancellationException of its own like a timeout, is a
+                    // failure; let through, it would leave the permissions loading forever, silently.
+                    currentCoroutineContext().ensureActive()
                     println("WARN: Could not load the permissions of $typeName, so its fields are read-only. $e")
                     Result.failure(e)
                 }

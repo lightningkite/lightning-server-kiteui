@@ -20,7 +20,17 @@ import com.lightningkite.services.database.ModelPermissions
 import com.lightningkite.services.database.eq
 import com.lightningkite.services.database.optics.notNull
 import com.lightningkite.services.database.updateRestrictions
+import com.lightningkite.reactive.core.InternalReactiveApi
+import com.lightningkite.reactive.context.ReactiveLoading
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
+import java.io.ByteArrayOutputStream
+import java.io.PrintStream
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -138,6 +148,55 @@ class PermissionsRenderingTest {
         assertNull(findWithAction("Ann", "setValue"), snapshot)
         assertNull(findWithAction("Provo", "setValue"), snapshot)
         assertTrue(findClickable("Remove").isEmpty(), snapshot)
+    }
+
+    /** Runs [action], returning the lines it printed that start with WARN. */
+    private fun warningsDuring(action: () -> Unit): List<String> {
+        val previous = System.out
+        val printed = ByteArrayOutputStream()
+        System.setOut(PrintStream(printed, true))
+        try {
+            action()
+        } finally {
+            System.setOut(previous)
+        }
+        return printed.toString().lines().filter { it.startsWith("WARN") }
+    }
+
+    private fun assertPermissionsFail(permissions: suspend () -> ModelPermissions<FieldsTestRacer>) {
+        val warnings = warningsDuring {
+            uiTest(content = {
+                with(module(permissions)) { fields(racer, listOf(FieldsTestRacer.name)) }
+            }) {
+                waitForText("Your permissions couldn't be loaded")
+                assertNull(findWithAction("Ann", "setValue"), snapshot())
+            }
+        }
+        assertEquals(1, warnings.count { "permissions of ${FieldsTestRacer.serializer().descriptor.serialName}" in it }, warnings.toString())
+    }
+
+    @Test
+    @OptIn(InternalReactiveApi::class)
+    fun permissionsThrowingSomethingThatIsNotAnExceptionFail() = assertPermissionsFail { throw ReactiveLoading }
+
+    @Test
+    fun permissionsTimingOutInsideTheirOwnCodeFail() = assertPermissionsFail {
+        withTimeout(10.milliseconds) { awaitCancellation() }
+    }
+
+    @Test
+    fun cancellingThePermissionsLoadItselfIsNotAFailure() {
+        val warnings = warningsDuring {
+            uiTest(content = {
+                with(module { currentCoroutineContext().cancel(); awaitCancellation() }) { fields(racer, listOf(FieldsTestRacer.name)) }
+            }) {
+                waitFor(description = "the name to show") { snapshot().contains("Ann") }
+                delay(200)
+                assertTrue("couldn't be loaded" !in snapshot(), snapshot())
+                assertNull(findWithAction("Ann", "setValue"), snapshot())
+            }
+        }
+        assertEquals(emptyList(), warnings)
     }
 
     @Test

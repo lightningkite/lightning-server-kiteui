@@ -11,6 +11,7 @@ import com.lightningkite.kiteui.views.l2.submitAttempted
 import com.lightningkite.kiteui.views.themed
 import com.lightningkite.kiteui.models.ErrorSemantic
 import com.lightningkite.reactive.context.awaitOnce
+import com.lightningkite.reactive.lensing.validation.MutableValidated
 import com.lightningkite.reactive.lensing.validation.issues
 import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.kiteui.navigation.*
@@ -97,18 +98,24 @@ class NewItemAdminPage(val collectionName: String) : Page {
                             text("Create")
                             onClick {
                                 submitAttempted.value = true
-                                if (item.issues.awaitOnce().isNotEmpty()) return@onClick
-                                // add() throws on failure, which is shown to the user; insert()!! crashed.
-                                val created = mc.insert(item())
-                                context.toast("${mc.serializer.displayName} created")
-                                val id = UrlProperties.encodeToString(mc.serializer._id().serializer, created._id)
-                                pageNavigator.replace(DetailAdminPage(collectionName, id))
+                                create(mc, item)
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    // Outside renderContent's `reactive` on purpose: written inside it, `awaitOnce()` and `item()` are ReactiveContext's
+    // own members, which throw ReactiveLoading rather than waiting.
+    private suspend fun ViewWriter.create(mc: ModelCache<UnknownModel, UnknownId>, item: MutableValidated<UnknownModel>) {
+        if (item.issues.awaitOnce().isNotEmpty()) return
+        // add() throws on failure, which is shown to the user; insert()!! crashed.
+        val created = mc.insert(item())
+        context.toast("${mc.serializer.displayName} created")
+        val id = UrlProperties.encodeToString(mc.serializer._id().serializer, created._id)
+        pageNavigator.replace(DetailAdminPage(collectionName, id))
     }
 }
 

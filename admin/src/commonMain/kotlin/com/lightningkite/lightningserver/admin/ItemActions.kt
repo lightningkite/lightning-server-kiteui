@@ -123,13 +123,18 @@ fun ViewWriter.itemActionButtons(collectionName: String, itemId: String) {
                     onClick(action.title) {
                         // Left open, the menu stays behind the dialog and re-anchors oddly.
                         context.currentPopover?.close()
-                        itemActionDialog(collectionName, itemId, action, adminServer.await(), adminFormModule.await())
+                        openItemActionDialog(collectionName, itemId, action)
                     }
                 }
             }
         }
     }
 }
+
+// Outside itemActionButtons's `reactive` on purpose: written inside it, `await()` is ReactiveContext's deprecated member,
+// which throws ReactiveLoading rather than waiting.
+private suspend fun ViewWriter.openItemActionDialog(collectionName: String, itemId: String, itemAction: ItemAction) =
+    itemActionDialog(collectionName, itemId, itemAction, adminServer.await(), adminFormModule.await())
 
 /**
  * Describes [itemAction], collects any values it needs beyond the ID, and runs it on demand - every
