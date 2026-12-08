@@ -97,6 +97,17 @@ None at the moment.
 - Enum on/off and rename per organization (`Set<Enum>` plus a name map). (time tracker)
 - Ordered enums offered only up to the editor's own level. (usbe)
 
+### Splitting or sizing renderers
+`columnWidth` is a fact about a table cell, yet field row-fitting in `fields.kt` borrows it, which has produced silly
+layouts; and cell rendering, cell editing and export all sit on the full-size `Renderer`. Two shapes were discussed.
+Nothing is built; to be revisited.
+- **Two interfaces and two registries:** a full-size `Renderer` (form, view, its own field width) and a `CellRenderer`
+  (cell view, compact editor, column width, export). A type with no cell renderer shows its full view behind a menu
+  button or dialog, as now.
+- **One interface whose renderers declare a size** (compact or full), fields preferring full and cells preferring
+  compact. The owner's verdict: size-based picking could often pick the wrong thing, and there is no describable
+  algorithm for the right pick; too big a hop for now.
+
 ### Small touches
 - Copy buttons on tokens and links, and on IDs elsewhere than a record's header. (human-relay, usbe)
 - Initials avatar when a person has no image. (instaclub, time tracker)

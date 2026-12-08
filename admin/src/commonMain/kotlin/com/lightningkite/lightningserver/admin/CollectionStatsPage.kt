@@ -31,9 +31,6 @@ import com.lightningkite.kiteui.forms.Annotations
 import com.lightningkite.kiteui.forms.RenderContext
 import com.lightningkite.kiteui.forms.readSerializer
 import com.lightningkite.kiteui.forms.parts
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.nullable
 import kotlin.math.roundToInt
@@ -251,16 +248,9 @@ class CollectionStatsPage(val collectionName: String) : Page {
     /** Each of the server's groups with its key read back and labelled as an export would word it: a reference by its title, an enum by its display name. */
     private suspend fun <V> labelled(forms: FormModule, groupBy: Optic<UnknownModel, Any?>, byKey: Map<String, V>): List<Group<V>> {
         val context = RenderContext(groupBy.readSerializer, groupBy.properties.last().serializableAnnotations)
-        val renderer = forms.select(context)
-        // Concurrent, so reference titles are looked up together.
-        return coroutineScope {
-            byKey.map { (key, value) ->
-                async {
-                    val parsed = parseKey(key, groupBy.readSerializer)
-                    Group(parsed, renderer.exportText(context, parsed, forms).ifBlank { "Not set" }, value)
-                }
-            }.awaitAll()
-        }
+        val keys = byKey.keys.map { parseKey(it, groupBy.readSerializer) }
+        val labels = forms.select(context).exportTexts(context, keys, forms)
+        return byKey.values.mapIndexed { index, value -> Group(keys[index], labels[index].ifBlank { "Not set" }, value) }
     }
 
     /** The list of the records in the group [key] of [groupBy], within [condition]. */

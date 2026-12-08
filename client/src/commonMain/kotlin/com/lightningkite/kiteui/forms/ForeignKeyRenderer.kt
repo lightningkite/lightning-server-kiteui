@@ -239,18 +239,26 @@ public object ForeignKeyRenderer : Renderer<Any?> {
     }
 
     @Suppress("UNCHECKED_CAST")
-    override suspend fun exportText(context: RenderContext<Any?>, value: Any?, module: FormModule): String {
-        val id = value as? Comparable<Comparable<*>> ?: return ""
-        val typeName = (context.getReferencesAnno()!!.values["references"] as SerializableAnnotationValue.ClassValue).fqn
+    override suspend fun exportTexts(context: RenderContext<Any?>, values: List<Any?>, module: FormModule): List<String> {
+        val typeName = referencedTypeName(context)!!
         val typeInfo = module.typeInfo(typeName)!! as TypeInfo<HasId<Comparable<Comparable<*>>>, Comparable<Comparable<*>>>
-        return try {
-            typeInfo.renderToString(id)
+        val ids = values.filterNotNull().distinct() as List<Comparable<Comparable<*>>>
+        val titles = try {
+            // Not renderToString, which looks records up one at a time.  The uncached endpoint, because the cache's
+            // query answers at once with only the rows it already holds.  Chunked so no request names too many IDs.
+            ids.chunked(500).flatMap { chunk ->
+                typeInfo.cache().uncached.query(
+                    Query(Condition.OnField(typeInfo.serializer._id(), Condition.Inside(chunk.toSet())), limit = chunk.size)
+                )
+            }.associate { it._id to typeInfo.serializer.titleOf(it) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            println("WARN: Could not look up the title of $typeName $id, so it exports as its ID. $e")
-            id.toString()
+            println("WARN: Could not look up the titles of $typeName, so they export as IDs. $e")
+            return values.map { it?.toString() ?: "" }
         }
+        // "?" for a record that no longer exists or can't be read, as the admin's reference cell shows it.
+        return values.map { if (it == null) "" else titles[it] ?: "?" }
     }
 
     override fun columnWidth(context: RenderContext<Any?>, module: FormModule): Double = 16.0

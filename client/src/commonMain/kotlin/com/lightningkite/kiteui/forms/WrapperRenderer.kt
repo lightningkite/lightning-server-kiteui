@@ -80,10 +80,10 @@ public object WrapperRenderer : Renderer<Any> {
     }
 
     @Suppress("UNCHECKED_CAST")
-    override suspend fun exportText(context: RenderContext<Any>, value: Any, module: FormModule): String {
+    override suspend fun exportTexts(context: RenderContext<Any>, values: List<Any>, module: FormModule): List<String> {
         val wrapper = context.serializer as WrappingSerializer<Any, Any?>
         val innerContext = RenderContext(wrapper.getDeferred() as KSerializer<Any?>, context.fieldAnnotations)
-        return module.select(innerContext).exportText(innerContext, wrapper.inner(value), module)
+        return module.select(innerContext).exportTexts(innerContext, values.map { wrapper.inner(it) }, module)
     }
 
     @Suppress("UNCHECKED_CAST")

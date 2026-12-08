@@ -67,8 +67,8 @@ public class EnumRendererInstance<T>(serializer: KSerializer<T>) : Renderer<T> {
     }
 
     override fun cellForm(context: RenderContext<T>, value: MutableReactive<T>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-    override suspend fun exportText(context: RenderContext<T>, value: T, module: FormModule): String =
-        if (value == null) "" else toDisplayName(value)
+    override suspend fun exportTexts(context: RenderContext<T>, values: List<T>, module: FormModule): List<String> =
+        values.map { if (it == null) "" else toDisplayName(it) }
     override fun columnWidth(context: RenderContext<T>, module: FormModule): Double = 15.0
 }
 
@@ -100,8 +100,8 @@ public object EnumRenderer : Renderer<Any> {
     }
 
     override fun cellForm(context: RenderContext<Any>, value: MutableReactive<Any>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-    override suspend fun exportText(context: RenderContext<Any>, value: Any, module: FormModule): String =
-        getInstance(context.serializer).exportText(context, value, module)
+    override suspend fun exportTexts(context: RenderContext<Any>, values: List<Any>, module: FormModule): List<String> =
+        getInstance(context.serializer).exportTexts(context, values, module)
     override fun columnWidth(context: RenderContext<Any>, module: FormModule): Double = 15.0
 }
 

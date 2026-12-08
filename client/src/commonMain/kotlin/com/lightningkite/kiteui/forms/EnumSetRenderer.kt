@@ -99,8 +99,8 @@ public object EnumSetRenderer : Renderer<Set<Any?>> {
 
     override fun columnWidth(context: RenderContext<Set<Any?>>, module: FormModule): Double = 15.0
 
-    override suspend fun exportText(context: RenderContext<Set<Any?>>, value: Set<Any?>, module: FormModule): String =
-        context.exportElements(value, module)
+    override suspend fun exportTexts(context: RenderContext<Set<Any?>>, values: List<Set<Any?>>, module: FormModule): List<String> =
+        context.exportElements(values, module)
 
     private fun toDisplayName(value: Any?, serializer: KSerializer<*>): String {
         return if (value == null) "N/A"

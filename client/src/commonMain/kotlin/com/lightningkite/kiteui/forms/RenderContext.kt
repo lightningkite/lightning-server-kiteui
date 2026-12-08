@@ -68,12 +68,12 @@ public data class RenderContext<T>(
 internal fun RenderContext<*>.elementContext(elementSerializer: KSerializer<Any?>): RenderContext<Any?> =
     RenderContext(elementSerializer, fieldAnnotations.filter { it.fqn == Annotations.References || it.fqn == Annotations.MultipleReferences })
 
-/** A collection as its elements' [Renderer.exportText]s, joined with "; ". */
+/** Each collection as its elements' texts joined with "; ", from one [Renderer.exportTexts] call for every row's elements. */
 @Suppress("UNCHECKED_CAST")
-internal suspend fun RenderContext<*>.exportElements(values: Collection<Any?>, module: FormModule): String {
+internal suspend fun RenderContext<*>.exportElements(values: List<Collection<Any?>>, module: FormModule): List<String> {
     val element = elementContext(serializer.listElement() as KSerializer<Any?>)
-    val renderer = module.select(element)
-    return values.map { renderer.exportText(element, it, module) }.joinToString("; ")
+    val texts = module.select(element).exportTexts(element, values.flatten(), module).iterator()
+    return values.map { row -> row.joinToString("; ") { texts.next() } }
 }
 
 public class FieldLocation<R>(public val record: Reactive<R>, public val path: Optic<R, *>)

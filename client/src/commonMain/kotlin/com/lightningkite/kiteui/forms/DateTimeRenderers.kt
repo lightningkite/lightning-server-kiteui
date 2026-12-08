@@ -25,8 +25,8 @@ internal val exportTimeFormat = LocalTime.Format { hour(); char(':'); minute() }
 
 public object InstantRenderer : Renderer<Instant> {
     override val name: String = "Date & Time"
-    override suspend fun exportText(context: RenderContext<Instant>, value: Instant, module: FormModule): String =
-        exportDateTimeFormat.format(value.toLocalDateTime(TimeZone.currentSystemDefault()))
+    override suspend fun exportTexts(context: RenderContext<Instant>, values: List<Instant>, module: FormModule): List<String> =
+        values.map { exportDateTimeFormat.format(it.toLocalDateTime(TimeZone.currentSystemDefault())) }
     override fun form(
         context: RenderContext<Instant>,
         value: MutableReactive<Instant>,
@@ -71,8 +71,8 @@ public object InstantRenderer : Renderer<Instant> {
 
 public object NullableInstantRenderer : Renderer<Instant?> {
     override val name: String = "Date & Time"
-    override suspend fun exportText(context: RenderContext<Instant?>, value: Instant?, module: FormModule): String =
-        value?.let { exportDateTimeFormat.format(it.toLocalDateTime(TimeZone.currentSystemDefault())) } ?: ""
+    override suspend fun exportTexts(context: RenderContext<Instant?>, values: List<Instant?>, module: FormModule): List<String> =
+        values.map { value -> value?.let { exportDateTimeFormat.format(it.toLocalDateTime(TimeZone.currentSystemDefault())) } ?: "" }
     override fun form(
         context: RenderContext<Instant?>,
         value: MutableReactive<Instant?>,
@@ -119,8 +119,8 @@ public object NullableInstantRenderer : Renderer<Instant?> {
 
 public object LocalDateTimeRenderer : Renderer<LocalDateTime> {
     override val name: String = "Date & Time"
-    override suspend fun exportText(context: RenderContext<LocalDateTime>, value: LocalDateTime, module: FormModule): String =
-        exportDateTimeFormat.format(value)
+    override suspend fun exportTexts(context: RenderContext<LocalDateTime>, values: List<LocalDateTime>, module: FormModule): List<String> =
+        values.map { exportDateTimeFormat.format(it) }
     override fun form(
         context: RenderContext<LocalDateTime>,
         value: MutableReactive<LocalDateTime>,
@@ -158,8 +158,8 @@ public object LocalDateTimeRenderer : Renderer<LocalDateTime> {
 
 public object NullableLocalDateTimeRenderer : Renderer<LocalDateTime?> {
     override val name: String = "Date & Time"
-    override suspend fun exportText(context: RenderContext<LocalDateTime?>, value: LocalDateTime?, module: FormModule): String =
-        value?.let { exportDateTimeFormat.format(it) } ?: ""
+    override suspend fun exportTexts(context: RenderContext<LocalDateTime?>, values: List<LocalDateTime?>, module: FormModule): List<String> =
+        values.map { value -> value?.let { exportDateTimeFormat.format(it) } ?: "" }
     override fun form(
         context: RenderContext<LocalDateTime?>,
         value: MutableReactive<LocalDateTime?>,
@@ -267,8 +267,8 @@ public object NullableLocalDateRenderer : Renderer<LocalDate?> {
 
 public object LocalTimeRenderer : Renderer<LocalTime> {
     override val name: String = "Time"
-    override suspend fun exportText(context: RenderContext<LocalTime>, value: LocalTime, module: FormModule): String =
-        exportTimeFormat.format(value)
+    override suspend fun exportTexts(context: RenderContext<LocalTime>, values: List<LocalTime>, module: FormModule): List<String> =
+        values.map { exportTimeFormat.format(it) }
     override fun form(
         context: RenderContext<LocalTime>,
         value: MutableReactive<LocalTime>,
@@ -306,8 +306,8 @@ public object LocalTimeRenderer : Renderer<LocalTime> {
 
 public object NullableLocalTimeRenderer : Renderer<LocalTime?> {
     override val name: String = "Time"
-    override suspend fun exportText(context: RenderContext<LocalTime?>, value: LocalTime?, module: FormModule): String =
-        value?.let { exportTimeFormat.format(it) } ?: ""
+    override suspend fun exportTexts(context: RenderContext<LocalTime?>, values: List<LocalTime?>, module: FormModule): List<String> =
+        values.map { value -> value?.let { exportTimeFormat.format(it) } ?: "" }
     override fun form(
         context: RenderContext<LocalTime?>,
         value: MutableReactive<LocalTime?>,

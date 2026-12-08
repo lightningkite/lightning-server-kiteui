@@ -234,6 +234,10 @@ public fun <T> KSerializer<T>.defaultTitleFields(): List<Optic<T, *>> {
     return listOfNotNull(fields.find { !it.isAnId() } ?: fields.firstOrNull())
 }
 
+/** What a record is called: its [defaultTitleFields] joined with spaces. */
+public fun <T> KSerializer<T>.titleOf(item: T): String =
+    defaultTitleFields().joinToString(" ") { it.get(item).toString() }
+
 private val titleFieldNames = listOf("name", "title", "subject", "label", "email", "slug", "key")
 
 private fun Field<*, *>.isAnId(): Boolean {

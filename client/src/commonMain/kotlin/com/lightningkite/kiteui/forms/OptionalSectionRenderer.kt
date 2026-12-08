@@ -129,8 +129,8 @@ public object OptionalSectionRenderer : Renderer<Any?> {
 
     override fun columnWidth(context: RenderContext<Any?>, module: FormModule): Double? = NullableRenderer.columnWidth(context, module)
 
-    override suspend fun exportText(context: RenderContext<Any?>, value: Any?, module: FormModule): String =
-        NullableRenderer.exportText(context, value, module)
+    override suspend fun exportTexts(context: RenderContext<Any?>, values: List<Any?>, module: FormModule): List<String> =
+        NullableRenderer.exportTexts(context, values, module)
 }
 
 /** The quiet placeholder a read-only view shows for a value that isn't there. */

@@ -1,8 +1,14 @@
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.kiteui.views.ElementWriter
+import com.lightningkite.lightningserver.db.ClientModelRestEndpointsMock
+import com.lightningkite.lightningserver.db.ModelCache
 import com.lightningkite.lightningserver.db.runTest2
+import com.lightningkite.reactive.core.MutableReactive
+import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.services.data.ClosedLocalDateRange
 import com.lightningkite.services.data.DisplayName
+import com.lightningkite.services.data.MultipleReferences
 import com.lightningkite.services.data.OngoingLocalDateRange
 import com.lightningkite.services.data.Queryable
 import com.lightningkite.services.data.References
@@ -12,10 +18,13 @@ import com.lightningkite.services.database.HasId
 import com.lightningkite.services.database.Mask
 import com.lightningkite.services.database.Modification
 import com.lightningkite.services.database.ModelPermissions
+import com.lightningkite.services.database.Query
 import com.lightningkite.services.database.eq
 import com.lightningkite.services.database.optics.AnyOptic
 import com.lightningkite.services.database.optics.Optic
 import com.lightningkite.services.files.ServerFile
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -25,6 +34,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.serializer
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.time.Duration
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -36,6 +47,7 @@ data class ExportTestRacer(
     override val _id: Uuid = Uuid.random(),
     val name: String = "",
     @References(FkTestUser::class) val club: Uuid? = null,
+    @MultipleReferences(FkTestUser::class) val pacers: List<Uuid> = listOf(),
     val status: ExportTestStatus = ExportTestStatus.Registered,
     val paid: Boolean = false,
     val fee: Cents = Cents(0),
@@ -52,9 +64,33 @@ data class ExportTestRacer(
     val bib: Int = 0,
 ) : HasId<Uuid>
 
+/** Records every column of text it is asked to export, and exports each value as its own toString. */
+class CountingRenderer : Renderer<Any?> {
+    override val name: String = "Counting"
+    val calls = mutableListOf<List<Any?>>()
+    override fun priority(context: RenderContext<Any?>, module: FormModule): Float = 100f
+    override fun form(context: RenderContext<Any?>, value: MutableReactive<Any?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {}
+    override fun view(context: RenderContext<Any?>, value: Reactive<Any?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {}
+    override suspend fun exportTexts(context: RenderContext<Any?>, values: List<Any?>, module: FormModule): List<String> {
+        calls += values
+        return values.map { it.toString() }
+    }
+}
+
 class ExportTest {
     private val striders = FkTestUser(name = "Striders")
-    private val lookups = mutableListOf<Uuid>()
+    private val harriers = FkTestUser(name = "Harriers")
+    private val lookups = mutableListOf<Query<FkTestUser>>()
+    private val users = object : ClientModelRestEndpointsMock<FkTestUser, Uuid>(CoroutineScope(Job()), delayAmount = Duration.ZERO) {
+        override suspend fun query(input: Query<FkTestUser>): List<FkTestUser> {
+            lookups += input
+            return super.query(input)
+        }
+    }.apply {
+        data[striders._id] = striders
+        data[harriers._id] = harriers
+    }
+    private val userCache = ModelCache(users, FkTestUser.serializer(), scope = CoroutineScope(Job()))
     private var permissions = ModelPermissions.allowAll<ExportTestRacer>()
 
     private val module = FormModule().apply {
@@ -62,12 +98,9 @@ class ExportTest {
         types = listOf(
             TypeInfo(
                 FkTestUser.serializer(),
-                cache = { error("cache not exercised") },
+                cache = { userCache },
                 page = { null },
-                renderToString = { id ->
-                    lookups += id
-                    if (id == striders._id) striders.name else error("no such user")
-                },
+                renderToString = { error("an export must not look titles up one at a time") },
             ),
             TypeInfo(
                 ExportTestRacer.serializer(),
@@ -82,7 +115,7 @@ class ExportTest {
     @Suppress("UNCHECKED_CAST")
     private suspend fun exportOf(path: AnyOptic<ExportTestRacer>, racer: ExportTestRacer): String {
         val column = ColumnInfo(path, module)
-        return column.renderer(module).exportText(column.ctx, (path as Optic<ExportTestRacer, Any?>).get(racer), module)
+        return column.renderer(module).exportTexts(column.ctx, listOf((path as Optic<ExportTestRacer, Any?>).get(racer)), module).single()
     }
 
     @Test
@@ -92,9 +125,20 @@ class ExportTest {
     }
 
     @Test
+    fun referenceToAMissingRecordIsAQuestionMark() = runTest2 {
+        assertEquals("?", exportOf(ExportTestRacer.club, ExportTestRacer(club = Uuid.random())))
+    }
+
+    @Test
     fun referenceThatCantBeLookedUpIsItsId() = runTest2 {
-        val unknown = Uuid.random()
-        assertEquals(unknown.toString(), exportOf(ExportTestRacer.club, ExportTestRacer(club = unknown)))
+        users.connectivityFailure = true
+        val csv = exportCsv(
+            module,
+            listOf(ExportTestRacer(club = striders._id), ExportTestRacer(club = null), ExportTestRacer(club = harriers._id)),
+            listOf(ColumnInfo(ExportTestRacer.club, module)),
+        )
+        assertEquals("Club\n${striders._id}\n\n${harriers._id}\n", csv)
+        assertEquals(1, lookups.size)
     }
 
     @Test
@@ -130,7 +174,7 @@ class ExportTest {
     @Test
     fun instantIsInTheLocalTimeZone() = runTest2 {
         val instant = LocalDateTime(2026, 12, 4, 17, 10).toInstant(TimeZone.currentSystemDefault())
-        assertEquals("2026-12-04 17:10", InstantRenderer.exportText(RenderContext(serializer<Instant>()), instant, module))
+        assertEquals(listOf("2026-12-04 17:10"), InstantRenderer.exportTexts(RenderContext(serializer<Instant>()), listOf(instant), module))
     }
 
     @Test
@@ -190,9 +234,39 @@ class ExportTest {
     }
 
     @Test
-    fun csvLooksUpEachReferenceOnce() = runTest2 {
-        exportCsv(module, List(5) { ExportTestRacer(name = "R$it", club = striders._id) }, columns)
-        assertEquals(listOf(striders._id), lookups)
+    fun csvLooksUpAThousandRowsOfReferencesInOneRequestPerColumn() = runTest2 {
+        val racers = List(1000) {
+            ExportTestRacer(
+                club = if (it % 3 == 0) null else if (it % 2 == 0) striders._id else harriers._id,
+                pacers = listOf(harriers._id, striders._id).take(it % 3),
+            )
+        }
+        val csv = exportCsv(
+            module,
+            racers,
+            listOf(
+                ColumnInfo(ExportTestRacer.club, module),
+                ColumnInfo(ExportTestRacer.club, NullableRenderer),
+                ColumnInfo(ExportTestRacer.pacers, module),
+            ),
+        )
+        assertEquals(3, lookups.size, "one request per reference column")
+        val expected = racers.joinToString("") { racer ->
+            val club = when (racer.club) { null -> ""; striders._id -> "Striders"; else -> "Harriers" }
+            val pacers = racer.pacers.joinToString("; ") { if (it == striders._id) "Striders" else "Harriers" }
+            "$club,$club,$pacers\n"
+        }
+        assertEquals("Club,Club,Pacers\n$expected", csv)
+    }
+
+    @Test
+    fun csvAsksEachColumnsRendererOnceWithItsValuesInOrder() = runTest2 {
+        val counting = CountingRenderer()
+        val module = module.copy().apply { register(Selector(type = "kotlin.String"), counting) }
+        val racers = List(1000) { ExportTestRacer(name = "R$it", notes = "N$it") }
+        val csv = exportCsv(module, racers, listOf(ExportTestRacer.name, ExportTestRacer.notes).map { ColumnInfo(it, module) })
+        assertEquals<List<List<Any?>>>(listOf(racers.map { it.name }, racers.map { it.notes }), counting.calls)
+        assertEquals("Name,Notes\n" + racers.joinToString("") { "${it.name},${it.notes}\n" }, csv)
     }
 
     @Test
@@ -202,10 +276,22 @@ class ExportTest {
         )
         val csv = exportCsv(
             module,
-            listOf(ExportTestRacer(name = "Ann", notes = "visible"), ExportTestRacer(name = "Cy", notes = "placeholder")),
+            listOf(ExportTestRacer(name = "Ann", notes = "visible"), ExportTestRacer(name = "Cy", notes = "placeholder"), ExportTestRacer(name = "Ann", notes = "also")),
             columns,
         )
-        assertEquals("Name,Club,Status,Notes\nAnn,,Registered,visible\nCy,,Registered,\n", csv)
+        assertEquals("Name,Club,Status,Notes\nAnn,,Registered,visible\nCy,,Registered,\nAnn,,Registered,also\n", csv)
+    }
+
+    @Test
+    fun aMaskedValueNeverReachesTheRenderer() = runTest2 {
+        permissions = ModelPermissions.allowAll<ExportTestRacer>().copy(
+            readMask = Mask(listOf(Condition<ExportTestRacer> { it.name eq "Ann" } to Modification<ExportTestRacer> { it.notes assign "" }))
+        )
+        val counting = CountingRenderer()
+        val module = module.copy().apply { register(Selector(type = "kotlin.String"), counting) }
+        exportCsv(module, listOf(ExportTestRacer(name = "Ann", notes = "visible"), ExportTestRacer(name = "Cy", notes = "placeholder")), listOf(ColumnInfo(ExportTestRacer.notes, module)))
+        assertEquals(listOf(listOf<Any?>("visible")), counting.calls)
+        assertFalse(counting.calls.flatten().any { it == "placeholder" })
     }
 
     @Test

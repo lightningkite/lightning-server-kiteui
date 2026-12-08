@@ -264,13 +264,15 @@ internal suspend fun FormModule.chipText(part: Condition<*>): String {
     val valueType = (field.serializer.nullElement() ?: field.serializer) as KSerializer<Any?>
     val context = RenderContext(valueType, field.serializableAnnotations)
     val me = signedIn()?.takeIf { it.typeName == ForeignKeyRenderer.referencedTypeName(context) }
-    suspend fun text(value: Any?) = if (me != null && value == me.id) "me" else select(context).exportText(context, value, this)
+    suspend fun texts(values: Collection<Any?>): String =
+        values.zip(select(context).exportTexts(context, values.toList(), this)) { value, text -> if (me != null && value == me.id) "me" else text }
+            .joinToString(" or ")
     val name = path.joinToString(" ") { it.displayName.lowercase() }
     return when (rest) {
-        is Condition.Equal<*> -> rest.value?.let { "$name is ${text(it)}" } ?: "$name is not set"
-        is Condition.NotEqual<*> -> rest.value?.let { "$name isn't ${text(it)}" } ?: "$name is set"
-        is Condition.Inside<*> -> "$name is " + rest.values.map { text(it) }.joinToString(" or ")
-        is Condition.NotInside<*> -> "$name isn't " + rest.values.map { text(it) }.joinToString(" or ")
+        is Condition.Equal<*> -> rest.value?.let { "$name is ${texts(listOf(it))}" } ?: "$name is not set"
+        is Condition.NotEqual<*> -> rest.value?.let { "$name isn't ${texts(listOf(it))}" } ?: "$name is set"
+        is Condition.Inside<*> -> "$name is " + texts(rest.values)
+        is Condition.NotInside<*> -> "$name isn't " + texts(rest.values)
         else -> part.friendly()
     }
 }

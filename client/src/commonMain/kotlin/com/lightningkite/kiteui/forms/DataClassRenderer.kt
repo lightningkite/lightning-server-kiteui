@@ -80,13 +80,14 @@ public object DataClassRenderer : Renderer<Any> {
         }
     }
 
-    override suspend fun exportText(context: RenderContext<Any>, value: Any, module: FormModule): String {
+    override suspend fun exportTexts(context: RenderContext<Any>, values: List<Any>, module: FormModule): List<String> {
         val titles = context.serializer.defaultTitleFields()
-        if (titles.isEmpty()) return value.toString()
-        return titles.map { path ->
+        if (titles.isEmpty()) return values.map { it.toString() }
+        val textsByTitle = titles.map { path ->
             val titleContext = titleContext(context, path)
-            module.select(titleContext).exportText(titleContext, path.get(value), module)
-        }.joinToString(" ")
+            module.select(titleContext).exportTexts(titleContext, values.map { path.get(it) }, module)
+        }
+        return values.indices.map { row -> textsByTitle.joinToString(" ") { it[row] } }
     }
 
     private fun titleContext(context: RenderContext<Any>, path: Optic<Any, *>): RenderContext<Any?> =

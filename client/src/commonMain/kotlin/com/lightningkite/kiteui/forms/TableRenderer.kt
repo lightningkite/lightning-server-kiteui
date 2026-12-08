@@ -27,9 +27,6 @@ import com.lightningkite.reactive.extensions.contains
 import com.lightningkite.reactive.extensions.withWrite
 import com.lightningkite.services.database.*
 import com.lightningkite.kotlinx.serialization.csv.appendCsvRows
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
@@ -96,8 +93,8 @@ public object TableRenderer : Renderer<List<Any?>> {
 
     override fun columnWidth(context: RenderContext<List<Any?>>, module: FormModule): Double = 10.0
 
-    override suspend fun exportText(context: RenderContext<List<Any?>>, value: List<Any?>, module: FormModule): String =
-        context.exportElements(value, module)
+    override suspend fun exportTexts(context: RenderContext<List<Any?>>, values: List<List<Any?>>, module: FormModule): List<String> =
+        context.exportElements(values, module)
 
     override fun labeledForm(
         context: RenderContext<List<Any?>>,
@@ -184,27 +181,19 @@ internal val ColumnInfo<*>.header: String get() = path.fields.joinToString(" ") 
  */
 @Suppress("UNCHECKED_CAST")
 public suspend fun <T> exportCsv(module: FormModule, items: List<T>, columns: List<ColumnInfo<T>>): String {
-    // A column holds few distinct values (a club, a status), so each is worked out once and concurrently: a reference's
-    // title is fetched once per ID, and the lookups can share a request.
-    val textsByColumn = columns.map { HashMap<Any?, Deferred<String>>() }
-    val rows = coroutineScope {
-        items.map { item ->
-            columns.mapIndexed { index, column ->
-                // Empty where the row's permissions hide the field, as the table shows it; the server sent a placeholder.
-                if (module.loadedVisibility(item, column.path) == FieldVisibility.HIDDEN) null
-                else {
-                    val value = (column.path as Optic<T, Any?>).get(item)
-                    val isNumber = (column.ctx.serializer.nullElement() ?: column.ctx.serializer).descriptor.kind in numberKinds
-                    textsByColumn[index].getOrPut(value) {
-                        async {
-                            val text = column.renderer(module).exportText(column.ctx, value, module)
-                            if (!isNumber && text.firstOrNull() in formulaStarts) "'$text" else text
-                        }
-                    }
-                }
-            }
-        }.map { row -> row.map { it?.await() ?: "" } }
+    val cellsByColumn = columns.map { column ->
+        // Where the row's permissions hide the field, the server sent a placeholder: it never reaches the renderer, and
+        // the cell is empty, as the table shows it.
+        val shown = items.map { module.loadedVisibility(it, column.path) != FieldVisibility.HIDDEN }
+        val shownValues = items.filterIndexed { row, _ -> shown[row] }.map { (column.path as Optic<T, Any?>).get(it) }
+        val texts = column.renderer(module).exportTexts(column.ctx, shownValues, module).iterator()
+        val isNumber = (column.ctx.serializer.nullElement() ?: column.ctx.serializer).descriptor.kind in numberKinds
+        shown.map { isShown ->
+            if (!isShown) ""
+            else texts.next().let { text -> if (!isNumber && text.firstOrNull() in formulaStarts) "'$text" else text }
+        }
     }
+    val rows = items.indices.map { row -> cellsByColumn.map { it[row] } }
     return buildString { appendCsvRows(sequenceOf(columns.map { it.header }) + rows.asSequence()) }
 }
 

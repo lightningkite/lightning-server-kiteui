@@ -115,7 +115,8 @@ public object ServerFileRenderer : Renderer<ServerFile?> {
         text { ::content { value().fileName() ?: "—" } }
     }
 
-    override suspend fun exportText(context: RenderContext<ServerFile?>, value: ServerFile?, module: FormModule): String = value.url() ?: ""
+    override suspend fun exportTexts(context: RenderContext<ServerFile?>, values: List<ServerFile?>, module: FormModule): List<String> =
+        values.map { it.url() ?: "" }
 
     override fun columnWidth(context: RenderContext<ServerFile?>, module: FormModule): Double = 12.0
 

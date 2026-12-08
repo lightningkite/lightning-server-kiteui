@@ -17,6 +17,7 @@ import com.lightningkite.kiteui.forms.pluralize
 import com.lightningkite.kiteui.forms.reverseRelations
 import com.lightningkite.kiteui.forms.statusChips
 import com.lightningkite.kiteui.forms.tableColumn
+import com.lightningkite.kiteui.forms.titleOf
 import com.lightningkite.kiteui.models.ErrorSemantic
 import com.lightningkite.kiteui.models.Icon
 import com.lightningkite.kiteui.models.rem

@@ -555,8 +555,10 @@ public object CentsRenderer : Renderer<Cents> {
     }
 
     /** "1234.50": a number a spreadsheet can add up, so no currency symbol or thousands separators. */
-    override suspend fun exportText(context: RenderContext<Cents>, value: Cents, module: FormModule): String =
-        value.toDollarsAndCents { dollars, cents, negative -> "${if (negative) "-" else ""}$dollars.${cents.toString().padStart(2, '0')}" }
+    override suspend fun exportTexts(context: RenderContext<Cents>, values: List<Cents>, module: FormModule): List<String> =
+        values.map { value ->
+            value.toDollarsAndCents { dollars, cents, negative -> "${if (negative) "-" else ""}$dollars.${cents.toString().padStart(2, '0')}" }
+        }
 
     override fun columnWidth(context: RenderContext<Cents>, module: FormModule): Double = 8.0
 }

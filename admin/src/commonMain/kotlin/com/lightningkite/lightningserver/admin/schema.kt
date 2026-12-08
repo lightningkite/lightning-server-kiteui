@@ -6,7 +6,7 @@ import com.lightningkite.services.database.optics.*
 import com.lightningkite.kiteui.HttpMethod
 import com.lightningkite.kiteui.RequestBodyFile
 import com.lightningkite.kiteui.connectivityFetch
-import com.lightningkite.kiteui.forms.defaultTitleFields
+import com.lightningkite.kiteui.forms.titleOf
 import com.lightningkite.kiteui.forms.FormModule
 import com.lightningkite.kiteui.forms.TypeInfo
 import com.lightningkite.kiteui.forms.defaults
@@ -252,10 +252,6 @@ class ExternalLightningServer(
     var page: (type: ModelInfo<*, *>, id: Comparable<*>?) -> (() -> Page)? = { _, _ -> null }
 
 }
-
-/** What a record is called: its [defaultTitleFields] joined. */
-fun KSerializer<UnknownModel>.titleOf(item: UnknownModel): String =
-    defaultTitleFields().joinToString(" ") { it.get(item).toString() }
 
 class PerAuthCache<T>(val calculate: (LightningServerAuthentication?) -> T) {
     val forNull by lazy { calculate(null) }

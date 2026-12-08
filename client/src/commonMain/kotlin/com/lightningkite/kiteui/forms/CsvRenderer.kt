@@ -88,8 +88,8 @@ public object CsvRenderer : Renderer<List<Any?>> {
 
     override fun columnWidth(context: RenderContext<List<Any?>>, module: FormModule): Double = 15.0
 
-    override suspend fun exportText(context: RenderContext<List<Any?>>, value: List<Any?>, module: FormModule): String =
-        context.exportElements(value, module)
+    override suspend fun exportTexts(context: RenderContext<List<Any?>>, values: List<List<Any?>>, module: FormModule): List<String> =
+        context.exportElements(values, module)
 
     // ===== CSV Helpers =====
 

@@ -73,8 +73,8 @@ public object OngoingLocalDateRangeRenderer : Renderer<OngoingLocalDateRange> {
         text { ::content { value().let { formatRange(it.start, it.endInclusive) } } }
     }
 
-    override suspend fun exportText(context: RenderContext<OngoingLocalDateRange>, value: OngoingLocalDateRange, module: FormModule): String =
-        exportRange(value.start, value.endInclusive)
+    override suspend fun exportTexts(context: RenderContext<OngoingLocalDateRange>, values: List<OngoingLocalDateRange>, module: FormModule): List<String> =
+        values.map { exportRange(it.start, it.endInclusive) }
 
     override fun columnWidth(context: RenderContext<OngoingLocalDateRange>, module: FormModule): Double = 22.0
 }
@@ -109,8 +109,8 @@ public object ClosedLocalDateRangeRenderer : Renderer<ClosedLocalDateRange> {
         text { ::content { value().let { formatRange(it.start, it.endInclusive) } } }
     }
 
-    override suspend fun exportText(context: RenderContext<ClosedLocalDateRange>, value: ClosedLocalDateRange, module: FormModule): String =
-        exportRange(value.start, value.endInclusive)
+    override suspend fun exportTexts(context: RenderContext<ClosedLocalDateRange>, values: List<ClosedLocalDateRange>, module: FormModule): List<String> =
+        values.map { exportRange(it.start, it.endInclusive) }
 
     override fun columnWidth(context: RenderContext<ClosedLocalDateRange>, module: FormModule): Double = 22.0
 }

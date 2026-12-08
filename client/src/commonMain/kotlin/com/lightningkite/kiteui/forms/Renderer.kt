@@ -144,8 +144,12 @@ public interface Renderer<T> {
     public fun cellForm(context: RenderContext<T>, value: MutableReactive<T>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit =
         module.defaultCellForm(context, value, this)
 
-    /** The value as a person would type it in a spreadsheet: a reference's title, an enum's display name, a formatted date. */
-    public suspend fun exportText(context: RenderContext<T>, value: T, module: FormModule): String = value?.toString() ?: ""
+    /**
+     * One spreadsheet cell per value, in order: each value as a person would type it, such as a reference's title, an
+     * enum's display name or a formatted date.  Called once for a whole column, so a lookup can cover every row at once.
+     */
+    public suspend fun exportTexts(context: RenderContext<T>, values: List<T>, module: FormModule): List<String> =
+        values.map { it?.toString() ?: "" }
 
     // ===== Labeled Rendering =====
 
