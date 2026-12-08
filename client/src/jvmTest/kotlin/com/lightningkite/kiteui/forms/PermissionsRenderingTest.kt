@@ -5,6 +5,10 @@ import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.direct.col
 import com.lightningkite.reactive.context.awaitOnce
 import com.lightningkite.reactive.core.Draft
+import com.lightningkite.reactive.core.LateInitSignal
+import com.lightningkite.reactive.core.remember
+import com.lightningkite.reactive.context.reactive
+import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.Signal
@@ -90,6 +94,36 @@ class PermissionsRenderingTest {
             assertNull(findWithAction("Ann", "setValue"), snapshot())
             loaded.complete(ModelPermissions.allowAll())
             waitFor(description = "the name to become editable") { findWithAction("Ann", "setValue") != null }
+        }
+    }
+
+    private val loadedPermissions = LateInitSignal<ModelPermissions<FieldsTestRacer>>()
+
+    // Outside the `remember` below on purpose, as in the admin: inside one, `awaitOnce()` is ReactiveContext's
+    // deprecated `once()`, which throws ReactiveLoading rather than waiting.
+    private suspend fun awaitLoadedPermissions() = loadedPermissions.awaitOnce()
+
+    @Test
+    fun permissionsWaitingOnAReactiveThatIsStillLoadingArriveWithoutAnError() {
+        val reported = mutableListOf<Throwable>()
+        val previous = Reactive.reportException
+        Reactive.reportException = { reported += it; previous(it) }
+        try {
+            var builds = 0
+            // As the admin builds its module: in a reactive calculation the screens read.
+            val forms = remember { builds++; module(::awaitLoadedPermissions) }
+            uiTest(content = {
+                col { reactive { clearChildren(); with(forms()) { field(racer, FieldsTestRacer.name) } } }
+            }) {
+                waitFor(description = "the name to show") { snapshot().contains("Ann") }
+                assertNull(findWithAction("Ann", "setValue"), snapshot())
+                loadedPermissions.set(ModelPermissions.allowAll())
+                waitFor(description = "the name to become editable") { findWithAction("Ann", "setValue") != null }
+                assertEquals(1, builds, "the module must not be rebuilt for the permissions to arrive")
+            }
+            assertEquals(emptyList(), reported)
+        } finally {
+            Reactive.reportException = previous
         }
     }
 

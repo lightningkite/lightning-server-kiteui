@@ -70,6 +70,7 @@
 - Admin: an "<Field> is me" toggle in a list's toolbar for each field referencing the signed-in user.
 - Admin: related-record "none" lines line up with the cards' contents.
 - Demo: `StaffMember.employed` is `@Status`.
+- Admin: **fixed a console error (`$: null`) while permissions load.** The form module's permissions threw instead of waiting for them, which also rebuilt the form module, and every open form, once they arrived. They now wait.
 
 ### Networking
 

@@ -163,8 +163,13 @@ private val adminSignedIn: Reactive<SignedIn?> = rememberSuspending {
     }
 }
 
+// Outside `adminFormModule`'s `remember` on purpose: inside one, `awaitOnce()` is ReactiveContext's deprecated
+// `once()`, which throws ReactiveLoading rather than waiting while the permissions load.
+private suspend fun awaitPermissionsOf(collection: String): ModelPermissions<UnknownModel> =
+    loadedPermissions.awaitOnce().getValue(collection).getOrThrow()
+
 val adminFormModule = remember {
-    adminServer().formModule(adminAuthentication()) { collection -> loadedPermissions.awaitOnce().getValue(collection).getOrThrow() }.also {
+    adminServer().formModule(adminAuthentication(), ::awaitPermissionsOf).also {
         it.signedIn = adminSignedIn
         val settings = formSettings()
         if (settings.showHiddenFields) {
