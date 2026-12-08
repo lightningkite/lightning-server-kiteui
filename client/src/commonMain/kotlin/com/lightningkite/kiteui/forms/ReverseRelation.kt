@@ -38,7 +38,7 @@ public class ReverseRelation<T : HasId<ID>, ID : Comparable<ID>>(
 
 /** Every field, on any known type, that references [typeName]. */
 public fun FormModule.reverseRelations(typeName: String): List<ReverseRelation<*, *>> =
-    types().flatMap { relationsFrom(it, typeName) }
+    types.flatMap { relationsFrom(it, typeName) }
 
 private fun <T : HasId<ID>, ID : Comparable<ID>> FormModule.relationsFrom(type: TypeInfo<T, ID>, typeName: String): List<ReverseRelation<T, ID>> {
     val ownTypeName = type.serializer.descriptor.serialName

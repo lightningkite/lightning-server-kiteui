@@ -1,5 +1,8 @@
+@file:OptIn(ExperimentalKiteUi::class)
+
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.kiteui.ExperimentalKiteUi
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.testing.UiTestScope
 import com.lightningkite.kiteui.testing.uiTest
@@ -23,7 +26,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * [renderTable]'s rows are recycled, and the recycler lays out nothing on the JVM, so these tests see its header and
+ * [renderTable]'s rows are windowed, and the JVM's windowed list lays out nothing, so these tests see its header and
  * empty state only.  Cells are checked through [tableColumn] in a plain table; rows, links and paging are checked in
  * the browser.
  */
@@ -112,8 +115,8 @@ class TableRenderingTest {
         // Club is masked unless the bib is 7, so Ann's shows and Bob's doesn't.
         val masked = FormModule().apply {
             defaults()
-            typeInfo = { name ->
-                if (name == FieldsTestRacer.serializer().descriptor.serialName) TypeInfo(
+            types = listOf(
+                TypeInfo(
                     FieldsTestRacer.serializer(),
                     cache = { error("cache not exercised") },
                     page = { null },
@@ -123,8 +126,8 @@ class TableRenderingTest {
                             readMask = Mask(listOf(Condition<FieldsTestRacer> { it.bib eq 7 } to Modification<FieldsTestRacer> { it.club assign "" }))
                         )
                     },
-                ) else null
-            }
+                ),
+            )
         }
         col {
             debugName = "page"

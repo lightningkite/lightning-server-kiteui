@@ -30,7 +30,7 @@ None at the moment.
 | Detail page reads first; pencil to edit; Save/Cancel bar; unsaved-changes guard (browser back too); record header | admin, kiteui |
 | `@Status` fields shown as chips beside the title and in lists | service-abstractions, forms |
 | Optional embedded objects as "Add …" / "Remove" instead of a checkbox | forms |
-| `LocalDateRange` and `ClosedLocalDateRange` types with editors | service-abstractions, forms |
+| `OngoingLocalDateRange` and `ClosedLocalDateRange` types with editors | service-abstractions, forms |
 | "Not set" for nulls and empty values in read-only views | forms |
 | Copy button on the record's ID (detail page header) | admin |
 | Export as shown: each column's renderer supplies spreadsheet text | forms, admin |

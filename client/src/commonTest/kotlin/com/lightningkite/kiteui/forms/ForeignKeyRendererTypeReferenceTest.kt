@@ -13,14 +13,14 @@ import kotlin.uuid.Uuid
 class ForeignKeyRendererTypeReferenceTest {
     private val module = FormModule().apply {
         registerForeignKey()
-        typeInfo = { name ->
-            if (name == FkTestUser.serializer().descriptor.serialName) TypeInfo(
+        types = listOf(
+            TypeInfo(
                 FkTestUser.serializer(),
                 cache = { error("cache not exercised") },
                 page = { null },
                 renderToString = { "" },
-            ) else null
-        }
+            ),
+        )
     }
 
     @Suppress("UNCHECKED_CAST")

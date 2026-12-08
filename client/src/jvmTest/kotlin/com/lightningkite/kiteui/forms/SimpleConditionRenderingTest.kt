@@ -117,14 +117,14 @@ class SimpleConditionRenderingTest {
         val captain = Uuid.random()
         val module = FormModule().apply {
             defaults()
-            typeInfo = { name ->
-                if (name == FkTestUser.serializer().descriptor.serialName) TypeInfo(
+            types = listOf(
+                TypeInfo(
                     FkTestUser.serializer(),
                     cache = { error("cache not exercised") },
                     page = { null },
                     renderToString = { "Captain $it" },
-                ) else null
-            }
+                ),
+            )
         }
         val condition = Signal<Condition<RefTestTeam>>(Condition.And(listOf(Condition { it.captain inside setOf(captain) })))
         uiTest(content = {

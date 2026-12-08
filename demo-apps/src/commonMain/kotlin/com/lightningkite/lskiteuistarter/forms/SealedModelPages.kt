@@ -4,6 +4,7 @@
 // List<SealedClassItem> and a nullable single field, so both shapes get exercised.
 package com.lightningkite.lskiteuistarter.forms
 
+import com.lightningkite.kiteui.ExperimentalKiteUi
 import com.lightningkite.kiteui.Routable
 import com.lightningkite.kiteui.exceptions.PlainTextException
 import com.lightningkite.kiteui.forms.ColumnInfo
@@ -38,6 +39,7 @@ private class SealedModelTableContext(val module: FormModule, val columns: Signa
 class SealedModelListPage : Page {
     override val title: Reactive<String> get() = Constant("Sealed Models")
 
+    @OptIn(ExperimentalKiteUi::class)
     override fun ElementWriter.CanAddTheme.render() {
         val session = currentSessionNotNull
         val ctx = rememberSuspending {

@@ -3,6 +3,7 @@
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.services.database.optics.*
+import com.lightningkite.kiteui.ExperimentalKiteUi
 import com.lightningkite.kiteui.models.*
 import com.lightningkite.kiteui.models.DropTargetDelegate
 import com.lightningkite.kiteui.navigation.Page
@@ -10,7 +11,7 @@ import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.l2.TableColumn
 import com.lightningkite.kiteui.views.l2.TableRowContainer
-import com.lightningkite.kiteui.views.l2.tableRecycler
+import com.lightningkite.kiteui.views.l2.tableWindowed
 import com.lightningkite.kiteui.views.direct.icon
 import com.lightningkite.kiteui.views.fieldTheme
 import com.lightningkite.reactive.context.invoke
@@ -72,6 +73,7 @@ public object TableRenderer : Renderer<List<Any?>> {
     }
 
     @Suppress("UNCHECKED_CAST")
+    @OptIn(ExperimentalKiteUi::class)
     override fun view(context: RenderContext<List<Any?>>, value: Reactive<List<Any?>>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
         val innerSerializer = context.serializer.listElement() as KSerializer<Any?>
         return {
@@ -221,6 +223,7 @@ private fun AnyOptic<*>.leafAnnotations(): List<SerializableAnnotation> {
  * A cell is empty where the row's permissions hide the field, as the server sends a placeholder there.
  */
 @Suppress("UNCHECKED_CAST")
+@ExperimentalKiteUi
 public fun <T> ColumnInfo<T>.tableColumn(module: FormModule): TableColumn<T> {
     val status = path.fields.lastOrNull()?.takeIf { it.isStatus }?.statusWording()
     return TableColumn(
@@ -242,7 +245,7 @@ public fun <T> ColumnInfo<T>.tableColumn(module: FormModule): TableColumn<T> {
 }
 
 /**
- * A recycled table of [items], one column per entry of [columns], which the viewer can reorder by dragging headers,
+ * A windowed table of [items], one column per entry of [columns], which the viewer can reorder by dragging headers,
  * remove, add to, and (with [FormModule.enableRendererSwitching]) re-render.
  *
  * @param items The list to show.  When it is a [LimitReactiveList], its limit is raised as the viewer scrolls.
@@ -252,6 +255,7 @@ public fun <T> ColumnInfo<T>.tableColumn(module: FormModule): TableColumn<T> {
  * @param rowTheme An extra theme for a row, such as [com.lightningkite.kiteui.models.SelectedSemantic] for the selected one.
  */
 @Suppress("UNCHECKED_CAST")
+@ExperimentalKiteUi
 public fun <T> ElementWriter.CanAddTheme.renderTable(
     module: FormModule,
     innerSerializer: KSerializer<T>,
@@ -363,7 +367,7 @@ public fun <T> ElementWriter.CanAddTheme.renderTable(
         action != null -> { item -> button { onClick { action(item()) } } }
         else -> { _ -> this }
     }
-    tableRecycler(
+    tableWindowed(
         data = remember { items()() },
         id = { (it as? HasId<*>)?._id ?: it },
         columns = tableColumns,

@@ -5,7 +5,7 @@ package com.lightningkite.kiteui.forms
  *
  * Call this to get a fully-functional form module with renderers for:
  * - Primitives: Boolean, Int, Long, Double, String
- * - Date/Time: Instant, LocalDateTime, LocalDate, LocalTime, TimeZone, LocalDateRange, ClosedLocalDateRange
+ * - Date/Time: Instant, LocalDateTime, LocalDate, LocalTime, TimeZone, OngoingLocalDateRange, ClosedLocalDateRange
  * - Special types: UUID, EmailAddress, PhoneNumber, GeoCoordinate
  * - Enums: Any enum type
  * - Nullable: Generic wrapper for T? types; a nullable data class as an "Add …" button or a section with "Remove"

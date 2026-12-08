@@ -2,7 +2,7 @@ package com.lightningkite.kiteui.forms
 
 import com.lightningkite.services.data.AdminHidden
 import com.lightningkite.services.data.ClosedLocalDateRange
-import com.lightningkite.services.data.LocalDateRange
+import com.lightningkite.services.data.OngoingLocalDateRange
 import com.lightningkite.services.data.Queryable
 import com.lightningkite.services.data.Status
 import com.lightningkite.services.database.HasId
@@ -30,8 +30,8 @@ data class StatusTestRecord(
     @Status val title: String = "",
     val notStatus: Boolean = true,
     val code: StatusTestCode? = null,
-    val employed: LocalDateRange = LocalDateRange(LocalDate(2026, 12, 4)),
+    val employed: OngoingLocalDateRange = OngoingLocalDateRange(LocalDate(2026, 12, 4)),
     val season: ClosedLocalDateRange = ClosedLocalDateRange(LocalDate(2026, 6, 1), LocalDate(2026, 8, 31)),
-    val trial: LocalDateRange? = null,
+    val trial: OngoingLocalDateRange? = null,
     @Status val contract: ClosedLocalDateRange? = null,
 ) : HasId<Uuid>

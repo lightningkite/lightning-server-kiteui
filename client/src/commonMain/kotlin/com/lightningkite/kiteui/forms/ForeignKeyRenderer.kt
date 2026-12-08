@@ -35,7 +35,7 @@ import kotlin.time.Duration.Companion.minutes
  * View mode shows:
  * - Link to the referenced item with its display name
  *
- * Requires FormModule.typeInfo to be configured to resolve referenced types.
+ * Requires the referenced type in FormModule.types.
  */
 public object ForeignKeyRenderer : Renderer<Any?> {
     override val name: String = "Reference"
@@ -58,7 +58,7 @@ public object ForeignKeyRenderer : Renderer<Any?> {
         (context.getReferencesAnno()?.values?.get("references") as? SerializableAnnotationValue.ClassValue)?.fqn
 
     override fun priority(context: RenderContext<Any?>, module: FormModule): Float {
-        // Only match if we have a @References annotation (on field or type) and typeInfo is available
+        // Only match if we have a @References annotation (on field or type) and the type is in module.types
         val typeName = referencedTypeName(context) ?: return -1f
         if (context.hasAnnotation(IS_PRIMARY_KEY_FQN)) return -1f
         // On a collection the reference describes each element, which the collection's renderer picks a key for.

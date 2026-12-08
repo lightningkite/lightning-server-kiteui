@@ -3,7 +3,7 @@ package com.lightningkite.kiteui.forms
 import com.lightningkite.lightningserver.db.runTest2
 import com.lightningkite.services.data.ClosedLocalDateRange
 import com.lightningkite.services.data.DisplayName
-import com.lightningkite.services.data.LocalDateRange
+import com.lightningkite.services.data.OngoingLocalDateRange
 import com.lightningkite.services.data.Queryable
 import com.lightningkite.services.data.References
 import com.lightningkite.services.data.Cents
@@ -42,7 +42,7 @@ data class ExportTestRacer(
     val born: LocalDate? = null,
     val start: LocalDateTime? = null,
     val gate: LocalTime? = null,
-    val season: LocalDateRange? = null,
+    val season: OngoingLocalDateRange? = null,
     val camp: ClosedLocalDateRange? = null,
     val tags: List<String> = listOf(),
     val code: StatusTestCode? = null,
@@ -59,27 +59,24 @@ class ExportTest {
 
     private val module = FormModule().apply {
         defaults()
-        typeInfo = { name ->
-            when (name) {
-                FkTestUser.serializer().descriptor.serialName -> TypeInfo(
-                    FkTestUser.serializer(),
-                    cache = { error("cache not exercised") },
-                    page = { null },
-                    renderToString = { id ->
-                        lookups += id
-                        if (id == striders._id) striders.name else error("no such user")
-                    },
-                )
-                ExportTestRacer.serializer().descriptor.serialName -> TypeInfo(
-                    ExportTestRacer.serializer(),
-                    cache = { error("cache not exercised") },
-                    page = { null },
-                    renderToString = { "" },
-                    permissions = { permissions },
-                )
-                else -> null
-            }
-        }
+        types = listOf(
+            TypeInfo(
+                FkTestUser.serializer(),
+                cache = { error("cache not exercised") },
+                page = { null },
+                renderToString = { id ->
+                    lookups += id
+                    if (id == striders._id) striders.name else error("no such user")
+                },
+            ),
+            TypeInfo(
+                ExportTestRacer.serializer(),
+                cache = { error("cache not exercised") },
+                page = { null },
+                renderToString = { "" },
+                permissions = { permissions },
+            ),
+        )
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -139,7 +136,7 @@ class ExportTest {
     @Test
     fun dateRangesAreIsoStyle() = runTest2 {
         val racer = ExportTestRacer(
-            season = LocalDateRange(LocalDate(2026, 12, 4)),
+            season = OngoingLocalDateRange(LocalDate(2026, 12, 4)),
             camp = ClosedLocalDateRange(LocalDate(2026, 12, 4), LocalDate(2027, 1, 10)),
         )
         assertEquals("2026-12-04 onward", exportOf(ExportTestRacer.season, racer))

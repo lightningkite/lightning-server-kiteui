@@ -234,7 +234,7 @@ class ExternalLightningServer(
                 ServerFile(safe)
             }
         }
-        val typeInfos = models.map { (collection, model) ->
+        types = models.map { (collection, model) ->
             val m = model as ModelInfo<UnknownModel, UnknownId>
             TypeInfo(
                 serializer = m.serializer,
@@ -247,8 +247,6 @@ class ExternalLightningServer(
                 permissions = { permissions(collection) },
             )
         }
-        typeInfo = { name -> typeInfos.find { it.serializer.descriptor.serialName == name } }
-        types = { typeInfos }
     }
 
     var page: (type: ModelInfo<*, *>, id: Comparable<*>?) -> (() -> Page)? = { _, _ -> null }

@@ -15,7 +15,7 @@ import com.lightningkite.services.database.nullElement
 import com.lightningkite.services.database.optics.Field
 import com.lightningkite.services.database.optics.fields
 import com.lightningkite.services.data.ClosedLocalDateRange
-import com.lightningkite.services.data.LocalDateRange
+import com.lightningkite.services.data.OngoingLocalDateRange
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
@@ -72,8 +72,8 @@ internal fun Field<*, *>.statusWording(): ((Any?) -> String?)? {
             return { value: Any? -> value?.let { enum.toDisplayName(it) } }
         }
         inner.descriptor.serialName == "kotlin.Boolean" -> { value: Any? -> displayName.takeIf { value == true } }
-        inner.descriptor.serialName == LocalDateRange.serializer().descriptor.serialName ->
-            { value: Any? -> (value as LocalDateRange?)?.let { dateRangeStatus(it.start, it.endInclusive, today()) } }
+        inner.descriptor.serialName == OngoingLocalDateRange.serializer().descriptor.serialName ->
+            { value: Any? -> (value as OngoingLocalDateRange?)?.let { dateRangeStatus(it.start, it.endInclusive, today()) } }
         inner.descriptor.serialName == ClosedLocalDateRange.serializer().descriptor.serialName ->
             { value: Any? -> (value as ClosedLocalDateRange?)?.let { dateRangeStatus(it.start, it.endInclusive, today()) } }
         serializer.descriptor.isNullable -> {

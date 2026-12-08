@@ -19,14 +19,14 @@ class ConditionChipTextTest {
     private val striders = FkTestUser(name = "Striders")
     private val module = FormModule().apply {
         defaults()
-        typeInfo = { name ->
-            if (name == FkTestUser.serializer().descriptor.serialName) TypeInfo(
+        types = listOf(
+            TypeInfo(
                 FkTestUser.serializer(),
                 cache = { error("cache not exercised") },
                 page = { null },
                 renderToString = { id -> if (id == striders._id) striders.name else error("no such user") },
-            ) else null
-        }
+            ),
+        )
     }
 
     private fun racers(make: (com.lightningkite.services.database.optics.Lens<ExportTestRacer, ExportTestRacer>) -> Condition<ExportTestRacer>) = Condition(make)

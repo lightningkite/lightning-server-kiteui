@@ -4,6 +4,7 @@
 // renderTable() over a live ModelCache collection.
 package com.lightningkite.lskiteuistarter.forms
 
+import com.lightningkite.kiteui.ExperimentalKiteUi
 import com.lightningkite.kiteui.Routable
 import com.lightningkite.kiteui.exceptions.PlainTextException
 import com.lightningkite.kiteui.forms.ColumnInfo
@@ -38,6 +39,7 @@ private class AppReleaseTableContext(val module: FormModule, val columns: Signal
 class AppReleaseListPage : Page {
     override val title: Reactive<String> get() = Constant("App Releases")
 
+    @OptIn(ExperimentalKiteUi::class)
     override fun ElementWriter.CanAddTheme.render() {
         val session = currentSessionNotNull
         val ctx = rememberSuspending {

@@ -78,25 +78,22 @@ public class FormModule {
     public var fileUpload: (suspend (FileReference) -> ServerFile)? = null
 
     /**
-     * Type info resolver for foreign keys. Set this to enable foreign key rendering.
-     *
-     * When set, ForeignKeyRenderer will use this to resolve @References annotations
-     * and provide selection UI for related entities.
-     *
-     * @param typeName The fully qualified class name of the referenced type
-     * @return TypeInfo for the type, or null if not available
+     * The model types the forms know: a `@References` field to one of them renders as a foreign key (see [typeInfo]),
+     * its permissions lock fields, and [reverseRelations] looks across them.
      */
-    public var typeInfo: (typeName: String) -> TypeInfo<*, *>? = { null }
+    public var types: List<TypeInfo<*, *>> = emptyList()
         set(value) {
             field = value
+            typesBySerialName = value.associateBy { it.serializer.descriptor.serialName }
             permissionsByType = HashMap()
         }
+    private var typesBySerialName: Map<String, TypeInfo<*, *>> = emptyMap()
 
-    // Each type's TypeInfo.permissions, loaded once and shared with copy()s until one is given its own typeInfo.
+    /** The entry of [types] whose serial name is [typeName], or null. */
+    public fun typeInfo(typeName: String): TypeInfo<*, *>? = typesBySerialName[typeName]
+
+    // Each type's TypeInfo.permissions, loaded once and shared with copy()s until one is given its own types.
     private var permissionsByType = HashMap<String, Reactive<Result<ModelPermissions<*>>>>()
-
-    /** Every type [typeInfo] knows, for looking across them; see [reverseRelations]. */
-    public var types: () -> Collection<TypeInfo<*, *>> = { emptyList() }
 
     /** Who is signed in, for "is me" filters: null until known, and when it can't be. */
     public var signedIn: Reactive<SignedIn?> = Constant(null)
@@ -157,9 +154,8 @@ public class FormModule {
     public fun copy(): FormModule = FormModule().also {
         it.renderers.addAll(renderers)
         it.fileUpload = fileUpload
-        it.typeInfo = typeInfo
-        it.permissionsByType = permissionsByType
         it.types = types
+        it.permissionsByType = permissionsByType
         it.signedIn = signedIn
         it.serializersModule = serializersModule
         it.visibilitySettings.putAll(visibilitySettings)

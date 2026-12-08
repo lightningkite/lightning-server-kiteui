@@ -106,17 +106,18 @@ class ForeignKeyRendererPrimaryKeyTest {
             "FkTestProfile._id references a different type (User), so it should NOT be flagged as a primary key"
         )
 
-        // Resolve the @References target so ForeignKeyRenderer can activate.
+        // The @References target, which ForeignKeyRenderer resolves through the module's types.
         val targetFqn = (ctx.serializer.serializableAnnotations
             .first { it.fqn == "com.lightningkite.services.data.References" }
             .values["references"] as? SerializableAnnotationValue.ClassValue)?.fqn
             ?: error("expected @References to resolve to a class value")
-        module.typeInfo = { name -> if (name == targetFqn) TypeInfo(
+        assertEquals(FkTestUser.serializer().descriptor.serialName, targetFqn)
+        module.types = listOf(TypeInfo(
             FkTestUser.serializer(),
             cache = { error("cache not exercised by priority()") },
             page = { null },
             renderToString = { "" },
-        ) else null }
+        ))
 
         assertEquals(2f, ForeignKeyRenderer.priority(ctx, module))
         assertTrue(

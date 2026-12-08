@@ -45,15 +45,15 @@ class OptionalSectionRenderingTest {
 
     private fun moduleWith(permissions: ModelPermissions<FieldsTestRacer>) = FormModule().apply {
         defaults()
-        typeInfo = { name ->
-            if (name == FieldsTestRacer.serializer().descriptor.serialName) TypeInfo(
+        types = listOf(
+            TypeInfo(
                 FieldsTestRacer.serializer(),
                 cache = { error("cache not exercised") },
                 page = { null },
                 renderToString = { "" },
                 permissions = { permissions },
-            ) else null
-        }
+            ),
+        )
     }
 
     @Test

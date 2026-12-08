@@ -5,6 +5,7 @@
 // outside the renderer, to show that helper being used the way a normal screen would.
 package com.lightningkite.lskiteuistarter.forms
 
+import com.lightningkite.kiteui.ExperimentalKiteUi
 import com.lightningkite.kiteui.Routable
 import com.lightningkite.kiteui.exceptions.PlainTextException
 import com.lightningkite.kiteui.forms.ColumnInfo
@@ -40,6 +41,7 @@ private class DocumentTableContext(val module: FormModule, val columns: Signal<L
 class DocumentListPage : Page {
     override val title: Reactive<String> get() = Constant("Documents")
 
+    @OptIn(ExperimentalKiteUi::class)
     override fun ElementWriter.CanAddTheme.render() {
         val session = currentSessionNotNull
         val ctx = rememberSuspending {

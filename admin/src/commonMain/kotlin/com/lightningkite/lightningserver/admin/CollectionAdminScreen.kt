@@ -3,6 +3,7 @@ package com.lightningkite.lightningserver.admin
 import com.lightningkite.services.database.optics.*
 import com.lightningkite.services.data.*
 import com.lightningkite.kiteui.*
+import com.lightningkite.kiteui.ExperimentalKiteUi
 import com.lightningkite.kiteui.forms.defaultColumns
 import com.lightningkite.kiteui.forms.displayName
 import com.lightningkite.kiteui.forms.naturalSort
@@ -595,6 +596,7 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
 
         @Suppress("UNCHECKED_CAST")
         /** The rows link to their records, or, [wide], select the one shown beside the list. */
+        @OptIn(ExperimentalKiteUi::class)
         private fun ViewWriter.renderTable(wide: Boolean) {
             fun idOf(row: UnknownModel) = UrlProperties.encodeToString(mc.serializer._id().serializer, row._id)
             expanding.renderTable(

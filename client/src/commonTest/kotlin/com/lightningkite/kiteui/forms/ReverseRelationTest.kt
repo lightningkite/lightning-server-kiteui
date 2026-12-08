@@ -59,8 +59,7 @@ class ReverseRelationTest {
     private val team = info(RelTeam.serializer())
     private val player = info(RelPlayer.serializer())
     private val module = FormModule().apply {
-        types = { listOf(team, player) }
-        typeInfo = { name -> types().find { it.serializer.descriptor.serialName == name } }
+        types = listOf(team, player)
     }
     private val teamName = RelTeam.serializer().descriptor.serialName
 
@@ -129,8 +128,7 @@ class ReverseRelationTest {
         val virtualPlayer = VirtualTypeReference(RelPlayer.serializer().descriptor.serialName, listOf(), false)
             .serializer(registry, mapOf()) as KSerializer<HasId<Comparable<Comparable<*>>>>
         val virtualModule = FormModule().apply {
-            types = { listOf(team, info(virtualPlayer)) }
-            typeInfo = { name -> types().find { it.serializer.descriptor.serialName == name } }
+            types = listOf(team, info(virtualPlayer))
         }
         assertEquals(
             setOf("relTeam", "formerTeam", "captainOf", "rawTeam", "legacyTeam", "tryouts", "visits", "fanOf"),

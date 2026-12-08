@@ -2,6 +2,7 @@ package com.lightningkite.lightningserver.admin
 
 import com.lightningkite.kiteui.ExternalServices
 import com.lightningkite.kiteui.QueryParameter
+import com.lightningkite.kiteui.ExperimentalKiteUi
 import com.lightningkite.kiteui.Routable
 import com.lightningkite.kiteui.forms.ColumnInfo
 import com.lightningkite.kiteui.forms.FormModule
@@ -299,6 +300,7 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
      * The records of [collection] pointing at this one through [relation]: a table of them when there are at most
      * [inlineUpTo], otherwise a link to them in their list; with "Add" when the user may create them.
      */
+    @OptIn(ExperimentalKiteUi::class)
     private fun ViewWriter.relatedRecords(
         relation: ReverseRelation<UnknownModel, UnknownId>,
         collection: String,

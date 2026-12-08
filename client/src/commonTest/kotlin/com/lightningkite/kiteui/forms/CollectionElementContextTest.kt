@@ -24,14 +24,14 @@ data class RefTestTeam(
 class CollectionElementContextTest {
     private val module = FormModule().apply {
         defaults()
-        typeInfo = { name ->
-            if (name == FkTestUser.serializer().descriptor.serialName) TypeInfo(
+        types = listOf(
+            TypeInfo(
                 FkTestUser.serializer(),
                 cache = { error("cache not exercised") },
                 page = { null },
                 renderToString = { "" },
-            ) else null
-        }
+            ),
+        )
     }
     private val uuid = Uuid.serializer() as KSerializer<Any?>
 

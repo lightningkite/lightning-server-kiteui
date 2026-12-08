@@ -37,7 +37,7 @@ class OptionalSectionSelectionTest {
 
     @Test
     fun rangesHaveTheirOwnRenderers() {
-        assertEquals<Renderer<*>>(LocalDateRangeRenderer, module.select(RenderContext(StatusTestRecord.employed.serializer)))
+        assertEquals<Renderer<*>>(OngoingLocalDateRangeRenderer, module.select(RenderContext(StatusTestRecord.employed.serializer)))
         assertEquals<Renderer<*>>(ClosedLocalDateRangeRenderer, module.select(RenderContext(StatusTestRecord.season.serializer)))
     }
 }

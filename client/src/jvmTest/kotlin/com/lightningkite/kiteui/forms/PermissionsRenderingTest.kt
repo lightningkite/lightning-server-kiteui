@@ -45,15 +45,15 @@ class PermissionsRenderingTest {
             override fun view(context: RenderContext<String>, value: Reactive<String>, module: FormModule) =
                 StringRenderer.view(context, value, module)
         })
-        typeInfo = { name ->
-            if (name == FieldsTestRacer.serializer().descriptor.serialName) TypeInfo(
+        types = listOf(
+            TypeInfo(
                 FieldsTestRacer.serializer(),
                 cache = { error("cache not exercised") },
                 page = { null },
                 renderToString = { "" },
                 permissions = permissions,
-            ) else null
-        }
+            ),
+        )
     }
 
     private fun allowAllBut(edit: ModelPermissions<FieldsTestRacer>.() -> ModelPermissions<FieldsTestRacer>) =

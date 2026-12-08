@@ -16,7 +16,7 @@ import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.lensing.validation.IssueTracking
 import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.services.data.ClosedLocalDateRange
-import com.lightningkite.services.data.LocalDateRange
+import com.lightningkite.services.data.OngoingLocalDateRange
 import kotlinx.datetime.LocalDate
 
 // Start and end are edited as typed, in a buffer: a range ending before it starts can't be constructed, so its
@@ -31,16 +31,16 @@ private fun formatRange(start: LocalDate, endInclusive: LocalDate?): String =
 private fun exportRange(start: LocalDate, endInclusive: LocalDate?): String =
     if (endInclusive == null) "$start onward" else "$start – $endInclusive"
 
-/** A [LocalDateRange] as a start and an end date, with "No end date" for a range still running. */
-public object LocalDateRangeRenderer : Renderer<LocalDateRange> {
+/** An [OngoingLocalDateRange] as a start and an end date, with "No end date" for a range still running. */
+public object OngoingLocalDateRangeRenderer : Renderer<OngoingLocalDateRange> {
     override val name: String = "Date Range"
 
-    override fun form(context: RenderContext<LocalDateRange>, value: MutableReactive<LocalDateRange>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        val dates = value.validated().lensWithBuffer<LocalDateRange, Pair<LocalDate?, LocalDate?>>(
+    override fun form(context: RenderContext<OngoingLocalDateRange>, value: MutableReactive<OngoingLocalDateRange>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
+        val dates = value.validated().lensWithBuffer<OngoingLocalDateRange, Pair<LocalDate?, LocalDate?>>(
             read = { it.start to it.endInclusive },
             build = { (start, end) ->
                 requireNotNull(start) { "Enter a start date" }
-                LocalDateRange(start, end)
+                OngoingLocalDateRange(start, end)
             },
         )
         col {
@@ -66,17 +66,17 @@ public object LocalDateRangeRenderer : Renderer<LocalDateRange> {
         }
     }
 
-    override fun labeledForm(context: RenderContext<LocalDateRange>, value: MutableReactive<LocalDateRange>, module: FormModule, label: String, description: String?): ElementWriter.CanAddTheme.() -> Unit =
+    override fun labeledForm(context: RenderContext<OngoingLocalDateRange>, value: MutableReactive<OngoingLocalDateRange>, module: FormModule, label: String, description: String?): ElementWriter.CanAddTheme.() -> Unit =
         { fieldWithoutBorder(label, description, validate = value as? IssueTracking) { form(context, value, module)() } }
 
-    override fun view(context: RenderContext<LocalDateRange>, value: Reactive<LocalDateRange>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
+    override fun view(context: RenderContext<OngoingLocalDateRange>, value: Reactive<OngoingLocalDateRange>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         text { ::content { value().let { formatRange(it.start, it.endInclusive) } } }
     }
 
-    override suspend fun exportText(context: RenderContext<LocalDateRange>, value: LocalDateRange, module: FormModule): String =
+    override suspend fun exportText(context: RenderContext<OngoingLocalDateRange>, value: OngoingLocalDateRange, module: FormModule): String =
         exportRange(value.start, value.endInclusive)
 
-    override fun columnWidth(context: RenderContext<LocalDateRange>, module: FormModule): Double = 22.0
+    override fun columnWidth(context: RenderContext<OngoingLocalDateRange>, module: FormModule): Double = 22.0
 }
 
 /** A [ClosedLocalDateRange] as a start and an end date. */
@@ -116,6 +116,6 @@ public object ClosedLocalDateRangeRenderer : Renderer<ClosedLocalDateRange> {
 }
 
 public fun FormModule.registerDateRanges() {
-    register(Selector(type = LocalDateRange.serializer().descriptor.serialName), LocalDateRangeRenderer)
+    register(Selector(type = OngoingLocalDateRange.serializer().descriptor.serialName), OngoingLocalDateRangeRenderer)
     register(Selector(type = ClosedLocalDateRange.serializer().descriptor.serialName), ClosedLocalDateRangeRenderer)
 }
