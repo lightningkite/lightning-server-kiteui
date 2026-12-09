@@ -250,12 +250,15 @@ public class FormModule {
      * The place's candidates, or else its fallback's: the first place in the chain where something plain applies, or
      * else where anything but `anything` applies, or else (warning once) where `anything` does.
      */
-    private fun viewCandidates(context: RenderContext<*>): List<Registration> {
+    private fun viewCandidates(context: RenderContext<*>): List<Registration> =
+        quietViewCandidates(context).also { candidates -> if (candidates.all { it.match == AnythingMatch }) warnUnmatched(context) }
+
+    private fun quietViewCandidates(context: RenderContext<*>): List<Registration> {
         val chain = generateSequence(context.place) { it.fallback }.toList()
         val byPlace = chain.associateWith { candidates(context, viewRegistrations[it].orEmpty(), ignoringNullability = true) }
         val place = chain.firstOrNull { place -> byPlace.getValue(place).any { it.plain && it.match != AnythingMatch } }
             ?: chain.firstOrNull { place -> byPlace.getValue(place).any { it.match != AnythingMatch } }
-            ?: chain.firstOrNull { byPlace.getValue(it).isNotEmpty() }.also { warnUnmatched(context) }
+            ?: chain.firstOrNull { byPlace.getValue(it).isNotEmpty() }
         return place?.let { byPlace.getValue(it) }.orEmpty()
     }
 
@@ -282,6 +285,20 @@ public class FormModule {
         if (warnedUnmatched.add("$type $field")) {
             println("WARN: No renderer matches $type${field?.let { " at $it" } ?: ""}, so it is drawn by a catch-all renderer.")
         }
+    }
+
+    /**
+     * The renderers registered by place for [context], as one legacy renderer, when they can both view and edit it.
+     * Null for a type not moved to places yet, which the legacy renderers still draw; asked quietly for that reason.
+     */
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> bridged(context: RenderContext<T>): LegacyRenderer<T>? {
+        val views = quietViewCandidates(context)
+        val edits = candidates(context, editRegistrations, ignoringNullability = false)
+        if (views.all { it.match == AnythingMatch } || edits.all { it.match == AnythingMatch }) return null
+        val viewer = chosen(context, views) as ViewRenderer<T>? ?: return null
+        val editor = chosen(context, edits) as EditRenderer<T>? ?: return null
+        return PlacesBridge(viewer, editor)
     }
 
     /** The fields of a type that annotations don't hide, in [fieldOrder]. */
@@ -471,7 +488,7 @@ public class FormModule {
      */
     @Suppress("UNCHECKED_CAST")
     public fun <T> selectAll(context: RenderContext<T>): List<LegacyRenderer<T>> {
-        return renderers
+        return listOfNotNull(bridged(context)) + renderers
             .filter { (selector, _) -> selector.matches(context) }
             .map { (_, renderer) -> renderer as LegacyRenderer<T> }
             .filter { it.priority(context, this) >= 0f }
@@ -518,7 +535,7 @@ public class FormModule {
      */
     @Suppress("UNCHECKED_CAST")
     public fun <T> select(context: RenderContext<T>): LegacyRenderer<T> {
-        return renderers
+        return bridged(context) ?: renderers
             .filter { (selector, _) -> selector.matches(context) }
             .maxByOrNull { (_, renderer) ->
                 (renderer as LegacyRenderer<T>).priority(context, this)

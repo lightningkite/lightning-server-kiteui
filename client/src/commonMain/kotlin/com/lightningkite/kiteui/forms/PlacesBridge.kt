@@ -1,0 +1,58 @@
+package com.lightningkite.kiteui.forms
+
+import com.lightningkite.kiteui.models.px
+import com.lightningkite.kiteui.models.rem
+import com.lightningkite.kiteui.views.ElementWriter
+import com.lightningkite.kiteui.views.direct.swapView
+import com.lightningkite.kiteui.views.direct.swapping
+import com.lightningkite.kiteui.views.direct.text
+import com.lightningkite.reactive.context.invoke
+import com.lightningkite.reactive.core.MutableReactive
+import com.lightningkite.reactive.core.Reactive
+import com.lightningkite.reactive.lensing.lens
+import com.lightningkite.reactive.lensing.validation.validated
+import com.lightningkite.services.database.default
+import com.lightningkite.services.database.nullElement
+import kotlinx.serialization.KSerializer
+
+/**
+ * Renderers registered by place, drawn where the legacy composites expect a [LegacyRenderer].  Temporary: it goes
+ * with [LegacyRenderer] once every renderer has moved.
+ */
+internal data class PlacesBridge<T>(val viewer: ViewRenderer<T>, val editor: EditRenderer<T>) : LegacyRenderer<T> {
+    override val name: String get() = editor.name
+
+    override fun columnWidth(context: RenderContext<T>, module: FormModule): Double? =
+        (editor.width ?: viewer.width)?.let { it.px / 1.rem.px }
+
+    override fun form(context: RenderContext<T>, value: MutableReactive<T>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
+        val writer = this
+        with(module) { with(editor) { writer.edit(context, value.validated()) } }
+    }
+
+    // A view renderer for T draws a T? too, so a null is drawn here, as the module will draw it once the legacy path goes.
+    @Suppress("UNCHECKED_CAST")
+    override fun view(context: RenderContext<T>, value: Reactive<T>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
+        val draw: ElementWriter.CanAddTheme.(Reactive<T>) -> Unit = { shown ->
+            val writer = this
+            with(module) { with(viewer) { writer.view(context, shown) } }
+        }
+        if (!context.serializer.descriptor.isNullable) draw(value)
+        else swapView {
+            swapping(current = { value() == null }) { absent ->
+                if (absent) text(viewer.empty(context) ?: "Not set")
+                else {
+                    // The view may read a null once more before the swap replaces it.
+                    val stopgap = (context.serializer.nullElement() as KSerializer<Any>).default() as T
+                    draw(value.lens { it ?: stopgap })
+                }
+            }
+        }
+    }
+
+    override fun cellView(context: RenderContext<T>, value: Reactive<T>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit =
+        module.view(context.copy(place = Place.Line), value)
+
+    override fun cellForm(context: RenderContext<T>, value: MutableReactive<T>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit =
+        form(context, value, module)
+}
