@@ -74,9 +74,9 @@ class HomePage : Page {
                         adminSettings.lens(get = { it.editAllFields }, modify = { o, it -> o.copy(editAllFields = it) })
                     )
                     settingRow(
-                        "Show View Type Switcher",
-                        { "Lets you choose a different editor for each field." },
-                        adminSettings.lens(get = { it.showAlternativeEditOptions }, modify = { o, it -> o.copy(showAlternativeEditOptions = it) })
+                        "Developer Views",
+                        { "Offers JSON, hex and CSV views, and a menu on each field to choose how it is shown or edited." },
+                        adminSettings.lens(get = { it.developerRenderers }, modify = { o, it -> o.copy(developerRenderers = it) })
                     )
                     settingRow(
                         "Fields in Declared Order",

@@ -326,6 +326,7 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
                         }
                     }
                     renderSortButton()
+                    with(forms) { centered.rendererMenu(page, forms.options(page)) }
                     renderViewsButton()
                     link {
                         icon(statisticsIcon, "Statistics")
@@ -591,23 +592,37 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
             }
         }
 
+        /** The list as the page draws it, for choosing among the library's ways of showing it. */
+        val page = RenderContext(ListSerializer(mc.serializer), place = Place.Page, route = "collections/$collectionName")
+
+        /**
+         * The chosen way of showing the list.  The table is drawn here by [renderTable] rather than by the library's
+         * table renderer, which can't yet take columns, row links or paging.  The rows link to their records, or,
+         * [wide], select the one shown beside the list.
+         */
         @Suppress("UNCHECKED_CAST")
-        /** The rows link to their records, or, [wide], select the one shown beside the list. */
         @OptIn(ExperimentalKiteUi::class)
         private fun ViewWriter.renderTable(wide: Boolean) {
             fun idOf(row: UnknownModel) = UrlProperties.encodeToString(mc.serializer._id().serializer, row._id)
-            expanding.renderTable(
-                module = forms,
-                innerSerializer = mc.serializer,
-                items = remember { mc.query(query(), if (live()) RefreshPolicy.LIVE else RefreshPolicy(Duration.ZERO, 5.minutes)) },
-                columns = columns as MutableReactive<List<ColumnInfo<UnknownModel>>>,
-                linkTo = if (wide) null else { row ->
-                    val id = idOf(row)
-                    ;{ DetailAdminPage(collectionName, id) }
-                },
-                action = if (!wide) null else { row -> selectedId.value = idOf(row) },
-                rowTheme = { if (wide && idOf(it) == shownId()) SelectedSemantic else ThemeDerivation.None },
-            )
+            val items = remember { mc.query(query(), if (live()) RefreshPolicy.LIVE else RefreshPolicy(Duration.ZERO, 5.minutes)) }
+            val chosen = forms.chosen(page)
+            expanding.swapView {
+                swapping(current = { chosen().id == RendererId("table") }) { isTable ->
+                    if (isTable) renderTable(
+                        module = forms,
+                        innerSerializer = mc.serializer,
+                        items = items,
+                        columns = columns as MutableReactive<List<ColumnInfo<UnknownModel>>>,
+                        linkTo = if (wide) null else { row ->
+                            val id = idOf(row)
+                            ;{ DetailAdminPage(collectionName, id) }
+                        },
+                        action = if (!wide) null else { row -> selectedId.value = idOf(row) },
+                        rowTheme = { if (wide && idOf(it) == shownId()) SelectedSemantic else ThemeDerivation.None },
+                    )
+                    else scrolling.frame { forms.view(page, remember { items()() })() }
+                }
+            }
         }
 
         fun ViewWriter.exportDialog() = dialog { close ->

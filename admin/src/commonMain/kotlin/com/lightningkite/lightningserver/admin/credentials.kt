@@ -2,9 +2,14 @@ package com.lightningkite.lightningserver.admin
 
 import com.lightningkite.services.database.optics.*
 import com.lightningkite.kiteui.fetch
+import com.lightningkite.kiteui.forms.ChoiceKey
 import com.lightningkite.kiteui.forms.FieldOrder
 import com.lightningkite.kiteui.forms.FieldVisibility
 import com.lightningkite.kiteui.forms.FormModule
+import com.lightningkite.kiteui.forms.Place
+import com.lightningkite.kiteui.forms.RendererId
+import com.lightningkite.kiteui.forms.kind
+import kotlinx.serialization.descriptors.StructureKind
 import com.lightningkite.kiteui.forms.SignedIn
 import com.lightningkite.kiteui.forms.nowByMinute
 import com.lightningkite.lightningserver.sessions.proofs.LiveAuthClientEndpoints
@@ -22,6 +27,7 @@ import com.lightningkite.reactive.context.awaitOnce
 import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.remember
+import com.lightningkite.reactive.lensing.lens
 import com.lightningkite.reactive.core.rememberSuspending
 import com.lightningkite.services.database.HasId
 import com.lightningkite.services.database.ModelPermissions
@@ -66,7 +72,7 @@ val serverSchema = rememberSuspending {
 data class AdminSettings(
     val showHiddenFields: Boolean = false,
     val editAllFields: Boolean = false,
-    val showAlternativeEditOptions: Boolean = false,
+    val developerRenderers: Boolean = false,
     val fieldsInDeclaredOrder: Boolean = false,
     /** A record's related records are listed on its page when there are at most this many; 0 shows only links. */
     val inlineRelatedUpTo: Int = 10,
@@ -75,6 +81,8 @@ data class AdminSettings(
     val liveData: Boolean = true,
     /** On a wide window, a list opens the selected record beside it instead of in its place. */
     val sideBySide: Boolean = true,
+    /** How each list, section and field was last chosen to be shown: the form module's [FormModule.remembered]. */
+    val rendererChoices: Map<ChoiceKey, RendererId> = emptyMap(),
 )
 
 val adminSettings = PersistentProperty("adminSettings", AdminSettings())
@@ -118,14 +126,16 @@ private fun KSerializer<*>.printDescriptorNested(label: String, tab: Int = 0) {
         prop.serializer.printDescriptorNested(prop.name, tab + 1)
     }
 }
-// Each read only the settings it uses, so changing another (side by side, related rows) doesn't rebuild open forms.
+// Each read only the settings it uses, so changing another (side by side, related rows, a renderer choice) doesn't
+// rebuild open forms.
 private val liveDataSetting = remember { adminSettings().liveData }
+private val rendererChoices = adminSettings.lens(get = { it.rendererChoices }, modify = { o, it -> o.copy(rendererChoices = it) })
 private val formSettings = remember {
     val all = adminSettings()
     AdminSettings(
         showHiddenFields = all.showHiddenFields,
         editAllFields = all.editAllFields,
-        showAlternativeEditOptions = all.showAlternativeEditOptions,
+        developerRenderers = all.developerRenderers,
         fieldsInDeclaredOrder = all.fieldsInDeclaredOrder,
     )
 }
@@ -171,6 +181,8 @@ private suspend fun awaitPermissionsOf(collection: String): ModelPermissions<Unk
 val adminFormModule = remember {
     adminServer().formModule(adminAuthentication(), ::awaitPermissionsOf).also {
         it.signedIn = adminSignedIn
+        it.remembered = rendererChoices
+        it.register(kind(StructureKind.CLASS), Place.Detail, RecordPage)
         val settings = formSettings()
         if (settings.showHiddenFields) {
             it.visibilitySettings.forEach { (fqn, visibility) ->
@@ -183,7 +195,7 @@ val adminFormModule = remember {
             }
             it.savedIdsEditable = true
         }
-        if (settings.showAlternativeEditOptions) {
+        if (settings.developerRenderers) {
             it.offerDeveloperRenderers = true
         }
         if (settings.fieldsInDeclaredOrder) {

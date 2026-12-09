@@ -5,6 +5,14 @@ import com.lightningkite.kiteui.QueryParameter
 import com.lightningkite.kiteui.ExperimentalKiteUi
 import com.lightningkite.kiteui.Routable
 import com.lightningkite.kiteui.forms.ColumnInfo
+import com.lightningkite.kiteui.forms.Place
+import com.lightningkite.kiteui.forms.RenderContext
+import com.lightningkite.kiteui.forms.RendererId
+import com.lightningkite.kiteui.forms.ViewRenderer
+import com.lightningkite.kiteui.forms.rendererMenu
+import com.lightningkite.kiteui.models.H2Semantic
+import com.lightningkite.kiteui.models.HeaderSemantic
+import kotlinx.serialization.builtins.ListSerializer
 import com.lightningkite.kiteui.forms.FormModule
 import com.lightningkite.kiteui.forms.ReverseRelation
 import com.lightningkite.kiteui.forms.defaultColumns
@@ -157,7 +165,13 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
                                 }
                             }
                         }
-                        h2 { ::content { mc.serializer.titleOf(item.published()).ifBlank { mc.serializer.displayName } } }
+                        val untitled = remember { mc.serializer.titleOf(item.published()).isBlank() }
+                        themed(HeaderSemantic + H2Semantic).swapView {
+                            swapping(current = { untitled() }) { untitled ->
+                                if (untitled) text(mc.serializer.displayName)
+                                else forms.view(RenderContext(mc.serializer, place = Place.Title), item.published)()
+                            }
+                        }
                         with(forms) { statusChips(item, mc.serializer) }
                     }
                     atTop.rowWrapping {
@@ -214,22 +228,20 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
                 swapView {
                     swapping(current = { editingNow() }) { edit ->
                         if (edit) editor(forms, mc, item)
-                        else col {
-                            val shown: Reactive<UnknownModel> = item
-                            // The ID is in the header, beside its copy button.
-                            with(forms) { fields(shown, defaultFields(mc.serializer).filter { it.name != "_id" }) }
-                        }
+                        else forms.view(RenderContext(mc.serializer, place = Place.Detail), item)()
                     }
                 }
             }
         }
+        // Read alone, so choosing how a section is shown doesn't rebuild them all.
+        val inlineRelatedUpTo = remember { adminSettings().inlineRelatedUpTo }
         // Below the record rather than beside it: a related table needs the width.
         shownWhen { exists() }.col {
             reactive {
                 clearChildren()
                 val forms = adminFormModule()
                 val server = adminServer()
-                val inlineUpTo = adminSettings().inlineRelatedUpTo
+                val inlineUpTo = inlineRelatedUpTo()
                 val mc = mc()
                 val id = DefaultUriFormat.decodeFromString(mc.serializer._id().serializer, itemId)
                 for (relation in forms.reverseRelations(mc.serializer.descriptor.serialName)) {
@@ -330,23 +342,37 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
                         add()
                     }
                     count <= inlineUpTo -> card.col {
-                        row {
-                            centered.expanding.h4("${relation.name} ($count)")
-                            add()
-                        }
-                        val idSerializer = adminServer().models.getValue(collection).vidserializer
                         val forms = adminFormModule()
                         val referencingField = relation.field.fields.map { it.name }
                         val type = relation.type.serializer
-                        table(
-                            data = relation.type.cache().query(Query(relation.condition(id), orderBy = type.naturalSort(), limit = inlineUpTo)),
-                            columns = Constant(
-                                type.defaultColumns()
-                                    .filter { it.fields.map { it.name } != referencingField }
-                                    .map { ColumnInfo(it).tableColumn(forms) }
-                            ),
-                            rowContainer = linkTo { DetailAdminPage(collection, DefaultUriFormat.encodeToString(idSerializer, it._id)) },
+                        val section = RenderContext(
+                            ListSerializer(type),
+                            place = Place.Section,
+                            route = "collections/$collectionName/detail/{itemId}#${referencingField.joinToString(".")}",
                         )
+                        row {
+                            centered.expanding.h4("${relation.name} ($count)")
+                            with(forms) { centered.rendererMenu(section, forms.options(section)) }
+                            add()
+                        }
+                        val idSerializer = adminServer().models.getValue(collection).vidserializer
+                        val records = relation.type.cache().query(Query(relation.condition(id), orderBy = type.naturalSort(), limit = inlineUpTo))
+                        val chosen = forms.chosen(section)
+                        swapView {
+                            swapping(current = { chosen().id == RendererId("table") }) { isTable ->
+                                // The library's table can't link its rows, so the table is drawn here.
+                                if (isTable) table(
+                                    data = records,
+                                    columns = Constant(
+                                        type.defaultColumns()
+                                            .filter { it.fields.map { it.name } != referencingField }
+                                            .map { ColumnInfo(it).tableColumn(forms) }
+                                    ),
+                                    rowContainer = linkTo { DetailAdminPage(collection, DefaultUriFormat.encodeToString(idSerializer, it._id)) },
+                                )
+                                else forms.view(section, records)()
+                            }
+                        }
                     }
                     else -> card.row {
                         centered.expanding.link {
@@ -409,5 +435,17 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
                 }
             }
         }
+    }
+}
+
+/** A record read on its page: its fields, but not the ID, which the heading shows beside its copy button. */
+internal object RecordPage : ViewRenderer<Any?> {
+    override val id = RendererId("record-page")
+    override val name = "Fields"
+    override val intent = "Shows each field, in rows, leaving the ID to the heading."
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
+        fields(value, module.defaultFields(context.serializer).filter { it.name != "_id" })
     }
 }

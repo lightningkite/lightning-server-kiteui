@@ -9,6 +9,8 @@ import com.lightningkite.services.database.optics.Field
 import com.lightningkite.services.database.optics.fields
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.modules.EmptySerializersModule
@@ -41,6 +43,15 @@ class ChoiceKeyTest {
     fun aCollectionInADetailIsKeyedByPlaceOwnerAndPath() {
         val context = RenderContext(tasks, location = FieldLocation(Constant(PlacesFamily()), PlacesFamily.children), place = Place.Section)
         assertEquals(ChoiceKey("Section:Family.children"), module.choiceKey(context))
+    }
+
+    @Test
+    fun rememberedChoicesAreStoredAsAPlainJsonObject() {
+        val choices = mapOf(ChoiceKey("Page:Task@/tasks") to RendererId("list"))
+        val serializer = MapSerializer(ChoiceKey.serializer(), RendererId.serializer())
+        val json = Json.encodeToString(serializer, choices)
+        assertEquals("""{"Page:Task@/tasks":"list"}""", json)
+        assertEquals(choices, Json.decodeFromString(serializer, json))
     }
 
     @Test

@@ -41,7 +41,8 @@ public enum class Place(public val fallback: Place?) {
 @JvmInline
 public value class RendererId(public val raw: String)
 
-/** What a remembered choice is stored under. Built by the module; opaque to the app. */
+/** What a remembered choice is stored under. Built by the module; opaque to the app, which persists it. */
+@Serializable
 @JvmInline
 public value class ChoiceKey(public val raw: String)
 
