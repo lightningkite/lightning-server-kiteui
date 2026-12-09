@@ -3,6 +3,7 @@
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.kiteui.models.Dimension
+import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.atTop
@@ -70,7 +71,7 @@ internal object SealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
             expanding.swapView {
                 swapping(current = { shown() }) { option ->
                     val sub = optionContext(context, option.serializer)
-                    module.form(sub, value.lens(get = { if (serializer.serializableOptionsIdentify(it) == option) it else sub.serializer.default() }, set = { it }) as MutableReactive<Any?>)()
+                    module.form(sub, (value.lens(get = { if (serializer.serializableOptionsIdentify(it) == option) it else sub.serializer.default() }, set = { it }) as MutableReactive<Any?>).validated())()
                 }
             }
         }

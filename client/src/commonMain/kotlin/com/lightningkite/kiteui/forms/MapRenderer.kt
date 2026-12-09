@@ -3,6 +3,7 @@
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.kiteui.models.Dimension
+import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.kiteui.models.Icon
 import com.lightningkite.kiteui.models.ListSemantic
 import com.lightningkite.kiteui.models.px
@@ -118,11 +119,11 @@ internal object MapEntries : ViewRenderer<Any?>, EditRenderer<Any?> {
                         card.row {
                             expanding.col {
                                 subtext("Key")
-                                module.form(keyContext, keyLens)()
+                                module.form(keyContext, keyLens.validated())()
                             }
                             expanding.col {
                                 subtext("Value")
-                                module.form(valueContext, valueLens)()
+                                module.form(valueContext, valueLens.validated())()
                             }
                             centered.button {
                                 icon(Icon.close.copy(width = 1.rem, height = 1.rem), "Remove")

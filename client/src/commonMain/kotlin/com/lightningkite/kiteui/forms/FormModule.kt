@@ -25,6 +25,9 @@ import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.Signal
 import com.lightningkite.reactive.core.remember
 import com.lightningkite.reactive.extensions.asyncReactive
+import com.lightningkite.reactive.lensing.lens
+import com.lightningkite.reactive.lensing.validation.MutableValidated
+import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.services.database.ModelPermissions
 import com.lightningkite.services.database.SerializableAnnotation
 import com.lightningkite.services.database.VirtualInstance
@@ -294,13 +297,12 @@ public class FormModule {
 
     /**
      * The renderers registered by place for [context], as one legacy renderer, when they can both view and edit it.
-     * Null for a type not moved to places yet, which the legacy renderers still draw; asked quietly for that reason.
+     * Asked quietly, as drawing warns.
      */
     @Suppress("UNCHECKED_CAST")
     private fun <T> bridged(context: RenderContext<T>): LegacyRenderer<T>? {
         val views = quietViewCandidates(context)
         val edits = candidates(context, editRegistrations, ignoringNullability = false)
-        if (views.all { it.match == AnythingMatch } || edits.all { it.match == AnythingMatch }) return null
         val viewer = chosen(context, views) as ViewRenderer<T>? ?: return null
         val editor = chosen(context, edits) as EditRenderer<T>? ?: return null
         return PlacesBridge(viewer, editor)
@@ -570,14 +572,61 @@ public class FormModule {
     /**
      * Render an editable form for the value.
      */
-    public fun <T> form(context: RenderContext<T>, value: MutableReactive<T>): ElementWriter.CanAddTheme.() -> Unit =
-        select(context).form(context, value, this)
+    public fun <T> form(context: RenderContext<T>, value: MutableValidated<T>): ElementWriter.CanAddTheme.() -> Unit {
+        val editor = editRenderer(context) ?: error("Nothing edits ${context.serializer.descriptor.serialName}; was defaults() called?")
+        return {
+            val writer = this
+            with(this@FormModule) { with(editor) { writer.edit(context, value) } }
+        }
+    }
 
     /**
-     * Render a read-only view of the value.
+     * Render a read-only view of the value, by the renderer for the value that isn't null; a null reads as that
+     * renderer's [ViewRenderer.empty], or else as a dash in a line and "Not set" anywhere else.
      */
-    public fun <T> view(context: RenderContext<T>, value: Reactive<T>): ElementWriter.CanAddTheme.() -> Unit =
-        select(context).view(context, value, this)
+    @Suppress("UNCHECKED_CAST")
+    public fun <T> view(context: RenderContext<T>, value: Reactive<T>): ElementWriter.CanAddTheme.() -> Unit {
+        val shown = context.notNull()
+        val viewer = viewRenderer(shown) ?: error("Nothing views ${context.serializer.descriptor.serialName}; was defaults() called?")
+        val draw: ElementWriter.CanAddTheme.(Reactive<Any?>) -> Unit = { present ->
+            val writer = this
+            with(this@FormModule) { with(viewer) { writer.view(shown, present) } }
+        }
+        if (!context.serializer.descriptor.isNullable) return { draw(value) }
+        return {
+            swapView {
+                swapping(current = { value() == null }) { absent ->
+                    if (absent) text(viewer.absentText(shown))
+                    else {
+                        // The view may read a null once more before the swap replaces it.
+                        var last: Any? = null
+                        draw(value.lens { (it ?: last).also { last = it } })
+                    }
+                }
+            }
+        }
+    }
+
+    /** One spreadsheet cell per value, as [context]'s renderer at [Place.Line] writes it; a null is an empty cell. */
+    @Suppress("UNCHECKED_CAST")
+    internal suspend fun <T> exportTexts(context: RenderContext<T>, values: List<T>): List<String> {
+        val line = context.notNull().copy(place = Place.Line)
+        val viewer = viewRenderer(line) ?: error("Nothing views ${context.serializer.descriptor.serialName}; was defaults() called?")
+        val texts = viewer.exportTexts(line, values.filterNotNull(), this).iterator()
+        return values.map { if (it == null) "" else texts.next() }
+    }
+
+    /**
+     * Whether a plain editor other than the record's fields takes [context], such as a coordinate's, a date range's or
+     * a sealed class's own editor.
+     */
+    @Suppress("UNCHECKED_CAST")
+    internal fun hasOwnEditor(context: RenderContext<*>): Boolean = editRegistrations.any { registration ->
+        registration.renderer !is Fields && registration.match != AnythingMatch && registration.plain &&
+            (registration.within == null || registration.within.isSatisfiedBy(context.enclosing)) &&
+            registration.match.accepts(context, ignoringNullability = false) &&
+            (registration.renderer as Renderer<Any?>).fits(context as RenderContext<Any?>, this)
+    }
 
     /**
      * Render a compact editable cell.
@@ -685,7 +734,7 @@ public class FormModule {
         return {
             swapView {
                 swapping(current = { value().isNotSet() }) { absent ->
-                    if (absent) fieldWithoutBorder(label, description) { notSet() } else labeled()
+                    if (absent) fieldWithoutBorder(label, description) { subtext("Not set") } else labeled()
                 }
             }
         }

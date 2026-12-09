@@ -1,6 +1,7 @@
 package com.lightningkite.lightningserver.admin.tests
 
 import com.lightningkite.kiteui.Routable
+import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.kiteui.forms.FormModule
 import com.lightningkite.kiteui.forms.RenderContext
 import com.lightningkite.kiteui.forms.defaults
@@ -36,7 +37,7 @@ class FieldTestScreen: Page {
                         val context = RenderContext(s)
                         val value = Signal(s.default())
                         // Use FormModule.form() instead of calling renderer directly - handles type variance
-                        module.form(context, value)()
+                        module.form(context, value.validated())()
                     } catch (e: Throwable) {
                         text("Error on ${renderer.name}: ${e.message}")
                     }

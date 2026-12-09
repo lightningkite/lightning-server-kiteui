@@ -10,6 +10,7 @@ import com.lightningkite.services.database.optics.notNull
 import com.lightningkite.services.database.SerializableAnnotationValue
 import com.lightningkite.services.database.serializableAnnotations
 import com.lightningkite.services.database.listElement
+import com.lightningkite.services.database.nullElement
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 
@@ -77,12 +78,19 @@ public data class RenderContext<T>(
 internal fun RenderContext<*>.elementContext(elementSerializer: KSerializer<Any?>): RenderContext<Any?> =
     RenderContext(elementSerializer, fieldAnnotations.filter { it.fqn == Annotations.References || it.fqn == Annotations.MultipleReferences })
 
-/** Each collection as its elements' texts joined with "; ", from one [LegacyRenderer.exportTexts] call for every row's elements. */
+/** Each collection as its elements' texts joined with "; ", from one [FormModule.exportTexts] call for every row's elements. */
 @Suppress("UNCHECKED_CAST")
 internal suspend fun RenderContext<*>.exportElements(values: List<Collection<Any?>>, module: FormModule): List<String> {
     val element = elementContext(serializer.listElement() as KSerializer<Any?>)
-    val texts = module.select(element).exportTexts(element, values.flatten(), module).iterator()
+    val texts = module.exportTexts(element, values.flatten()).iterator()
     return values.map { row -> row.joinToString("; ") { texts.next() } }
+}
+
+/** The context for the value here once it isn't null; this context itself when it can't be null. */
+@Suppress("UNCHECKED_CAST")
+internal fun RenderContext<*>.notNull(): RenderContext<Any?> {
+    val inner = serializer.nullElement() as KSerializer<Any?>? ?: return this as RenderContext<Any?>
+    return (this as RenderContext<Any?>).copy(serializer = inner, location = location?.notNull())
 }
 
 public class FieldLocation<R>(public val record: Reactive<R>, public val path: Optic<R, *>)

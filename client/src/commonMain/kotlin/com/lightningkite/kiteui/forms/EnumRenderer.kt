@@ -66,4 +66,6 @@ internal object Dropdown : ViewRenderer<Any?>, EditRenderer<Any?> {
 internal fun FormModule.registerEnum() {
     register(kind(SerialKind.ENUM), Place.Line, Dropdown)
     register(kind(SerialKind.ENUM), Dropdown)
+    // Beats the optional value's checkbox, as it offers "N/A" itself.
+    register(shape("nullable enum") { it.isNullable && it.kind == SerialKind.ENUM }, Dropdown)
 }

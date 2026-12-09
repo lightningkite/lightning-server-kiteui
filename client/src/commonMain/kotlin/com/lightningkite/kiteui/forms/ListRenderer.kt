@@ -3,6 +3,7 @@
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.kiteui.models.Dimension
+import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.kiteui.models.DragData
 import com.lightningkite.kiteui.models.DragEvent
 import com.lightningkite.kiteui.models.DropTargetDelegate
@@ -118,7 +119,7 @@ internal object ListCards : ViewRenderer<Any?>, EditRenderer<Any?> {
                                 } ?: false
                             }
                         }
-                        expanding.frame { module.form(elementContext, itemLens.flatten())() }
+                        expanding.frame { module.form(elementContext, itemLens.flatten().validated())() }
                         button {
                             centered.icon(Icon.close.copy(width = 1.rem, height = 1.rem), "Remove")
                             onClick {

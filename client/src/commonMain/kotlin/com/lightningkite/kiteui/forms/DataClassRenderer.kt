@@ -2,17 +2,13 @@
 
 package com.lightningkite.kiteui.forms
 
-import com.lightningkite.kiteui.models.Icon
+import com.lightningkite.kiteui.models.Dimension
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.ElementWriter
-import com.lightningkite.kiteui.views.ViewWriter
-import com.lightningkite.kiteui.views.centered
 import com.lightningkite.kiteui.views.direct.*
-import com.lightningkite.kiteui.views.direct.icon
-import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.lensing.lens
-import com.lightningkite.reactive.lensing.validation.validated
+import com.lightningkite.reactive.lensing.validation.MutableValidated
 import com.lightningkite.services.database.SerializableAnnotation
 import com.lightningkite.services.database.SerializableAnnotationValue
 import com.lightningkite.services.database.optics.Field
@@ -22,43 +18,58 @@ import com.lightningkite.services.data.titleCase
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.descriptors.StructureKind
 
-/** Renders a data class as [FormModule.defaultFields], laid out as [fields] does. */
-public object DataClassRenderer : LegacyRenderer<Any> {
-    override val name: String = "Fields"
+/** A record as its title fields in a row: in a cell, on a card, as a heading. */
+internal object RecordTitle : ViewRenderer<Any?> {
+    override val id = RendererId("title")
+    override val name = "Title"
+    override val intent = "Names the record by its title fields."
+    override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 30.rem
+    // A type with an editor of its own, like a coordinate, is drawn by that renderer in a line too.
+    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean =
+        !context.serializer.fields.isNullOrEmpty() && !module.hasOwnEditor(context)
 
-    override fun priority(context: RenderContext<Any>, module: FormModule): Float {
-        val descriptor = context.serializer.descriptor
-        if (descriptor.kind != StructureKind.CLASS) return -1f
-        if (context.serializer.fields.isNullOrEmpty()) return -1f
-        // Lower priority to let more specific renderers win
-        return 0.6f
+    private fun titleContext(context: RenderContext<Any?>, path: Optic<Any?, *>): RenderContext<Any?> =
+        RenderContext(
+            path.readSerializer,
+            path.fields.last().serializableAnnotationsWithPkAnnotationIfId(context.serializer.descriptor.serialName),
+            place = Place.Line,
+        )
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
+        row {
+            for (path in describe(context.serializer).title) module.view(titleContext(context, path), value.lens { path.get(it) })()
+        }
     }
 
-    override fun form(
-        context: RenderContext<Any>,
-        value: MutableReactive<Any>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit {
-        val fields = childFields(context, value, module)
-        val editable = value.validated()
-        return { fieldRows(module, fields) { editableField(module, editable, it) } }
+    override suspend fun exportTexts(context: RenderContext<Any?>, values: List<Any?>, module: FormModule): List<String> {
+        val textsByTitle = describe(context.serializer).title.map { path ->
+            module.exportTexts(titleContext(context, path), values.map { path.get(it) })
+        }
+        return values.indices.map { row -> textsByTitle.joinToString(" ") { it[row] } }
     }
+}
 
-    override fun view(
-        context: RenderContext<Any>,
-        value: Reactive<Any>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit {
-        val fields = childFields(context, value, module)
-        return { fieldRows(module, fields) { readOnlyField(module, value, it) } }
-    }
+/**
+ * A record as [FormModule.defaultFields], laid out as [fields] does, under its label.  On a type with an editor of its
+ * own, such as a coordinate or a date range, it is only for developers.
+ */
+internal class Fields(override val developer: Boolean) : ViewRenderer<Any?>, EditRenderer<Any?> {
+    override val id = RendererId("fields")
+    override val name = "Fields"
+    override val intent = "Shows and edits each field, in rows."
+    override val drawsLabel = true
+    override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 30.rem
+    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean =
+        !context.serializer.descriptor.isNullable && !context.serializer.fields.isNullOrEmpty() &&
+            module.hasOwnEditor(context) == developer
 
     /**
      * The fields to show of [value], each located in the record being edited: the record that holds [value] when the
      * context says where it sits, otherwise [value] itself, which stays the caller's reactive (a `Draft`, say) rather
      * than a wrapper of it.
      */
-    private fun childFields(context: RenderContext<Any>, value: Reactive<Any>, module: FormModule): List<FormField<Any>> {
+    private fun childFields(context: RenderContext<Any?>, value: Reactive<Any?>, module: FormModule): List<FormField<Any?>> {
         val ownerSerialName = context.serializer.descriptor.serialName
         return module.defaultFields(context.serializer).map { field ->
             val location = context.location?.child(field) ?: FieldLocation(value, field)
@@ -66,69 +77,22 @@ public object DataClassRenderer : LegacyRenderer<Any> {
         }
     }
 
-    override fun cellView(
-        context: RenderContext<Any>,
-        value: Reactive<Any>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit {
-        val titles = context.serializer.defaultTitleFields().map { it to titleContext(context, it) }
-        if (titles.isEmpty()) return { text { ::content { value().toString() } } }
-        return {
-            row {
-                for ((path, titleContext) in titles) module.cellView(titleContext, value.lens { path.get(it) })()
-            }
-        }
-    }
-
-    override suspend fun exportTexts(context: RenderContext<Any>, values: List<Any>, module: FormModule): List<String> {
-        val titles = context.serializer.defaultTitleFields()
-        if (titles.isEmpty()) return values.map { it.toString() }
-        val textsByTitle = titles.map { path ->
-            val titleContext = titleContext(context, path)
-            module.select(titleContext).exportTexts(titleContext, values.map { path.get(it) }, module)
-        }
-        return values.indices.map { row -> textsByTitle.joinToString(" ") { it[row] } }
-    }
-
-    private fun titleContext(context: RenderContext<Any>, path: Optic<Any, *>): RenderContext<Any?> =
-        RenderContext(path.readSerializer, path.fields.last().serializableAnnotationsWithPkAnnotationIfId(context.serializer.descriptor.serialName))
-
-    // cellForm uses default dialog behavior
-
-    override fun columnWidth(context: RenderContext<Any>, module: FormModule): Double = 30.0
-
-    // Data classes use a section header instead of the field() wrapper to avoid nesting labels
-    override fun labeledForm(
-        context: RenderContext<Any>,
-        value: MutableReactive<Any>,
-        module: FormModule,
-        label: String,
-        description: String?
-    ): ElementWriter.CanAddTheme.() -> Unit = {
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
+        val fields = childFields(context, value, module)
         col {
-            sectionHeader(label, description)
-            form(context, value, module)()
+            sectionHeading(context)
+            fieldRows(module, fields) { readOnlyField(module, value, it) }
         }
     }
 
-    override fun labeledView(
-        context: RenderContext<Any>,
-        value: Reactive<Any>,
-        module: FormModule,
-        label: String,
-        description: String?
-    ): ElementWriter.CanAddTheme.() -> Unit = {
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Any?>, value: MutableValidated<Any?>) {
+        val fields = childFields(context, value, module)
         col {
-            sectionHeader(label, description)
-            view(context, value, module)()
+            sectionHeading(context)
+            fieldRows(module, fields) { editableField(module, value, it) }
         }
-    }
-}
-
-private fun ViewWriter.sectionHeader(label: String, description: String?) {
-    row {
-        h4(label)
-        description?.let { centered.textPopover(it).icon(Icon.info.copy(width = 1.rem, height = 1.rem), "Info") }
     }
 }
 
@@ -163,8 +127,15 @@ public val Field<*, *>.group: String?
         ?.values?.values?.firstOrNull()
         ?.let { it as? SerializableAnnotationValue.StringValue }?.value
 
-public fun FormModule.registerObject() {
-    register(Selector(kind = StructureKind.CLASS), DataClassRenderer)
+internal fun FormModule.registerRecords() {
+    val record = kind(StructureKind.CLASS)
+    register(record, Place.Line, RecordTitle)
+    val fields = Fields(developer = false)
+    register(record, Place.Block, fields)
+    register(record, fields)
+    val developerFields = Fields(developer = true)
+    register(record, Place.Block, developerFields)
+    register(record, developerFields)
 }
 
 internal fun Field<*, *>.serializableAnnotationsWithPkAnnotationIfId(fqn: String) = if(this.name == "_id" && this.serializableAnnotations.any {

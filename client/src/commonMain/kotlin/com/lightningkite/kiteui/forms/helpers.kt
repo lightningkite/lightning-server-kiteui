@@ -21,6 +21,7 @@ import com.lightningkite.kiteui.reactive.validate
 import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.lensing.validation.IssueTracking
 import com.lightningkite.reactive.lensing.validation.issues
+import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.reactive.core.Constant
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
@@ -163,7 +164,7 @@ public inline fun <reified T> ElementWriter.CanAddTheme.labeledView(module: Form
  */
 public fun <T> ElementWriter.CanAddTheme.form(module: FormModule, serializer: KSerializer<T>, value: MutableReactive<T>) {
     val context = RenderContext(serializer)
-    module.form(context, value)(this)
+    module.form(context, value.validated())(this)
 }
 
 /**

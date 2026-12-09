@@ -7,16 +7,17 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
 class OptionalSectionSelectionTest {
     private val module = FormModule().apply { defaults() }
-    private fun selected(serializer: KSerializer<*>) = module.select(RenderContext(serializer))
+    private fun editor(serializer: KSerializer<*>) = module.editRenderer(RenderContext(serializer))
 
     @Test
     fun aNullableDataClassIsAnOptionalSection() {
-        assertEquals<LegacyRenderer<*>>(OptionalSectionRenderer, selected(FieldsTestAddress.serializer().nullable))
-        assertEquals<LegacyRenderer<*>>(OptionalSectionRenderer, module.select(RenderContext(FieldsTestRacer.address.serializer)))
+        assertSame<Any?>(OptionalSection, editor(FieldsTestAddress.serializer().nullable))
+        assertSame<Any?>(OptionalSection, editor(FieldsTestRacer.address.serializer))
     }
 
     @Test
@@ -28,12 +29,18 @@ class OptionalSectionSelectionTest {
             Uuid.serializer().nullable,
             StatusTestCode.serializer().nullable,
             StatusTestRecord.trial.serializer,
-        )) assertNotEquals<LegacyRenderer<*>>(OptionalSectionRenderer, selected(serializer), serializer.descriptor.serialName)
+        )) assertNotEquals<Any?>(OptionalSection, editor(serializer), serializer.descriptor.serialName)
+        assertSame<Any?>(OptionalValue, editor(String.serializer().nullable))
+        assertSame<Any?>(Dropdown, editor(StatusTestStage.serializer().nullable), "the dropdown offers N/A itself")
     }
 
     @Test
     fun aNonNullDataClassIsPlainFields() {
-        assertEquals<LegacyRenderer<*>>(DataClassRenderer, selected(FieldsTestAddress.serializer()))
+        val address = RenderContext(FieldsTestAddress.serializer())
+        val fields = module.editRenderer(address)
+        assertTrue(fields is Fields && !fields.developer, fields.toString())
+        assertSame<Any?>(fields, module.viewRenderer(address))
+        assertSame<Any?>(RecordTitle, module.viewRenderer(address.copy(place = Place.Line)))
     }
 
     @Test
@@ -44,5 +51,8 @@ class OptionalSectionSelectionTest {
         assertSame<Renderer<*>?>(OngoingDateRange, module.viewRenderer(employed))
         assertSame<Renderer<*>?>(ClosedDateRange, module.editRenderer(season))
         assertSame<Renderer<*>?>(ClosedDateRange, module.viewRenderer(season))
+        assertTrue(module.options(season).none { it.id.raw == "fields" } && module.editOptions(season).none { it.id.raw == "fields" })
+        val developer = module.copy().apply { offerDeveloperRenderers = true }
+        assertTrue(developer.editOptions(season).any { it.id.raw == "fields" }, "fields on a single-value type are for developers")
     }
 }

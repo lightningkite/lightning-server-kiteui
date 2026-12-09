@@ -3,6 +3,7 @@
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.kiteui.models.Dimension
+import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
@@ -44,13 +45,13 @@ internal object Wrapped : ViewRenderer<Any?>, EditRenderer<Any?> {
 
     override suspend fun exportTexts(context: RenderContext<Any?>, values: List<Any?>, module: FormModule): List<String> {
         val (wrapper, inner) = inner(context)
-        return module.select(inner).exportTexts(inner, values.map { wrapper.inner(it) }, module)
+        return module.exportTexts(inner, values.map { wrapper.inner(it) })
     }
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Any?>, value: MutableValidated<Any?>) {
         val (wrapper, inner) = inner(context)
-        module.form(inner, value.lens(get = { wrapper.inner(it) }, set = { wrapper.outer(it) }) as MutableReactive<Any?>)()
+        module.form(inner, (value.lens(get = { wrapper.inner(it) }, set = { wrapper.outer(it) }) as MutableReactive<Any?>).validated())()
     }
 }
 

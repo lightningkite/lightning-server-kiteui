@@ -8,12 +8,12 @@ package com.lightningkite.kiteui.forms
  * - Date/Time: Instant, LocalDateTime, LocalDate, LocalTime, TimeZone, OngoingLocalDateRange, ClosedLocalDateRange
  * - Special types: UUID, EmailAddress, PhoneNumber, GeoCoordinate
  * - Enums: Any enum type
- * - Nullable: Generic wrapper for T? types; a nullable data class as an "Add …" button or a section with "Remove"
- * - Collections: List<T>, Set<T>, Map<K, V>
+ * - Nullable: a checkbox beside the value's editor; a nullable record as an "Add …" button or a section with "Remove"
+ * - Collections: List<T>, Set<T>, Map<K, V>, and a list of records as a table
  * - EnumSets: Set<EnumType> rendered as checkboxes
- * - Objects: Data classes with field-by-field rendering
+ * - Records: their title in a line, their fields elsewhere
  * - Wrappers: Value classes
- * - Alternative renderers: JSON (any type), CSV (list of data classes), Hex (numeric types)
+ * - For developers: JSON (any type), CSV (list of data classes), Hex (numeric types)
  *
  * ## Usage
  * ```kotlin
@@ -22,7 +22,10 @@ package com.lightningkite.kiteui.forms
  */
 public fun FormModule.defaults() {
     registeringLibrary = true
-    // Specific type renderers (higher priority)
+    // First, as every other editor of a nullable value at the same level comes before them.
+    registerNullable()
+    registerOptionalSection()
+
     registerPrimitives()
     registerDateTimes()
     registerDateRanges()
@@ -31,11 +34,7 @@ public fun FormModule.defaults() {
     registerSortPath()
     registerCondition()
     registerModification()
-
-    // Annotation-based renderers
     registerForeignKey()
-
-    // Structural renderers (lower priority, match by kind/structure)
     registerEnum()
     registerWrapper()
     registerMySealed()
@@ -47,11 +46,8 @@ public fun FormModule.defaults() {
     registerEnumSet()
     registerMap()
     registerTable()
-    registerObject()
-    registerNullable()
-    registerOptionalSection()
+    registerRecords()
 
-    // Alternative renderers (lower priority, selectable via switcher) - by Claude
     registerJson()
     registerHex()
     registerCsv()

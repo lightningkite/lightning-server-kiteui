@@ -3,6 +3,7 @@
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.kiteui.models.Dimension
+import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.card
@@ -112,7 +113,7 @@ internal object ConditionFillIn : ViewRenderer<Condition<Any?>>, EditRenderer<Co
             expanding.swapView {
                 swapping(current = { shown() }) { option ->
                     val sub = partContext(context, option.serializer)
-                    module.form(sub, value.lens(get = { if (option.isInstance(it)) it else sub.serializer.default() }, set = { it }) as MutableReactive<Condition<Any?>>)(centeredVertically)
+                    module.form(sub, (value.lens(get = { if (option.isInstance(it)) it else sub.serializer.default() }, set = { it }) as MutableReactive<Condition<Any?>>).validated())(centeredVertically)
                 }
             }
         }

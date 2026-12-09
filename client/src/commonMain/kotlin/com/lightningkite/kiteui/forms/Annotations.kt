@@ -138,17 +138,10 @@ public fun <T> KSerializer<T>.naturalSort(): List<SortPart<T>> {
         (it as? SerializableAnnotationValue.StringValue)?.value?.let {
             DefaultUriFormat.decodeFromString(SortPart.serializer(this@naturalSort), it)
         }
-    } ?: fields?.find {
-        !it.serializer.descriptor.isNullable && it.serializer.descriptor.serialNameFQN() == Instant.serializer().descriptor.serialName
-    }?.let {
+    } ?: describe(this).mainDate?.let {
         // Timestamps - sort descending (most recent first)
         @Suppress("UNCHECKED_CAST")
-        listOf(
-            SortPart(
-                it as Field<T, Instant>,
-                ascending = false
-            )
-        )
+        listOf(SortPart(it as Optic<T, Instant>, ascending = false))
     } ?: fields?.find { it.name == "_id" && it.serializer == String.serializer() }?.let {
         // Named IDs (e.g., usernames, slugs) - sort ascending
         @Suppress("UNCHECKED_CAST")
@@ -158,7 +151,7 @@ public fun <T> KSerializer<T>.naturalSort(): List<SortPart<T>> {
                 ascending = true
             )
         )
-    } ?: defaultTitleFields().singleOrNull()?.takeIf { it.serializer == String.serializer() }?.let {
+    } ?: describe(this).title.singleOrNull()?.takeIf { it.serializer == String.serializer() }?.let {
         @Suppress("UNCHECKED_CAST")
         listOf(SortPart(it as Optic<T, String>, ascending = true))
     } ?: fields?.firstOrNull()?.let {
@@ -226,9 +219,9 @@ public fun <T> KSerializer<T>.defaultTitleFields(): List<Optic<T, *>> {
     return listOfNotNull(fields.find { !it.isAnId() } ?: fields.firstOrNull())
 }
 
-/** What a record is called: its [defaultTitleFields] joined with spaces. */
+/** What a record is called: its title fields joined with spaces. */
 public fun <T> KSerializer<T>.titleOf(item: T): String =
-    defaultTitleFields().joinToString(" ") { it.get(item).toString() }
+    describe(this).title.joinToString(" ") { it.get(item).toString() }
 
 private val titleFieldNames = listOf("name", "title", "subject", "label", "email", "slug", "key")
 

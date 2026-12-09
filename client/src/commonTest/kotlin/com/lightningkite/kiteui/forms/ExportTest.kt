@@ -250,7 +250,7 @@ class ExportTest {
             racers,
             listOf(
                 ColumnInfo(ExportTestRacer.club, module),
-                ColumnInfo(ExportTestRacer.club, NullableRenderer),
+                ColumnInfo(ExportTestRacer.club, module),
                 ColumnInfo(ExportTestRacer.pacers, module),
             ),
         )

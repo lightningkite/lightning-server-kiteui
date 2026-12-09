@@ -136,6 +136,36 @@ class PlacesDefaultsTest {
         assertEquals("chips", sort.viewedAt(Place.Block)?.id?.raw)
     }
 
+    // Its descriptor is a CLASS, as a record's is, so the record's fields must not outrank it.
+    @Test
+    fun aMySealedClassIsOptionsNotFields() {
+        val shapes = com.lightningkite.services.database.MySealedClassSerializer<PlacesShape>("Shapes", {
+            listOf(
+                com.lightningkite.services.database.MySealedClassSerializer.Option(PlacesShape.Circle.serializer(), "Circle", priority = 0) { it is PlacesShape.Circle },
+                com.lightningkite.services.database.MySealedClassSerializer.Option(PlacesShape.Square.serializer(), "Square", priority = 0) { it is PlacesShape.Square },
+            )
+        })
+        val context = RenderContext(shapes)
+        assertSame<Any?>(MySealedOptions, module.editRenderer(context))
+        assertSame<Any?>(MySealedOptions, context.viewedAt(Place.Block))
+        assertTrue(module.editOptions(context).none { it is Fields }, module.editOptions(context).toString())
+    }
+
+    @Test
+    fun recordsInASectionOrOnAPageAreATable() {
+        val racers = RenderContext(ListSerializer(FieldsTestRacer.serializer()))
+        assertSame<Any?>(Table, racers.viewedAt(Place.Section))
+        assertSame<Any?>(Table, racers.viewedAt(Place.Page))
+    }
+
+    @Test
+    fun aTypeNothingElseMatchesIsJsonWithAWarning() {
+        val unknown = RenderContext(kotlinx.serialization.ContextualSerializer(Any::class))
+        assertSame<Any?>(JsonText, module.editRenderer(unknown))
+        assertSame<Any?>(JsonLine, unknown.viewedAt(Place.Line))
+        assertTrue(module.warnedUnmatched.isNotEmpty())
+    }
+
     @Test
     fun aSetOfRecordsIsATableEditedAsASet() {
         val racers = RenderContext(SetSerializer(FieldsTestRacer.serializer()))

@@ -3,6 +3,7 @@
 package com.lightningkite.lightningserver.admin.tests
 
 import com.lightningkite.kiteui.QueryParameter
+import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.kiteui.Routable
 import com.lightningkite.kiteui.fileName
 import com.lightningkite.kiteui.forms.FormModule
@@ -252,7 +253,7 @@ class RendererGalleryScreen : Page {
                         h2("Form")
                         subtext("Editable form")
                         try {
-                            module.form(case.context, case.value)(this)
+                            module.form(case.context, case.value.validated())(this)
                         } catch (e: Throwable) {
                             text("Form rendering failed: ${e::class.simpleName}: ${e.message}")
                         }

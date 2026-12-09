@@ -3,6 +3,7 @@
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.kiteui.models.Dimension
+import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.centered
@@ -71,10 +72,10 @@ internal object VirtualSealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
             expanding.swapView {
                 swapping(current = { shown() }) { option ->
                     val sub = optionContext(context, option)
-                    module.form(sub, value.lens(
+                    module.form(sub, (value.lens(
                         get = { (it as VirtualSealedInstance).takeIf { it.option.index == option.index }?.value ?: sub.serializer.default() },
                         set = { VirtualSealedInstance(option, it!!) },
-                    ) as MutableReactive<Any?>)()
+                    ) as MutableReactive<Any?>).validated())()
                 }
             }
         }

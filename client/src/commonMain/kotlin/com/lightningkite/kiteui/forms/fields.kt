@@ -1,5 +1,6 @@
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.kiteui.models.px
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.ViewWriter
@@ -167,20 +168,42 @@ internal fun <T> ElementWriter.CanAddTheme.readOnlyField(form: FormModule, on: R
 
 private fun ViewWriter.fieldEditor(form: FormModule, field: FormField<*>, value: MutableValidated<Any?>) {
     val sentence = field.leaf.sentence
+    val description = field.leaf.description
     when {
         field.leaf.doesNotNeedLabel -> form.form(field.context, value)()
         sentence != null -> withSentence(sentence) { form.form(field.context, value)() }
-        else -> form.labeledFormWithSwitcher(field.context, value, field.label, field.leaf.description)()
+        form.editRenderer(field.context)?.drawsLabel == true -> form.form(field.context.copy(label = field.label, description = description), value)()
+        else -> fieldWithoutBorder(field.label, description, validate = value) { form.form(field.context, value)() }
     }
 }
 
 private fun ViewWriter.fieldView(form: FormModule, field: FormField<*>, value: Reactive<Any?>) {
     val sentence = field.leaf.sentence
+    val description = field.leaf.description
+    val shown = field.context.notNull()
     when {
         field.leaf.doesNotNeedLabel -> form.view(field.context, value)()
         sentence != null -> withSentence(sentence) { form.view(field.context, value)() }
-        else -> form.labeledViewWithSwitcher(field.context, value, field.label, field.leaf.description)()
+        // Every labelled value that is absent or empty reads alike, under its label.
+        else -> swapView {
+            val viewer = form.viewRenderer(shown) ?: error("Nothing views ${shown.serializer.descriptor.serialName}; was defaults() called?")
+            swapping(current = { value().isNotSet() }) { absent ->
+                when {
+                    absent -> fieldWithoutBorder(field.label, description) { subtext(viewer.absentText(shown)) }
+                    viewer.drawsLabel -> form.view(field.context.copy(label = field.label, description = description), value)()
+                    else -> fieldWithoutBorder(field.label, description) { form.view(field.context, value)() }
+                }
+            }
+        }
     }
+}
+
+private fun Any?.isNotSet(): Boolean = when (this) {
+    null -> true
+    is String -> isBlank()
+    is Collection<*> -> isEmpty()
+    is Map<*, *> -> isEmpty()
+    else -> false
 }
 
 private fun ViewWriter.withSentence(sentence: String, control: ViewWriter.() -> Unit) {
@@ -202,7 +225,7 @@ internal fun <T> ElementWriter.CanAddTheme.fieldRows(
     fields: List<FormField<T>>,
     renderField: ElementWriter.CanAddTheme.(FormField<T>) -> Unit,
 ) {
-    fun FormField<T>.width() = form.columnWidth(context) ?: UNKNOWN_FIELD_WIDTH_REM
+    fun FormField<T>.width() = form.width(context)?.let { it.px / 1.rem.px } ?: UNKNOWN_FIELD_WIDTH_REM
 
     val rows = mutableListOf<List<FormField<T>>>()
     val emittedGroups = mutableSetOf<String>()

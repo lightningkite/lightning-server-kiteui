@@ -3,6 +3,7 @@
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.reactive.lensing.validation.MutableValidated
+import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.kiteui.models.Dimension
 import com.lightningkite.kiteui.models.Icon
 import com.lightningkite.kiteui.models.rem
@@ -92,7 +93,7 @@ internal object SimpleFilter : EditRenderer<Condition<Any?>> {
                                     part.lens(
                                         get = { it.toFilterRow(type)?.value ?: path.defaultValue(operator) },
                                         set = { FilterRow(path, operator, it).toCondition() }
-                                    )
+                                    ).validated()
                                 )()
                             }
                         }

@@ -308,9 +308,10 @@ public fun <T> ElementWriter.CanAddTheme.renderTable(
     )
 }
 
-// Pulled forward from step 8 so a list of records keeps its table beside the list editor; Section and Page come then.
+// A page of records falls back to a section.
 internal fun FormModule.registerTable() {
     register(kind(StructureKind.LIST), Place.Block, Table)
-    // Beside the set's own cards, so a set of records is a table too.
+    register(kind(StructureKind.LIST), Place.Section, Table)
+    // Beside the set's own cards, so a set of records is a table too; a section holds nothing else.
     register(shape("set") { it.isSet }, Place.Block, Table)
 }

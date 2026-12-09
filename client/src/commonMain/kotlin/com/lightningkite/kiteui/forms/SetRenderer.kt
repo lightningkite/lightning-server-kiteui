@@ -3,6 +3,7 @@
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.kiteui.models.Dimension
+import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.kiteui.models.Icon
 import com.lightningkite.kiteui.models.ListSemantic
 import com.lightningkite.kiteui.models.px
@@ -62,7 +63,7 @@ internal object SetCards : ViewRenderer<Any?>, EditRenderer<Any?> {
             themed(ListSemantic).col {
                 forEachUpdating(set.lens(get = { it.toList() }, set = { it.toSet() }).lensByElementAssumingSetNeverManipulates()) { itemLens ->
                     card.row {
-                        expanding.frame { module.form(elementContext, itemLens.flatten())() }
+                        expanding.frame { module.form(elementContext, itemLens.flatten().validated())() }
                         button {
                             icon(Icon.close.copy(width = 1.rem, height = 1.rem), "Remove")
                             onClick { set set (set() - itemLens()) }

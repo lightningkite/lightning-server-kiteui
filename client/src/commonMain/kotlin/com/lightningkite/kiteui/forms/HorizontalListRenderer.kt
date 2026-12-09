@@ -1,6 +1,7 @@
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.kiteui.models.Dimension
+import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.kiteui.models.DragData
 import com.lightningkite.kiteui.models.DragEvent
 import com.lightningkite.kiteui.models.DropTargetDelegate
@@ -100,7 +101,7 @@ internal object HorizontalChips : ViewRenderer<Any?>, EditRenderer<Any?> {
                             centered.frame { module.view(chipContext, item)() }
                             button {
                                 centered.icon(editIcon, "Edit")
-                                onClick { this.context.dialog { _ -> module.form(editorContext, item)() } }
+                                onClick { this.context.dialog { _ -> module.form(editorContext, item.validated())() } }
                             }
                             button {
                                 centered.icon(Icon.close.copy(width = 1.rem, height = 1.rem), "Remove")
