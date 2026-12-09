@@ -1,419 +1,217 @@
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.kiteui.locale.renderToString
+import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.reactive.Action
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.centered
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.kiteui.views.fieldTheme
-import com.lightningkite.reactive.core.MutableReactive
-import com.lightningkite.reactive.core.Reactive
-import com.lightningkite.reactive.core.Constant
-import com.lightningkite.services.data.nowLocal
 import com.lightningkite.optics.lensWithBuffer
-import com.lightningkite.reactive.lensing.validation.validated
+import com.lightningkite.reactive.core.Constant
+import com.lightningkite.reactive.core.Reactive
+import com.lightningkite.reactive.lensing.validation.MutableValidated
+import com.lightningkite.services.data.nowLocal
 import kotlinx.datetime.*
 import kotlinx.datetime.format.char
+import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.builtins.serializer
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 // Exports use ISO-style dates, which spreadsheets read as dates; the views' wording ("December 4, 2026") is locale prose.
 internal val exportDateTimeFormat = LocalDateTime.Format { date(LocalDate.Formats.ISO); char(' '); hour(); char(':'); minute() }
 internal val exportTimeFormat = LocalTime.Format { hour(); char(':'); minute() }
 
-// ===== Instant (UTC timestamp) =====
+// ===== Views =====
 
-public object InstantRenderer : LegacyRenderer<Instant> {
-    override val name: String = "Date & Time"
+/** A timestamp as a date and time; a table compares rows, which relative wording would make harder. */
+internal object InstantText : ViewRenderer<Instant> {
+    override val id = RendererId("date-time")
+    override val name = "Date and time"
+    override val intent = "Shows the date and time in full, for comparing rows."
+    override val width = 17.rem
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Instant>, value: Reactive<Instant>) {
+        text { ::content { value().renderToString() } }
+    }
+
     override suspend fun exportTexts(context: RenderContext<Instant>, values: List<Instant>, module: FormModule): List<String> =
         values.map { exportDateTimeFormat.format(it.toLocalDateTime(TimeZone.currentSystemDefault())) }
-    override fun form(
-        context: RenderContext<Instant>,
-        value: MutableReactive<Instant>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        val typed = value.validated().lensWithBuffer<Instant, LocalDateTime?>(
-            read = { it.toLocalDateTime(TimeZone.currentSystemDefault()) },
-            build = { it?.toInstant(TimeZone.currentSystemDefault()) ?: throw IllegalArgumentException("Enter a date and time") },
-        )
-        fieldTheme.unpadded.row {
-            expanding.padded.localDateTimeField { content bind typed }
-            padded.button {
-                centered.text("Now")
-                action = Action("Now") { typed set kotlin.time.Clock.System.nowLocal().dateTime }
-            }
-        }
+}
+
+internal object InstantRelative : ViewRenderer<Instant> {
+    override val id = RendererId("relative-time")
+    override val name = "Relative time"
+    override val intent = "Shows a recent or coming time as \"2 hours ago\", with the full date and time beside it."
+    override val width = 17.rem
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Instant>, value: Reactive<Instant>) {
+        instantView(value)
     }
+}
 
-    override fun view(
-        context: RenderContext<Instant>,
-        value: Reactive<Instant>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = { instantView(value) }
+internal object DateTimeText : ViewRenderer<LocalDateTime> {
+    override val id = RendererId("date-time")
+    override val name = "Date and time"
+    override val intent = "Shows the date and time."
+    override val width = 17.rem
 
-    // A table compares rows, which relative wording ("2 hours ago", "yesterday at …") makes harder.
-    override fun cellView(
-        context: RenderContext<Instant>,
-        value: Reactive<Instant>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = {
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<LocalDateTime>, value: Reactive<LocalDateTime>) {
         text { ::content { value().renderToString() } }
     }
 
-    override fun cellForm(
-        context: RenderContext<Instant>,
-        value: MutableReactive<Instant>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-
-    override fun columnWidth(context: RenderContext<Instant>, module: FormModule): Double = 17.0
-}
-
-public object NullableInstantRenderer : LegacyRenderer<Instant?> {
-    override val name: String = "Date & Time"
-    override suspend fun exportTexts(context: RenderContext<Instant?>, values: List<Instant?>, module: FormModule): List<String> =
-        values.map { value -> value?.let { exportDateTimeFormat.format(it.toLocalDateTime(TimeZone.currentSystemDefault())) } ?: "" }
-    override fun form(
-        context: RenderContext<Instant?>,
-        value: MutableReactive<Instant?>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldTheme.unpadded.row {
-            expanding.padded.localDateTimeField {
-                content bind value.lens(
-                    get = { it?.toLocalDateTime(TimeZone.currentSystemDefault()) },
-                    set = { it?.toInstant(TimeZone.currentSystemDefault()) }
-                )
-            }
-            padded.button {
-                centered.text("Now")
-                action = Action("Now") { value set kotlin.time.Clock.System.now() }
-            }
-        }
-    }
-
-    override fun view(
-        context: RenderContext<Instant?>,
-        value: Reactive<Instant?>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = { instantView(value) }
-
-    override fun cellView(
-        context: RenderContext<Instant?>,
-        value: Reactive<Instant?>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { value()?.renderToString() ?: "—" } }
-    }
-
-    override fun cellForm(
-        context: RenderContext<Instant?>,
-        value: MutableReactive<Instant?>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-
-    override fun columnWidth(context: RenderContext<Instant?>, module: FormModule): Double = 17.0
-}
-
-// ===== LocalDateTime =====
-
-public object LocalDateTimeRenderer : LegacyRenderer<LocalDateTime> {
-    override val name: String = "Date & Time"
     override suspend fun exportTexts(context: RenderContext<LocalDateTime>, values: List<LocalDateTime>, module: FormModule): List<String> =
         values.map { exportDateTimeFormat.format(it) }
-    override fun form(
-        context: RenderContext<LocalDateTime>,
-        value: MutableReactive<LocalDateTime>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        val typed = value.validated().lensWithBuffer<LocalDateTime, LocalDateTime?>(
-            read = { it },
-            build = { it ?: throw IllegalArgumentException("Enter a date and time") },
-        )
+}
+
+internal object DateText : ViewRenderer<LocalDate> {
+    override val id = RendererId("date")
+    override val name = "Date"
+    override val intent = "Shows the date."
+    override val width = 11.rem
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<LocalDate>, value: Reactive<LocalDate>) {
+        text { ::content { value().renderToString() } }
+    }
+}
+
+internal object TimeText : ViewRenderer<LocalTime> {
+    override val id = RendererId("time")
+    override val name = "Time"
+    override val intent = "Shows the time of day."
+    override val width = 6.rem
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<LocalTime>, value: Reactive<LocalTime>) {
+        text { ::content { value().renderToString() } }
+    }
+
+    override suspend fun exportTexts(context: RenderContext<LocalTime>, values: List<LocalTime>, module: FormModule): List<String> =
+        values.map { exportTimeFormat.format(it) }
+}
+
+// ===== Editors =====
+// Each edits a T or a T? through what the picker holds: [build] turns that into the value, or throws to say it's missing.
+
+internal class DateTimeInput<T>(private val read: (T) -> LocalDateTime?, private val build: (LocalDateTime?) -> T) : EditRenderer<T> {
+    override val id = RendererId("date-time")
+    override val name = "Date and time"
+    override val intent = "Picks a date and a time, with a button for now."
+    override val width = 17.rem
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<T>, value: MutableValidated<T>) {
+        val typed = value.lensWithBuffer(read, build)
         fieldTheme.unpadded.row {
             expanding.padded.localDateTimeField { content bind typed }
             padded.button {
                 centered.text("Now")
-                action = Action("Now") { typed set kotlin.time.Clock.System.nowLocal().dateTime }
+                action = Action("Now") { typed set Clock.System.nowLocal().dateTime }
             }
         }
     }
-
-    override fun view(
-        context: RenderContext<LocalDateTime>,
-        value: Reactive<LocalDateTime>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { value().renderToString() } }
-    }
-
-    override fun cellForm(
-        context: RenderContext<LocalDateTime>,
-        value: MutableReactive<LocalDateTime>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-
-    override fun columnWidth(context: RenderContext<LocalDateTime>, module: FormModule): Double = 17.0
 }
 
-public object NullableLocalDateTimeRenderer : LegacyRenderer<LocalDateTime?> {
-    override val name: String = "Date & Time"
-    override suspend fun exportTexts(context: RenderContext<LocalDateTime?>, values: List<LocalDateTime?>, module: FormModule): List<String> =
-        values.map { value -> value?.let { exportDateTimeFormat.format(it) } ?: "" }
-    override fun form(
-        context: RenderContext<LocalDateTime?>,
-        value: MutableReactive<LocalDateTime?>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldTheme.unpadded.row {
-            expanding.padded.localDateTimeField { content bind value }
-            padded.button {
-                centered.text("Now")
-                action = Action("Now") { value set kotlin.time.Clock.System.nowLocal().dateTime }
-            }
-        }
-    }
+internal class DateInput<T>(private val read: (T) -> LocalDate?, private val build: (LocalDate?) -> T) : EditRenderer<T> {
+    override val id = RendererId("date")
+    override val name = "Date"
+    override val intent = "Picks a date, with a button for today."
+    override val width = 11.rem
 
-    override fun view(
-        context: RenderContext<LocalDateTime?>,
-        value: Reactive<LocalDateTime?>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { value()?.renderToString() ?: "—" } }
-    }
-
-    override fun cellForm(
-        context: RenderContext<LocalDateTime?>,
-        value: MutableReactive<LocalDateTime?>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-
-    override fun columnWidth(context: RenderContext<LocalDateTime?>, module: FormModule): Double = 17.0
-}
-
-// ===== LocalDate =====
-
-public object LocalDateRenderer : LegacyRenderer<LocalDate> {
-    override val name: String = "Date"
-    override fun form(
-        context: RenderContext<LocalDate>,
-        value: MutableReactive<LocalDate>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        val typed = value.validated().lensWithBuffer<LocalDate, LocalDate?>(
-            read = { it },
-            build = { it ?: throw IllegalArgumentException("Enter a date") },
-        )
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<T>, value: MutableValidated<T>) {
+        val typed = value.lensWithBuffer(read, build)
         fieldTheme.unpadded.row {
             expanding.padded.localDateField { content bind typed }
             padded.button {
                 centered.text("Today")
-                action = Action("Today") { typed set kotlin.time.Clock.System.nowLocal().date }
+                action = Action("Today") { typed set Clock.System.nowLocal().date }
             }
         }
     }
-
-    override fun view(
-        context: RenderContext<LocalDate>,
-        value: Reactive<LocalDate>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { value().renderToString() } }
-    }
-
-    override fun cellForm(
-        context: RenderContext<LocalDate>,
-        value: MutableReactive<LocalDate>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-
-    override fun columnWidth(context: RenderContext<LocalDate>, module: FormModule): Double = 11.0
 }
 
-public object NullableLocalDateRenderer : LegacyRenderer<LocalDate?> {
-    override val name: String = "Date"
-    override fun form(
-        context: RenderContext<LocalDate?>,
-        value: MutableReactive<LocalDate?>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldTheme.unpadded.row {
-            expanding.padded.localDateField { content bind value }
-            padded.button {
-                centered.text("Today")
-                action = Action("Today") { value set kotlin.time.Clock.System.nowLocal().date }
-            }
-        }
-    }
+internal class TimeInput<T>(private val read: (T) -> LocalTime?, private val build: (LocalTime?) -> T) : EditRenderer<T> {
+    override val id = RendererId("time")
+    override val name = "Time"
+    override val intent = "Picks a time of day, with a button for now."
+    override val width = 6.rem
 
-    override fun view(
-        context: RenderContext<LocalDate?>,
-        value: Reactive<LocalDate?>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { value()?.renderToString() ?: "—" } }
-    }
-
-    override fun cellForm(
-        context: RenderContext<LocalDate?>,
-        value: MutableReactive<LocalDate?>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-
-    override fun columnWidth(context: RenderContext<LocalDate?>, module: FormModule): Double = 11.0
-}
-
-// ===== LocalTime =====
-
-public object LocalTimeRenderer : LegacyRenderer<LocalTime> {
-    override val name: String = "Time"
-    override suspend fun exportTexts(context: RenderContext<LocalTime>, values: List<LocalTime>, module: FormModule): List<String> =
-        values.map { exportTimeFormat.format(it) }
-    override fun form(
-        context: RenderContext<LocalTime>,
-        value: MutableReactive<LocalTime>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        val typed = value.validated().lensWithBuffer<LocalTime, LocalTime?>(
-            read = { it },
-            build = { it ?: throw IllegalArgumentException("Enter a time") },
-        )
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<T>, value: MutableValidated<T>) {
+        val typed = value.lensWithBuffer(read, build)
         fieldTheme.unpadded.row {
             expanding.padded.localTimeField { content bind typed }
             padded.button {
                 centered.text("Now")
-                action = Action("Now") { typed set kotlin.time.Clock.System.nowLocal().time }
+                action = Action("Now") { typed set Clock.System.nowLocal().time }
             }
         }
     }
-
-    override fun view(
-        context: RenderContext<LocalTime>,
-        value: Reactive<LocalTime>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { value().renderToString() } }
-    }
-
-    override fun cellForm(
-        context: RenderContext<LocalTime>,
-        value: MutableReactive<LocalTime>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-
-    override fun columnWidth(context: RenderContext<LocalTime>, module: FormModule): Double = 6.0
-}
-
-public object NullableLocalTimeRenderer : LegacyRenderer<LocalTime?> {
-    override val name: String = "Time"
-    override suspend fun exportTexts(context: RenderContext<LocalTime?>, values: List<LocalTime?>, module: FormModule): List<String> =
-        values.map { value -> value?.let { exportTimeFormat.format(it) } ?: "" }
-    override fun form(
-        context: RenderContext<LocalTime?>,
-        value: MutableReactive<LocalTime?>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldTheme.unpadded.row {
-            expanding.padded.localTimeField { content bind value }
-            padded.button {
-                centered.text("Now")
-                action = Action("Now") { value set kotlin.time.Clock.System.nowLocal().time }
-            }
-        }
-    }
-
-    override fun view(
-        context: RenderContext<LocalTime?>,
-        value: Reactive<LocalTime?>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { value()?.renderToString() ?: "—" } }
-    }
-
-    override fun cellForm(
-        context: RenderContext<LocalTime?>,
-        value: MutableReactive<LocalTime?>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-
-    override fun columnWidth(context: RenderContext<LocalTime?>, module: FormModule): Double = 6.0
 }
 
 // ===== TimeZone =====
 
-public object TimeZoneRenderer : LegacyRenderer<TimeZone> {
-    override val name: String = "Time Zone"
+internal object TimeZoneSelect : ViewRenderer<TimeZone>, EditRenderer<TimeZone> {
+    override val id = RendererId("time-zone")
+    override val name = "Time zone"
+    override val intent = "Shows a time zone's ID and picks one from the list."
+    override val width = 20.rem
     private val allTimeZones by lazy { Constant(TimeZone.availableZoneIds.map { TimeZone.of(it) }) }
 
-    override fun form(
-        context: RenderContext<TimeZone>,
-        value: MutableReactive<TimeZone>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldTheme.select {
-            bind(value, allTimeZones) { it.id }
-        }
-    }
-
-    override fun view(
-        context: RenderContext<TimeZone>,
-        value: Reactive<TimeZone>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = {
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<TimeZone>, value: Reactive<TimeZone>) {
         text { ::content { value().id } }
     }
 
-    override fun cellForm(
-        context: RenderContext<TimeZone>,
-        value: MutableReactive<TimeZone>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-
-    override fun columnWidth(context: RenderContext<TimeZone>, module: FormModule): Double = 20.0
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<TimeZone>, value: MutableValidated<TimeZone>) {
+        fieldTheme.select { bind(value, allTimeZones) { it.id } }
+    }
 }
 
-public object NullableTimeZoneRenderer : LegacyRenderer<TimeZone?> {
-    override val name: String = "Time Zone"
+internal object OptionalTimeZoneSelect : EditRenderer<TimeZone?> {
+    override val id = RendererId("time-zone")
+    override val name = "Time zone"
+    override val intent = "Picks a time zone from the list, or none."
+    override val width = 20.rem
     private val allTimeZones by lazy { Constant(listOf(null) + TimeZone.availableZoneIds.map { TimeZone.of(it) }) }
 
-    override fun form(
-        context: RenderContext<TimeZone?>,
-        value: MutableReactive<TimeZone?>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldTheme.select {
-            bind(value, allTimeZones) { it?.id ?: "N/A" }
-        }
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<TimeZone?>, value: MutableValidated<TimeZone?>) {
+        fieldTheme.select { bind(value, allTimeZones) { it?.id ?: "N/A" } }
     }
-
-    override fun view(
-        context: RenderContext<TimeZone?>,
-        value: Reactive<TimeZone?>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { value()?.id ?: "—" } }
-    }
-
-    override fun cellForm(
-        context: RenderContext<TimeZone?>,
-        value: MutableReactive<TimeZone?>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-
-    override fun columnWidth(context: RenderContext<TimeZone?>, module: FormModule): Double = 20.0
 }
 
 // ===== Registration =====
 
-public fun FormModule.registerDateTimes() {
-    register(Selector(type = "kotlin.time.Instant"), InstantRenderer)
-    register(Selector(type = "kotlin.time.Instant?"), NullableInstantRenderer)
-    register(Selector(type = "kotlinx.datetime.LocalDateTime"), LocalDateTimeRenderer)
-    register(Selector(type = "kotlinx.datetime.LocalDateTime?"), NullableLocalDateTimeRenderer)
-    register(Selector(type = "kotlinx.datetime.LocalDate"), LocalDateRenderer)
-    register(Selector(type = "kotlinx.datetime.LocalDate?"), NullableLocalDateRenderer)
-    register(Selector(type = "kotlinx.datetime.LocalTime"), LocalTimeRenderer)
-    register(Selector(type = "kotlinx.datetime.LocalTime?"), NullableLocalTimeRenderer)
-    register(Selector(type = "kotlinx.datetime.TimeZone"), TimeZoneRenderer)
-    register(Selector(type = "kotlinx.datetime.TimeZone?"), NullableTimeZoneRenderer)
+internal fun FormModule.registerDateTimes() {
+    register(exactly(Instant.serializer()), Place.Line, InstantText)
+    register(exactly(Instant.serializer()), Place.Block, InstantRelative)
+    register(exactly(Instant.serializer()), DateTimeInput<Instant>({ it.toLocalDateTime(TimeZone.currentSystemDefault()) }, { it?.toInstant(TimeZone.currentSystemDefault()) ?: throw IllegalArgumentException("Enter a date and time") }))
+    register(exactly(Instant.serializer().nullable), DateTimeInput<Instant?>({ it?.toLocalDateTime(TimeZone.currentSystemDefault()) }, { it?.toInstant(TimeZone.currentSystemDefault()) }))
+
+    register(exactly(LocalDateTime.serializer()), Place.Line, DateTimeText)
+    register(exactly(LocalDateTime.serializer()), DateTimeInput<LocalDateTime>({ it }, { it ?: throw IllegalArgumentException("Enter a date and time") }))
+    register(exactly(LocalDateTime.serializer().nullable), DateTimeInput<LocalDateTime?>({ it }, { it }))
+
+    register(exactly(LocalDate.serializer()), Place.Line, DateText)
+    register(exactly(LocalDate.serializer()), DateInput<LocalDate>({ it }, { it ?: throw IllegalArgumentException("Enter a date") }))
+    register(exactly(LocalDate.serializer().nullable), DateInput<LocalDate?>({ it }, { it }))
+
+    register(exactly(LocalTime.serializer()), Place.Line, TimeText)
+    register(exactly(LocalTime.serializer()), TimeInput<LocalTime>({ it }, { it ?: throw IllegalArgumentException("Enter a time") }))
+    register(exactly(LocalTime.serializer().nullable), TimeInput<LocalTime?>({ it }, { it }))
+
+    // Deprecated only for storing a TimeZone; matching a field that already is one is what it's still for.
+    @Suppress("DEPRECATION") val timeZone = TimeZone.serializer()
+    register(exactly(timeZone), Place.Line, TimeZoneSelect)
+    register(exactly(timeZone), TimeZoneSelect)
+    register(exactly(timeZone.nullable), OptionalTimeZoneSelect)
 }

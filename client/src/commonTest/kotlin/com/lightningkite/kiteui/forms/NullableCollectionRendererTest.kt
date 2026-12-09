@@ -31,8 +31,9 @@ class NullableCollectionRendererTest {
     }
 
     @Test
-    fun nullableServerFileIsRenderedByServerFileRenderer() {
+    fun nullableServerFileIsUploadedByTheFileRenderer() {
         val context = RenderContext(ServerFile.serializer().nullable)
-        assertEquals<Any?>(ServerFileRenderer, module.select(context))
+        assertEquals<Any?>(Upload, module.editRenderer(context))
+        assertEquals<Any?>(FileLink, module.viewRenderer(context))
     }
 }

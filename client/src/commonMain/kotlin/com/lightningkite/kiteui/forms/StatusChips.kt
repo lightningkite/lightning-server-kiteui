@@ -67,10 +67,7 @@ internal fun Field<*, *>.statusWording(): ((Any?) -> String?)? {
     val inner = serializer.nullElement() ?: serializer
     fun today() = Clock.System.todayIn(TimeZone.currentSystemDefault())
     return when {
-        inner.descriptor.kind == SerialKind.ENUM -> {
-            val enum = EnumRenderer.getInstance(serializer as KSerializer<Any?>)
-            return { value: Any? -> value?.let { enum.toDisplayName(it) } }
-        }
+        inner.descriptor.kind == SerialKind.ENUM -> { value: Any? -> value?.let { enumDisplayName(inner, it) } }
         inner.descriptor.serialName == "kotlin.Boolean" -> { value: Any? -> displayName.takeIf { value == true } }
         inner.descriptor.serialName == OngoingLocalDateRange.serializer().descriptor.serialName ->
             { value: Any? -> (value as OngoingLocalDateRange?)?.let { dateRangeStatus(it.start, it.endInclusive, today()) } }

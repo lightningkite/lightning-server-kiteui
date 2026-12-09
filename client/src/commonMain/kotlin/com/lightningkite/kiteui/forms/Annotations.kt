@@ -3,6 +3,7 @@ package com.lightningkite.kiteui.forms
 import com.lightningkite.services.database.optics.*
 import com.lightningkite.kiteui.navigation.DefaultUriFormat
 import com.lightningkite.services.data.titleCase
+import com.lightningkite.services.data.serialNameFQN
 import com.lightningkite.services.database.*
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.serializer
@@ -141,9 +142,7 @@ public fun <T> KSerializer<T>.naturalSort(): List<SortPart<T>> {
             DefaultUriFormat.decodeFromString(SortPart.serializer(this@naturalSort), it)
         }
     } ?: fields?.find {
-        !it.serializer.descriptor.isNullable && it.serializer.descriptor.serialName.substringBefore(
-            '/'
-        ) == "kotlinx.datetime.Instant"
+        !it.serializer.descriptor.isNullable && it.serializer.descriptor.serialNameFQN() == Instant.serializer().descriptor.serialName
     }?.let {
         // Timestamps - sort descending (most recent first)
         @Suppress("UNCHECKED_CAST")

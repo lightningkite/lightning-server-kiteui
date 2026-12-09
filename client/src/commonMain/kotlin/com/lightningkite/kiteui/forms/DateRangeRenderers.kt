@@ -11,10 +11,8 @@ import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.kiteui.views.l2.field
 import com.lightningkite.optics.lensWithBuffer
 import com.lightningkite.reactive.context.invoke
-import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
-import com.lightningkite.reactive.lensing.validation.IssueTracking
-import com.lightningkite.reactive.lensing.validation.validated
+import com.lightningkite.reactive.lensing.validation.MutableValidated
 import com.lightningkite.services.data.ClosedLocalDateRange
 import com.lightningkite.services.data.OngoingLocalDateRange
 import kotlinx.datetime.LocalDate
@@ -22,7 +20,7 @@ import kotlinx.datetime.LocalDate
 // Start and end are edited as typed, in a buffer: a range ending before it starts can't be constructed, so its
 // constructor's message is reported as an issue and the dates are kept on screen rather than written.
 
-/** "Dec 4, 2026 – Jan 10, 2027", or "Dec 4, 2026 onward" for an open end, in the LocalDate renderer's format. */
+/** "Dec 4, 2026 – Jan 10, 2027", or "Dec 4, 2026 onward" for an open end, in the date renderer's format. */
 private fun formatRange(start: LocalDate, endInclusive: LocalDate?): String =
     if (endInclusive == null) "${start.renderToString()} onward"
     else "${start.renderToString()} – ${endInclusive.renderToString()}"
@@ -32,11 +30,23 @@ private fun exportRange(start: LocalDate, endInclusive: LocalDate?): String =
     if (endInclusive == null) "$start onward" else "$start – $endInclusive"
 
 /** An [OngoingLocalDateRange] as a start and an end date, with "No end date" for a range still running. */
-public object OngoingLocalDateRangeRenderer : LegacyRenderer<OngoingLocalDateRange> {
-    override val name: String = "Date Range"
+internal object OngoingDateRange : ViewRenderer<OngoingLocalDateRange>, EditRenderer<OngoingLocalDateRange> {
+    override val id = RendererId("date-range")
+    override val name = "Date range"
+    override val intent = "Shows a span of days, and picks its start and its end, which may be left open."
+    override val width = 22.rem
 
-    override fun form(context: RenderContext<OngoingLocalDateRange>, value: MutableReactive<OngoingLocalDateRange>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        val dates = value.validated().lensWithBuffer<OngoingLocalDateRange, Pair<LocalDate?, LocalDate?>>(
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<OngoingLocalDateRange>, value: Reactive<OngoingLocalDateRange>) {
+        text { ::content { value().let { formatRange(it.start, it.endInclusive) } } }
+    }
+
+    override suspend fun exportTexts(context: RenderContext<OngoingLocalDateRange>, values: List<OngoingLocalDateRange>, module: FormModule): List<String> =
+        values.map { exportRange(it.start, it.endInclusive) }
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<OngoingLocalDateRange>, value: MutableValidated<OngoingLocalDateRange>) {
+        val dates = value.lensWithBuffer<OngoingLocalDateRange, Pair<LocalDate?, LocalDate?>>(
             read = { it.start to it.endInclusive },
             build = { (start, end) ->
                 requireNotNull(start) { "Enter a start date" }
@@ -65,26 +75,26 @@ public object OngoingLocalDateRangeRenderer : LegacyRenderer<OngoingLocalDateRan
             }
         }
     }
-
-    override fun labeledForm(context: RenderContext<OngoingLocalDateRange>, value: MutableReactive<OngoingLocalDateRange>, module: FormModule, label: String, description: String?): ElementWriter.CanAddTheme.() -> Unit =
-        { fieldWithoutBorder(label, description, validate = value as? IssueTracking) { form(context, value, module)() } }
-
-    override fun view(context: RenderContext<OngoingLocalDateRange>, value: Reactive<OngoingLocalDateRange>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { value().let { formatRange(it.start, it.endInclusive) } } }
-    }
-
-    override suspend fun exportTexts(context: RenderContext<OngoingLocalDateRange>, values: List<OngoingLocalDateRange>, module: FormModule): List<String> =
-        values.map { exportRange(it.start, it.endInclusive) }
-
-    override fun columnWidth(context: RenderContext<OngoingLocalDateRange>, module: FormModule): Double = 22.0
 }
 
 /** A [ClosedLocalDateRange] as a start and an end date. */
-public object ClosedLocalDateRangeRenderer : LegacyRenderer<ClosedLocalDateRange> {
-    override val name: String = "Date Range"
+internal object ClosedDateRange : ViewRenderer<ClosedLocalDateRange>, EditRenderer<ClosedLocalDateRange> {
+    override val id = RendererId("date-range")
+    override val name = "Date range"
+    override val intent = "Shows a span of days, and picks its start and its end."
+    override val width = 22.rem
 
-    override fun form(context: RenderContext<ClosedLocalDateRange>, value: MutableReactive<ClosedLocalDateRange>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        val dates = value.validated().lensWithBuffer<ClosedLocalDateRange, Pair<LocalDate?, LocalDate?>>(
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<ClosedLocalDateRange>, value: Reactive<ClosedLocalDateRange>) {
+        text { ::content { value().let { formatRange(it.start, it.endInclusive) } } }
+    }
+
+    override suspend fun exportTexts(context: RenderContext<ClosedLocalDateRange>, values: List<ClosedLocalDateRange>, module: FormModule): List<String> =
+        values.map { exportRange(it.start, it.endInclusive) }
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<ClosedLocalDateRange>, value: MutableValidated<ClosedLocalDateRange>) {
+        val dates = value.lensWithBuffer<ClosedLocalDateRange, Pair<LocalDate?, LocalDate?>>(
             read = { it.start to it.endInclusive },
             build = { (start, end) ->
                 requireNotNull(start) { "Enter a start date" }
@@ -101,21 +111,11 @@ public object ClosedLocalDateRangeRenderer : LegacyRenderer<ClosedLocalDateRange
             }
         }
     }
-
-    override fun labeledForm(context: RenderContext<ClosedLocalDateRange>, value: MutableReactive<ClosedLocalDateRange>, module: FormModule, label: String, description: String?): ElementWriter.CanAddTheme.() -> Unit =
-        { fieldWithoutBorder(label, description, validate = value as? IssueTracking) { form(context, value, module)() } }
-
-    override fun view(context: RenderContext<ClosedLocalDateRange>, value: Reactive<ClosedLocalDateRange>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { value().let { formatRange(it.start, it.endInclusive) } } }
-    }
-
-    override suspend fun exportTexts(context: RenderContext<ClosedLocalDateRange>, values: List<ClosedLocalDateRange>, module: FormModule): List<String> =
-        values.map { exportRange(it.start, it.endInclusive) }
-
-    override fun columnWidth(context: RenderContext<ClosedLocalDateRange>, module: FormModule): Double = 22.0
 }
 
-public fun FormModule.registerDateRanges() {
-    register(Selector(type = OngoingLocalDateRange.serializer().descriptor.serialName), OngoingLocalDateRangeRenderer)
-    register(Selector(type = ClosedLocalDateRange.serializer().descriptor.serialName), ClosedLocalDateRangeRenderer)
+internal fun FormModule.registerDateRanges() {
+    register(exactly(OngoingLocalDateRange.serializer()), Place.Line, OngoingDateRange)
+    register(exactly(OngoingLocalDateRange.serializer()), OngoingDateRange)
+    register(exactly(ClosedLocalDateRange.serializer()), Place.Line, ClosedDateRange)
+    register(exactly(ClosedLocalDateRange.serializer()), ClosedDateRange)
 }

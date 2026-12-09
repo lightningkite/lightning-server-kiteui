@@ -6,6 +6,7 @@ import kotlinx.serialization.builtins.serializer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertSame
 import kotlin.uuid.Uuid
 
 class OptionalSectionSelectionTest {
@@ -37,7 +38,11 @@ class OptionalSectionSelectionTest {
 
     @Test
     fun rangesHaveTheirOwnRenderers() {
-        assertEquals<LegacyRenderer<*>>(OngoingLocalDateRangeRenderer, module.select(RenderContext(StatusTestRecord.employed.serializer)))
-        assertEquals<LegacyRenderer<*>>(ClosedLocalDateRangeRenderer, module.select(RenderContext(StatusTestRecord.season.serializer)))
+        val employed = RenderContext(StatusTestRecord.employed.serializer)
+        val season = RenderContext(StatusTestRecord.season.serializer)
+        assertSame<Renderer<*>?>(OngoingDateRange, module.editRenderer(employed))
+        assertSame<Renderer<*>?>(OngoingDateRange, module.viewRenderer(employed))
+        assertSame<Renderer<*>?>(ClosedDateRange, module.editRenderer(season))
+        assertSame<Renderer<*>?>(ClosedDateRange, module.viewRenderer(season))
     }
 }

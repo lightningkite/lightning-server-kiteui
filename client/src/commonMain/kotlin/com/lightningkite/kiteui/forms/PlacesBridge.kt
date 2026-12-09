@@ -10,6 +10,7 @@ import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.lensing.lens
+import com.lightningkite.reactive.lensing.validation.IssueTracking
 import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.services.database.default
 import com.lightningkite.services.database.nullElement
@@ -58,7 +59,7 @@ internal data class PlacesBridge<T>(val viewer: ViewRenderer<T>, val editor: Edi
         description: String?,
     ): ElementWriter.CanAddTheme.() -> Unit =
         if (editor.drawsLabel) form(context.copy(label = label, description = description), value, module)
-        else super.labeledForm(context, value, module, label, description)
+        else { { fieldWithoutBorder(label, description, validate = value as? IssueTracking) { form(context, value, module)() } } }
 
     @Suppress("UNCHECKED_CAST")
     override suspend fun exportTexts(context: RenderContext<T>, values: List<T>, module: FormModule): List<String> {
