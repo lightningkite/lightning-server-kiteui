@@ -102,7 +102,7 @@ public class FormModule {
     /**
      * Kotlinx serialization module for resolving contextual serializers.
      *
-     * Used by renderers that need to resolve @Contextual types, such as SortPathRenderer.
+     * Used by renderers that need to resolve @Contextual types, such as the sort picker.
      */
     public var serializersModule: SerializersModule = EmptySerializersModule()
 

@@ -6,6 +6,8 @@ import com.lightningkite.services.database.optics.*
 import com.lightningkite.services.data.CaselessString
 import com.lightningkite.services.data.TrimmedCaselessString
 import com.lightningkite.services.data.TrimmedString
+import com.lightningkite.kiteui.models.Dimension
+import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.direct.select
 import com.lightningkite.kiteui.views.direct.text
@@ -13,6 +15,8 @@ import com.lightningkite.kiteui.views.fieldTheme
 import com.lightningkite.reactive.core.Constant
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
+import com.lightningkite.reactive.lensing.validation.MutableValidated
+import com.lightningkite.reactive.context.invoke
 import com.lightningkite.services.database.*
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -20,21 +24,19 @@ import kotlinx.datetime.LocalTime
 import kotlinx.serialization.ContextualSerializer
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.NothingSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlin.time.Duration
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
-/**
- * Renderer for SortPart<T> types used in sorting configuration.
- *
- * Displays a dropdown of all sortable fields from the inner type,
- * with options for ascending/descending and case sensitivity for strings.
- *
- * by Claude
- */
-public object SortPathRenderer : LegacyRenderer<Any> {
-    override val name: String = "Sort Part"
+/** A sort part as one choice of field and direction, offered from the sortable fields of the type it sorts. */
+internal object SortChoice : ViewRenderer<Any?>, EditRenderer<Any?> {
+    override val id = RendererId("sort")
+    override val name = "Sort"
+    override val intent = "Picks a field to sort by and the direction."
+    override fun width(context: RenderContext<Any?>): Dimension = 20.rem
+    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean = context.serializer is SortPartSerializer<*>
 
     private val stringTypes = setOf(
         Char.serializer().descriptor.serialName,
@@ -63,16 +65,6 @@ public object SortPathRenderer : LegacyRenderer<Any> {
         DurationMsSerializer.descriptor.serialName,
     ) + stringTypes
 
-    override fun priority(context: RenderContext<Any>, module: FormModule): Float {
-        // Only match SortPartSerializer
-        return if (context.serializer is SortPartSerializer<*>) 1f else -1f
-    }
-
-    override fun columnWidth(context: RenderContext<Any>, module: FormModule): Double = 20.0
-
-    /**
-     * Helper class to compute sortable options from a SortPartSerializer.
-     */
     private class SortOptions(module: FormModule, serializer: SortPartSerializer<Any?>) {
         val options = ArrayList<SortPart<Any?>>()
 
@@ -125,41 +117,25 @@ public object SortPathRenderer : LegacyRenderer<Any> {
     }
 
     @Suppress("UNCHECKED_CAST")
-    override fun form(context: RenderContext<Any>, value: MutableReactive<Any>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
-        val serializer = context.serializer as SortPartSerializer<Any?>
-        val sortOptions = SortOptions(module, serializer)
-        val typedValue = value as MutableReactive<SortPart<Any?>>
-
-        return {
-            fieldTheme.select {
-                bind(typedValue, Constant(sortOptions.options), sortOptions::toString)
-            }
-        }
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
+        val sortOptions = SortOptions(module, context.serializer as SortPartSerializer<Any?>)
+        text { ::content { sortOptions.toString(value() as SortPart<Any?>) } }
     }
 
     @Suppress("UNCHECKED_CAST")
-    override fun view(context: RenderContext<Any>, value: Reactive<Any>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
-        val serializer = context.serializer as SortPartSerializer<Any?>
-        val sortOptions = SortOptions(module, serializer)
-        val typedValue = value as Reactive<SortPart<Any?>>
-
-        return {
-            text { ::content { sortOptions.toString(typedValue()) } }
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Any?>, value: MutableValidated<Any?>) {
+        val sortOptions = SortOptions(module, context.serializer as SortPartSerializer<Any?>)
+        fieldTheme.select {
+            bind(value as MutableReactive<SortPart<Any?>>, Constant(sortOptions.options), sortOptions::toString)
         }
     }
-
-    override fun cellForm(context: RenderContext<Any>, value: MutableReactive<Any>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit =
-        form(context, value, module)
-
-    override fun cellView(context: RenderContext<Any>, value: Reactive<Any>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit =
-        view(context, value, module)
 }
 
-/**
- * Register the sort path renderer with the module.
- *
- * by Claude
- */
-public fun FormModule.registerSortPath() {
-    register(Selector(type = "com.lightningkite.services.database.SortPart"), SortPathRenderer)
+internal fun FormModule.registerSortPath() {
+    @Suppress("UNCHECKED_CAST")
+    val sortPart = exactly(SortPartSerializer(NothingSerializer())) as TypeMatch<Any?>
+    register(sortPart, Place.Line, SortChoice)
+    register(sortPart, SortChoice)
 }

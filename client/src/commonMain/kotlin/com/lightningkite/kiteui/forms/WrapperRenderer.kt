@@ -1,116 +1,59 @@
-@file:OptIn(ExperimentalSerializationApi::class)
+@file:OptIn(ExperimentalSerializationApi::class, ExperimentalLightningServer::class)
 
 package com.lightningkite.kiteui.forms
 
-import com.lightningkite.reactive.lensing.validation.IssueTracking
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.lensing.lens
+import com.lightningkite.reactive.lensing.validation.MutableValidated
+import com.lightningkite.services.data.ExperimentalLightningServer
+import com.lightningkite.services.database.LazySerialDescriptor
 import com.lightningkite.services.database.WrappingSerializer
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 
 /**
- * Renderer for value classes (wrapper types).
- *
- * Unwraps the value class and delegates to the inner type's renderer.
- * Uses WrappingSerializer to handle the wrapping/unwrapping.
+ * A [WrappingSerializer]'s value, such as a condition's `Equal`, drawn and edited as the value it wraps.  Such a
+ * serializer isn't inline: its descriptor forwards everything, kind included, to the wrapped type's.
  */
-public object WrapperRenderer : LegacyRenderer<Any> {
-    override val name: String = "Value"
+internal object Wrapped : ViewRenderer<Any?>, EditRenderer<Any?> {
+    override val id = RendererId("wrapped")
+    override val name = "Value"
+    override val intent = "Shows and edits the value it wraps, as that value's own renderer does."
 
-    override fun priority(context: RenderContext<Any>, module: FormModule): Float {
-        // Only match if the serializer is a WrappingSerializer
-        return if (context.serializer is WrappingSerializer<*, *>) 0.9f else -1f
-    }
+    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean = context.serializer is WrappingSerializer<*, *>
 
     @Suppress("UNCHECKED_CAST")
-    override fun form(context: RenderContext<Any>, value: MutableReactive<Any>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
-        val wrapper = context.serializer as WrappingSerializer<Any, Any?>
-        val innerSerializer = wrapper.getDeferred() as KSerializer<Any?>
-        val innerContext = RenderContext(innerSerializer, context.fieldAnnotations, context.location)
-        val innerRenderer = module.select(innerContext)
-
-        val innerValue = value.lens(
-            get = { wrapper.inner(it) },
-            set = { wrapper.outer(it) }
+    private fun inner(context: RenderContext<Any?>): Pair<WrappingSerializer<Any?, Any?>, RenderContext<Any?>> {
+        val wrapper = context.serializer as WrappingSerializer<Any?, Any?>
+        val inner = RenderContext(
+            wrapper.getDeferred(), context.fieldAnnotations, context.location, context.place,
+            context.enclosing + Enclosure(context.place, id), context.route,
         )
-
-        return innerRenderer.form(innerContext, innerValue as MutableReactive<Any?>, module)
+        return wrapper to inner
     }
 
-    @Suppress("UNCHECKED_CAST")
-    override fun view(context: RenderContext<Any>, value: Reactive<Any>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
-        val wrapper = context.serializer as WrappingSerializer<Any, Any?>
-        val innerSerializer = wrapper.getDeferred() as KSerializer<Any?>
-        val innerContext = RenderContext(innerSerializer, context.fieldAnnotations, context.location)
-        val innerRenderer = module.select(innerContext)
-
-        val innerValue = value.lens { wrapper.inner(it) }
-
-        return innerRenderer.view(innerContext, innerValue, module)
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
+        val (wrapper, inner) = inner(context)
+        module.view(inner, value.lens { wrapper.inner(it) })()
     }
 
-    @Suppress("UNCHECKED_CAST")
-    override fun cellView(context: RenderContext<Any>, value: Reactive<Any>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
-        val wrapper = context.serializer as WrappingSerializer<Any, Any?>
-        val innerSerializer = wrapper.getDeferred() as KSerializer<Any?>
-        val innerContext = RenderContext(innerSerializer, context.fieldAnnotations, context.location)
-        val innerRenderer = module.select(innerContext)
-
-        val innerValue = value.lens { wrapper.inner(it) }
-
-        return innerRenderer.cellView(innerContext, innerValue, module)
+    override suspend fun exportTexts(context: RenderContext<Any?>, values: List<Any?>, module: FormModule): List<String> {
+        val (wrapper, inner) = inner(context)
+        return module.select(inner).exportTexts(inner, values.map { wrapper.inner(it) }, module)
     }
 
-    @Suppress("UNCHECKED_CAST")
-    override fun cellForm(context: RenderContext<Any>, value: MutableReactive<Any>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
-        val wrapper = context.serializer as WrappingSerializer<Any, Any?>
-        val innerSerializer = wrapper.getDeferred() as KSerializer<Any?>
-        val innerContext = RenderContext(innerSerializer, context.fieldAnnotations, context.location)
-        val innerRenderer = module.select(innerContext)
-
-        val innerValue = value.lens(
-            get = { wrapper.inner(it) },
-            set = { wrapper.outer(it) }
-        )
-
-        return innerRenderer.cellForm(innerContext, innerValue as MutableReactive<Any?>, module)
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Any?>, value: MutableValidated<Any?>) {
+        val (wrapper, inner) = inner(context)
+        module.form(inner, value.lens(get = { wrapper.inner(it) }, set = { wrapper.outer(it) }) as MutableReactive<Any?>)()
     }
-
-    @Suppress("UNCHECKED_CAST")
-    override suspend fun exportTexts(context: RenderContext<Any>, values: List<Any>, module: FormModule): List<String> {
-        val wrapper = context.serializer as WrappingSerializer<Any, Any?>
-        val innerContext = RenderContext(wrapper.getDeferred() as KSerializer<Any?>, context.fieldAnnotations)
-        return module.select(innerContext).exportTexts(innerContext, values.map { wrapper.inner(it) }, module)
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    override fun columnWidth(context: RenderContext<Any>, module: FormModule): Double? {
-        val wrapper = context.serializer as WrappingSerializer<Any, Any?>
-        val innerSerializer = wrapper.getDeferred() as KSerializer<Any?>
-        val innerContext = RenderContext(innerSerializer, context.fieldAnnotations)
-        return module.columnWidth(innerContext)
-    }
-
-    override fun labeledForm(
-        context: RenderContext<Any>,
-        value: MutableReactive<Any>,
-        module: FormModule,
-        label: String,
-        description: String?
-    ): ElementWriter.CanAddTheme.() -> Unit = { fieldWithoutBorder(label, description, validate = value as? IssueTracking) { form(context, value, module)() } }
-
-    override fun labeledView(
-        context: RenderContext<Any>,
-        value: Reactive<Any>,
-        module: FormModule,
-        label: String,
-        description: String?
-    ): ElementWriter.CanAddTheme.() -> Unit = { fieldWithoutBorder(label, description) { view(context, value, module)() } }
 }
 
-public fun FormModule.registerWrapper() {
-    register(Selector(), WrapperRenderer)
+internal fun FormModule.registerWrapper() {
+    val wrapper = shape("wrapper") { it is LazySerialDescriptor }
+    register(wrapper, Place.Line, Wrapped)
+    register(wrapper, Wrapped)
 }

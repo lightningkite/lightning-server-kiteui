@@ -2,7 +2,7 @@
 
 package com.lightningkite.kiteui.forms
 
-import com.lightningkite.reactive.lensing.validation.IssueTracking
+import com.lightningkite.kiteui.models.Dimension
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.card
@@ -10,227 +10,98 @@ import com.lightningkite.kiteui.views.centered
 import com.lightningkite.kiteui.views.centeredVertically
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.expanding
-import com.lightningkite.reactive.context.reactive
+import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.core.Constant
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
+import com.lightningkite.reactive.core.remember
 import com.lightningkite.reactive.lensing.lens
+import com.lightningkite.reactive.lensing.validation.MutableValidated
 import com.lightningkite.services.database.Modification
 import com.lightningkite.services.database.ModificationSerializer
 import com.lightningkite.services.database.MySealedClassSerializer
-import com.lightningkite.services.database.MySealedClassSerializerInterface
 import com.lightningkite.services.database.default
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.NothingSerializer
 
-public object ModificationRenderer : LegacyRenderer<Modification<Any?>> {
-    override val name: String = "Fill In The Blank"
-    public val matchesSerializer: String = "com.lightningkite.services.database.Modification"
+/** A modification built by picking each part's kind ("set to", "add"), then filling in what that kind needs. */
+internal object ModificationFillIn : ViewRenderer<Modification<Any?>>, EditRenderer<Modification<Any?>> {
+    override val id = RendererId("fill-in-the-blank")
+    override val name = "Fill in the blank"
+    override val intent = "Builds a change a part at a time: what to do, then the value to do it with."
+    override fun width(context: RenderContext<Modification<Any?>>): Dimension = 20.rem
+    override fun fits(context: RenderContext<Modification<Any?>>, module: FormModule): Boolean = context.serializer is ModificationSerializer<*>
 
-    override fun priority(context: RenderContext<Modification<Any?>>, module: FormModule): Float {
-        return if (context.serializer.descriptor.serialName == matchesSerializer) 1f else -1f
-    }
-
-    override fun columnWidth(context: RenderContext<Modification<Any?>>, module: FormModule): Double = 20.0
-
-    public data class ExtendedSubtypeData(
-        val serialName: String,
-        val niceName: String,
-    )
-
-    public val nothing: ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Modification.Nothing.serializer().descriptor.serialName,
-        niceName = "no change",
-    )
-    public val chain: ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Modification.Chain.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "multiple",
-    )
-    public val ifNotNull: ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Modification.IfNotNull.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "if present",
-    )
-    public val assign: ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Modification.Assign.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "set to",
-    )
-    public val coerceAtMost: ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Modification.CoerceAtMost.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "cap at",
-    )
-    public val coerceAtLeast: ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Modification.CoerceAtLeast.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "floor at",
-    )
-    public val increment: ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Modification.Increment.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "add",
-    )
-    public val multiply: ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Modification.Multiply.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "multiply by",
-    )
-    public val listAppend: ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Modification.ListAppend.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "add items",
-    )
-    public val listRemove: ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Modification.ListRemove.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "remove where",
-    )
-    public val listRemoveInstances: ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Modification.ListRemoveInstances.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "remove items",
-    )
-    public val listPerElement: ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = "ListPerElement",
-        niceName = "for each",
-    )
-    public val setAppend: ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Modification.SetAppend.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "add items",
-    )
-    public val setRemove: ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Modification.SetRemove.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "remove where",
-    )
-    public val setRemoveInstances: ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Modification.SetRemoveInstances.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "remove items",
-    )
-    public val setPerElement: ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = "SetPerElement",
-        niceName = "for each",
+    private val wording: Map<String, String> = mapOf(
+        Modification.Nothing.serializer().descriptor.serialName to "no change",
+        Modification.Chain.serializer(NothingSerializer()).descriptor.serialName to "multiple",
+        Modification.IfNotNull.serializer(NothingSerializer()).descriptor.serialName to "if present",
+        Modification.Assign.serializer(NothingSerializer()).descriptor.serialName to "set to",
+        Modification.CoerceAtMost.serializer(NothingSerializer()).descriptor.serialName to "cap at",
+        Modification.CoerceAtLeast.serializer(NothingSerializer()).descriptor.serialName to "floor at",
+        Modification.Increment.serializer(NothingSerializer()).descriptor.serialName to "add",
+        Modification.Multiply.serializer(NothingSerializer()).descriptor.serialName to "multiply by",
+        Modification.ListAppend.serializer(NothingSerializer()).descriptor.serialName to "add items",
+        Modification.ListRemove.serializer(NothingSerializer()).descriptor.serialName to "remove where",
+        Modification.ListRemoveInstances.serializer(NothingSerializer()).descriptor.serialName to "remove items",
+        "ListPerElement" to "for each",
+        Modification.SetAppend.serializer(NothingSerializer()).descriptor.serialName to "add items",
+        Modification.SetRemove.serializer(NothingSerializer()).descriptor.serialName to "remove where",
+        Modification.SetRemoveInstances.serializer(NothingSerializer()).descriptor.serialName to "remove items",
+        "SetPerElement" to "for each",
     )
 
-    public val all: Map<String, ExtendedSubtypeData> = listOf(
-        nothing,
-        chain,
-        ifNotNull,
-        assign,
-        coerceAtMost,
-        coerceAtLeast,
-        increment,
-        multiply,
-        listAppend,
-        listRemove,
-        listRemoveInstances,
-        listPerElement,
-        setAppend,
-        setRemove,
-        setRemoveInstances,
-        setPerElement,
-    ).associateBy { it.serialName }
-
-    public val MySealedClassSerializer.Option<Modification<Any?>, *>.extended: ExtendedSubtypeData?
-        get() = all[serializer.descriptor.serialName]
+    private val MySealedClassSerializer.Option<Modification<Any?>, *>.words: String
+        get() = wording[serializer.descriptor.serialName] ?: serializer.displayName
 
     @Suppress("UNCHECKED_CAST")
-    override fun form(
-        context: RenderContext<Modification<Any?>>,
-        value: MutableReactive<Modification<Any?>>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit {
+    private fun partContext(context: RenderContext<Modification<Any?>>, part: KSerializer<*>): RenderContext<Modification<Any?>> = RenderContext(
+        part as KSerializer<Modification<Any?>>, context.fieldAnnotations, place = context.place,
+        enclosing = context.enclosing + Enclosure(context.place, id), route = context.route,
+    )
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Modification<Any?>>, value: Reactive<Modification<Any?>>) {
         val options = (context.serializer as ModificationSerializer<Any?>).options
-
-        return {
-            val type = value.lens(
-                get = { options.find { o -> o.isInstance(it) } ?: options.first() },
-                set = { it.serializer.default() }
-            )
-            row {
-                centered.sizeConstraints(width = options.maxOf { (it.extended?.niceName ?: it.serializer.displayName).length.times(0.65).rem }).card.select {
-                    bind(type, Constant(options)) { it.extended?.niceName ?: it.serializer.displayName }
-                }
-                expanding.frame {
-                    reactive {
-                        val selectedType = type()
-                        clearChildren()
-                        val subSerializer = selectedType.serializer as KSerializer<Any>
-                        val subContext =
-                            RenderContext(subSerializer as KSerializer<Modification<Any?>>, context.fieldAnnotations)
-                        val subValue = value.lens(
-                            get = { if (selectedType.isInstance(it)) it else subSerializer.default() },
-                            set = { it }
-                        )
-                        module.form(subContext, subValue)(centeredVertically)
-                    }
+        val shown = remember { options.find { o -> o.isInstance(value()) } ?: options.first() }
+        row {
+            gap = 0.25.rem
+            centered.text { ::content { shown().words } }
+            expanding.swapView {
+                swapping(current = { shown() }) { option ->
+                    val sub = partContext(context, option.serializer)
+                    module.view(sub, value.lens { if (option.isInstance(it)) it else sub.serializer.default() })(centeredVertically)
                 }
             }
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
-    override fun view(
-        context: RenderContext<Modification<Any?>>,
-        value: Reactive<Modification<Any?>>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit {
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Modification<Any?>>, value: MutableValidated<Modification<Any?>>) {
         val options = (context.serializer as ModificationSerializer<Any?>).options
-
-        return {
-            val type = value.lens(
-                get = { options.find { o -> o.isInstance(it) } ?: options.first() },
-            )
-            row {
-                gap = 0.25.rem
-                centered.text {
-                    ::content { type().extended?.niceName ?: type().serializer.displayName }
-                }
-                expanding.frame {
-                    reactive {
-                        val selectedType = type()
-                        clearChildren()
-                        val subSerializer = selectedType.serializer as KSerializer<Any>
-                        val subContext =
-                            RenderContext(subSerializer as KSerializer<Modification<Any?>>, context.fieldAnnotations)
-                        val subValue = value.lens(
-                            get = { if (selectedType.isInstance(it)) it else subSerializer.default() },
-                        )
-                        module.view(subContext, subValue)(centeredVertically)
-                    }
+        val type = value.lens(
+            get = { options.find { o -> o.isInstance(it) } ?: options.first() },
+            set = { it.serializer.default() },
+        )
+        val shown = remember { type() }
+        row {
+            centered.sizeConstraints(width = options.maxOf { it.words.length.times(0.65).rem }).card.select {
+                bind(type, Constant(options)) { it.words }
+            }
+            expanding.swapView {
+                swapping(current = { shown() }) { option ->
+                    val sub = partContext(context, option.serializer)
+                    module.form(sub, value.lens(get = { if (option.isInstance(it)) it else sub.serializer.default() }, set = { it }) as MutableReactive<Modification<Any?>>)(centeredVertically)
                 }
             }
         }
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    override fun cellView(
-        context: RenderContext<Modification<Any?>>,
-        value: Reactive<Modification<Any?>>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit {
-        val serializer = context.serializer as MySealedClassSerializerInterface<Any>
-
-        return {
-            text {
-                ::content { value().toString() }
-            }
-        }
-    }
-
-    override fun labeledForm(
-        context: RenderContext<Modification<Any?>>,
-        value: MutableReactive<Modification<Any?>>,
-        module: FormModule,
-        label: String,
-        description: String?
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldWithoutBorder(label, description, validate = value as? IssueTracking) { form(context, value, module)() }
-    }
-
-    override fun labeledView(
-        context: RenderContext<Modification<Any?>>,
-        value: Reactive<Modification<Any?>>,
-        module: FormModule,
-        label: String,
-        description: String?
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldWithoutBorder(label, description) { view(context, value, module)() }
     }
 }
 
-public fun FormModule.registerModification() {
-    register(Selector(type = "com.lightningkite.services.database.Modification"), ModificationRenderer)
+internal fun FormModule.registerModification() {
+    @Suppress("UNCHECKED_CAST")
+    val modification = exactly(Modification.serializer(NothingSerializer())) as TypeMatch<Modification<Any?>>
+    register(modification, Place.Line, ModificationFillIn)
+    register(modification, ModificationFillIn)
 }

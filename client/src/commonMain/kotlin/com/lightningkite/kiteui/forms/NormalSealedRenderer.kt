@@ -1,148 +1,83 @@
-@file:OptIn(ExperimentalSerializationApi::class)
+@file:OptIn(ExperimentalSerializationApi::class, InternalSerializationApi::class)
 
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.kiteui.models.Dimension
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.ElementWriter
-import com.lightningkite.kiteui.views.ViewWriter
 import com.lightningkite.kiteui.views.atTop
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.kiteui.views.fieldTheme
+import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.core.Constant
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.remember
 import com.lightningkite.reactive.lensing.lens
-import com.lightningkite.services.database.MySealedClassSerializerInterface
-import com.lightningkite.services.database.SealedSerializableOption
+import com.lightningkite.reactive.lensing.validation.MutableValidated
 import com.lightningkite.services.database.default
 import com.lightningkite.services.database.serializableOptions
+import com.lightningkite.services.database.serializableOptionsIdentify
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.InternalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.PolymorphicKind
-import kotlinx.serialization.descriptors.SerialKind
-import kotlinx.serialization.descriptors.StructureKind
-import kotlinx.serialization.encoding.AbstractEncoder
 import kotlinx.serialization.internal.AbstractPolymorphicSerializer
-import kotlinx.serialization.modules.EmptySerializersModule
-import kotlinx.serialization.modules.SerializersModule
 
-/**
- * Renderer for sealed class types using MySealedClassSerializerInterface.
- *
- * Displays a dropdown to select the sealed subtype, then renders the selected
- * subtype's form/view recursively.
- */
-public object NormalSealedRenderer : LegacyRenderer<Any> {
-    override val name: String = "Options"
+/** A plain Kotlin sealed class: which subclass it is, then that subclass's own fields. */
+internal object SealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
+    override val id = RendererId("options")
+    override val name = "Options"
+    override val intent = "Picks which kind it is from a list, then shows or edits that kind's fields."
+    override fun width(context: RenderContext<Any?>): Dimension = 20.rem
+    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean = context.serializer is AbstractPolymorphicSerializer<*>
 
-    @OptIn(InternalSerializationApi::class)
-    override fun priority(context: RenderContext<Any>, module: FormModule): Float {
-        // Only match if serializer is MySealedClassSerializerInterface
-        return if (context.serializer is AbstractPolymorphicSerializer) 0.9f else -1f
-    }
+    private fun optionContext(context: RenderContext<Any?>, option: KSerializer<Any?>): RenderContext<Any?> = RenderContext(
+        option, context.fieldAnnotations, context.location, context.place,
+        context.enclosing + Enclosure(context.place, id), context.route,
+    )
 
-    override fun columnWidth(context: RenderContext<Any>, module: FormModule): Double = 20.0
-
-    @Suppress("UNCHECKED_CAST")
-    override fun form(context: RenderContext<Any>, value: MutableReactive<Any>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
         val serializer = context.serializer
-        val options = (serializer.serializableOptions ?: arrayOf()).toList()
-
-        return {
-            val type = value.lens(
-                get = { serializer.serializableOptionsIdentify(it) ?: options.first() },
-                set = { it.serializer.default() }
-            )
-            val tt = remember { type() }
-            row {
-                atTop.sizeConstraints(width = 10.rem).fieldTheme.select {
-                    bind(type, Constant(options)) { it.serializer.displayName }
-                }
-                expanding.swapView {
-                    swapping(
-                        current = { tt() },
-                        views = { selectedType ->
-                            val subSerializer = selectedType.serializer as KSerializer<Any>
-                            val subContext = RenderContext(subSerializer, context.fieldAnnotations, context.location)
-                            val subValue = value.lens(
-                                get = { if (serializer.serializableOptionsIdentify(it) == selectedType) it else subSerializer.default() },
-                                set = { it }
-                            )
-                            module.form(subContext, subValue)()
-                        }
-                    )
+        val options = serializer.serializableOptions!!.toList()
+        val shown = remember { serializer.serializableOptionsIdentify(value()) ?: options.first() }
+        row {
+            text { ::content { shown().serializer.displayName } }
+            if (context.place != Place.Line) expanding.swapView {
+                swapping(current = { shown() }) { option ->
+                    val sub = optionContext(context, option.serializer)
+                    module.view(sub, value.lens { if (serializer.serializableOptionsIdentify(it) == option) it else sub.serializer.default() })()
                 }
             }
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
-    override fun view(context: RenderContext<Any>, value: Reactive<Any>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Any?>, value: MutableValidated<Any?>) {
         val serializer = context.serializer
-        val options = (serializer.serializableOptions ?: arrayOf()).toList()
-
-        return {
-            val tt = remember { serializer.serializableOptionsIdentify(value()) ?: options.first() }
-            row {
-                text { ::content { tt().serializer.displayName } }
-                expanding.swapView {
-                    swapping(
-                        current = { tt() },
-                        views = { selectedType ->
-                            val subSerializer = selectedType.serializer as KSerializer<Any>
-                            val subContext = RenderContext(subSerializer, context.fieldAnnotations, context.location)
-                            val subValue = value.lens {
-                                if (selectedType == serializer.serializableOptionsIdentify(it)) it else subSerializer.default()
-                            }
-                            module.view(subContext, subValue)()
-                        }
-                    )
-                }
+        val options = serializer.serializableOptions!!.toList()
+        val type = value.lens(
+            get = { serializer.serializableOptionsIdentify(it) ?: options.first() },
+            set = { it.serializer.default() },
+        )
+        val shown = remember { type() }
+        row {
+            atTop.sizeConstraints(width = 10.rem).fieldTheme.select {
+                bind(type, Constant(options)) { it.serializer.displayName }
             }
-        }
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    override fun cellView(context: RenderContext<Any>, value: Reactive<Any>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
-        val serializer = context.serializer as MySealedClassSerializerInterface<Any>
-
-        return {
-            text {
-                ::content {
-                    val currentValue = value()
-                    val selectedType = serializer.options.find { it.isInstance(currentValue) }
-                        ?: serializer.options.first()
-                    selectedType.serializer.displayName
+            expanding.swapView {
+                swapping(current = { shown() }) { option ->
+                    val sub = optionContext(context, option.serializer)
+                    module.form(sub, value.lens(get = { if (serializer.serializableOptionsIdentify(it) == option) it else sub.serializer.default() }, set = { it }) as MutableReactive<Any?>)()
                 }
             }
         }
     }
 }
 
-// ===== Extension for display name on KSerializer =====
-
-/**
- * Register the sealed class renderer with the module.
- */
-public fun FormModule.registerNormalSealed() {
-    // Use wildcard selector - priority() handles the matching
-    register(Selector(), NormalSealedRenderer)
-}
-
-
-@OptIn(ExperimentalSerializationApi::class, InternalSerializationApi::class)
-@Suppress("UNCHECKED_CAST")
-private fun <T> KSerializer<T>.serializableOptionsIdentify(item: T): SealedSerializableOption<T>? {
-    val poly = this as? AbstractPolymorphicSerializer<Any> ?: return null
-    if (descriptor.kind != PolymorphicKind.SEALED) return null
-    val ser = poly.findPolymorphicSerializerOrNull(StubPolymorphicEncoder, item as Any) ?: return null
-    return serializableOptions?.firstOrNull { it.serializer.descriptor.serialName == ser.descriptor.serialName }?.let { it as SealedSerializableOption<T>? }
-}
-
-@OptIn(ExperimentalSerializationApi::class)
-private object StubPolymorphicEncoder : AbstractEncoder() {
-    override val serializersModule: SerializersModule = EmptySerializersModule()
+internal fun FormModule.registerNormalSealed() {
+    register(kind(PolymorphicKind.SEALED), Place.Line, SealedOptions)
+    register(kind(PolymorphicKind.SEALED), SealedOptions)
 }

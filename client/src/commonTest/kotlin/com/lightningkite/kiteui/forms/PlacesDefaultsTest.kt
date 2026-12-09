@@ -1,13 +1,33 @@
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.services.database.Condition
 import com.lightningkite.services.database.SerializationRegistry
 import com.lightningkite.services.database.VirtualTypeReference
 import com.lightningkite.services.files.ServerFile
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.modules.EmptySerializersModule
 import kotlin.test.Test
+import kotlin.jvm.JvmInline
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import kotlin.test.assertNull
+
+@Serializable
+sealed class PlacesShape {
+    @Serializable @SerialName("Circle") data class Circle(val radius: Int = 0) : PlacesShape()
+    @Serializable @SerialName("Square") data class Square(val side: Int = 0) : PlacesShape()
+}
+
+@Serializable
+@JvmInline
+value class PlacesCode(val raw: String)
+
+@Serializable
+data class PlacesDrawing(val shape: PlacesShape = PlacesShape.Circle(), val code: PlacesCode = PlacesCode(""))
 
 class PlacesDefaultsTest {
     private val module = FormModule().apply { defaults() }
@@ -39,5 +59,56 @@ class PlacesDefaultsTest {
         }
         assertEquals(expected, chosen)
         assertNull(registry["com.lightningkite.Uuid", arrayOf()], "no registry knows the old Uuid name, so no schema can use it")
+    }
+
+    private fun virtual(serializer: KSerializer<*>): KSerializer<Any?> = SerializationRegistry(EmptySerializersModule())
+        .apply { registerVirtualDeep(PlacesDrawing.serializer()) }
+        .let { VirtualTypeReference(serializer.descriptor.serialName, listOf(), false).serializer(it, mapOf()) }
+
+    @Test
+    fun aSealedClassRealOrVirtualIsDrawnAsOptions() {
+        assertSame<Any?>(SealedOptions, module.editRenderer(RenderContext(PlacesShape.serializer())))
+        assertSame<Any?>(SealedOptions, module.viewRenderer(RenderContext(PlacesShape.serializer(), place = Place.Line)))
+        assertSame<Any?>(VirtualSealedOptions, module.editRenderer(RenderContext(virtual(PlacesShape.serializer()))))
+        assertSame<Any?>(VirtualSealedOptions, module.viewRenderer(RenderContext(virtual(PlacesShape.serializer()), place = Place.Line)))
+        assertTrue(module.warnedUnmatched.isEmpty(), module.warnedUnmatched.toString())
+    }
+
+    // A wrapping serializer forwards its descriptor, inline flag included, to what it wraps, so it is told apart by its
+    // descriptor's class; a server's value class arrives as an alias of what it wraps, so it is never inline here.
+    @Test
+    fun aWrapperIsDrawnAsWhatItWrapsWithoutAWarning() {
+        val equal = RenderContext(Condition.Equal.serializer(String.serializer()))
+        assertSame<Any?>(Wrapped, module.editRenderer(equal))
+        assertSame<Any?>(Wrapped, module.viewRenderer(equal.copy(place = Place.Line)))
+        val code = virtual(PlacesCode.serializer())
+        assertEquals(false, code.descriptor.isInline)
+        assertEquals("text", module.editRenderer(RenderContext(code))?.id?.raw)
+        assertTrue(module.warnedUnmatched.isEmpty(), module.warnedUnmatched.toString())
+    }
+
+    @Test
+    fun aSortPartPicksAFieldAndDirection() {
+        val sort = RenderContext(com.lightningkite.services.database.SortPartSerializer(FieldsTestRacer.serializer()))
+        assertSame<Any?>(SortChoice, module.editRenderer(sort))
+        assertSame<Any?>(SortChoice, module.viewRenderer(sort.copy(place = Place.Line)))
+    }
+
+    @Test
+    fun aModificationIsFilledInAPartAtATime() {
+        val modification = RenderContext(com.lightningkite.services.database.Modification.serializer(FieldsTestRacer.serializer()))
+        assertSame<Any?>(ModificationFillIn, module.editRenderer(modification))
+        assertSame<Any?>(ModificationFillIn, module.viewRenderer(modification))
+    }
+
+    @Test
+    fun aConditionReadsAsASentence() {
+        val onRecord = RenderContext(Condition.serializer(FieldsTestRacer.serializer()))
+        val onText = RenderContext(Condition.serializer(String.serializer()))
+        for (place in listOf(Place.Line, Place.Block)) {
+            assertSame<Any?>(ConditionSentence, module.viewRenderer(onRecord.copy(place = place)))
+            assertSame<Any?>(ConditionSentence, module.viewRenderer(onText.copy(place = place)))
+        }
+        assertEquals(listOf("sentence", "fill-in-the-blank"), module.options(onText).map { it.id.raw })
     }
 }

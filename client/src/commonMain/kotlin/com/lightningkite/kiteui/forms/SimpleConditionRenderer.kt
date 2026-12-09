@@ -2,7 +2,8 @@
 
 package com.lightningkite.kiteui.forms
 
-import com.lightningkite.reactive.lensing.validation.IssueTracking
+import com.lightningkite.reactive.lensing.validation.MutableValidated
+import com.lightningkite.kiteui.models.Dimension
 import com.lightningkite.kiteui.models.Icon
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.*
@@ -42,143 +43,111 @@ import kotlinx.serialization.descriptors.SerialKind
 import kotlinx.serialization.descriptors.StructureKind
 import kotlin.time.Instant
 
-/** One row per filter: field, operator chosen by the field's type, value. Registered by registerCondition(). */
-public object SimpleConditionRenderer : LegacyRenderer<Condition<Any?>> {
-    override val name: String = "Simple"
+/** One row per filter: field, operator chosen by the field's type, value.  For conditions on a record. */
+internal object SimpleFilter : EditRenderer<Condition<Any?>> {
+    override val id = RendererId("simple-filter")
+    override val name = "Simple"
+    override val intent = "Filters a record a field at a time, each row a field, a comparison and a value."
+    override fun width(context: RenderContext<Condition<Any?>>): Dimension = 20.rem
 
-    override fun priority(context: RenderContext<Condition<Any?>>, module: FormModule): Float {
-        val type = (context.serializer as? ConditionSerializer<*>)?.inner ?: return -1f
-        return if (type.fields != null && !type.descriptor.isInline) 2f else -1f
+    override fun fits(context: RenderContext<Condition<Any?>>, module: FormModule): Boolean {
+        val type = (context.serializer as? ConditionSerializer<*>)?.inner ?: return false
+        return type.fields != null && !type.descriptor.isInline
     }
 
-    override fun columnWidth(context: RenderContext<Condition<Any?>>, module: FormModule): Double = 20.0
-
     @Suppress("UNCHECKED_CAST")
-    override fun form(
-        context: RenderContext<Condition<Any?>>,
-        value: MutableReactive<Condition<Any?>>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit {
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Condition<Any?>>, value: MutableValidated<Condition<Any?>>) {
         val type = (context.serializer as ConditionSerializer<Any?>).inner
         val parts = value.lens(get = { it.parts() }, set = { it.joined() })
-        return {
-            col {
-                colOf(parts.lensByElementAssumingSetNeverManipulates()) { element ->
-                    val part = element.flatten()
-                    val shape = remember { part().toFilterRow(type)?.let { it.path to it.operator } }
-                    swapping(current = { shape() }) { shape ->
-                        row {
-                            if (shape == null) {
-                                centered.expanding.text { ::content { part().friendly() } }
-                            } else {
-                                val (path, operator) = shape
-                                centered.text(path.label)
-                                centered.fieldTheme.select {
-                                    bind(
-                                        part.lens(
-                                            get = { operator },
-                                            modify = { old, newOperator ->
-                                                val oldValue = old.toFilterRow(type)?.value
-                                                val keepsValue = path.valueSerializer(operator)?.descriptor == path.valueSerializer(newOperator)?.descriptor
-                                                FilterRow(path, newOperator, if (keepsValue) oldValue else path.defaultValue(newOperator)).toCondition()
-                                            }
-                                        ),
-                                        Constant(path.serializer.filterOperators())
-                                    ) { it.label }
-                                }
-                                val valueType = path.valueSerializer(operator) as KSerializer<Any?>?
-                                if (valueType == null) expanding.space()
-                                else expanding.frame {
-                                    module.form(
-                                        RenderContext(valueType, path.fields.last().serializableAnnotations),
-                                        part.lens(
-                                            get = { it.toFilterRow(type)?.value ?: path.defaultValue(operator) },
-                                            set = { FilterRow(path, operator, it).toCondition() }
-                                        )
-                                    )()
-                                }
-                            }
-                            centered.button {
-                                icon(Icon.close.copy(width = 1.rem, height = 1.rem), "Remove filter")
-                                onClick { parts set (parts() - part()) }
-                            }
-                        }
-                    }
-                }
-
-                val picking = Signal(false)
-                button {
+        col {
+            colOf(parts.lensByElementAssumingSetNeverManipulates()) { element ->
+                val part = element.flatten()
+                val shape = remember { part().toFilterRow(type)?.let { it.path to it.operator } }
+                swapping(current = { shape() }) { shape ->
                     row {
-                        centered.icon(Icon.add.copy(width = 1.rem, height = 1.rem), "Add")
-                        centered.text("Add filter")
-                    }
-                    onClick { picking.value = !picking.value }
-                }
-                shownWhen { picking() }.col {
-                    val search = Signal("")
-                    fieldTheme.textInput {
-                        hint = "Search fields"
-                        content bind search
-                    }
-                    sizeConstraints(maxHeight = 20.rem).scrolling.col {
-                        colOfExpensive(remember { module.isMeFilters(type) }) { (label, mine) ->
-                            shownWhen { label.contains(search(), ignoreCase = true) }.button {
-                                text(label)
-                                onClick {
-                                    picking.value = false
-                                    parts set (parts() + mine)
-                                }
+                        if (shape == null) {
+                            centered.expanding.text { ::content { part().friendly() } }
+                        } else {
+                            val (path, operator) = shape
+                            centered.text(path.label)
+                            centered.fieldTheme.select {
+                                bind(
+                                    part.lens(
+                                        get = { operator },
+                                        modify = { old, newOperator ->
+                                            val oldValue = old.toFilterRow(type)?.value
+                                            val keepsValue = path.valueSerializer(operator)?.descriptor == path.valueSerializer(newOperator)?.descriptor
+                                            FilterRow(path, newOperator, if (keepsValue) oldValue else path.defaultValue(newOperator)).toCondition()
+                                        }
+                                    ),
+                                    Constant(path.serializer.filterOperators())
+                                ) { it.label }
+                            }
+                            val valueType = path.valueSerializer(operator) as KSerializer<Any?>?
+                            if (valueType == null) expanding.space()
+                            else expanding.frame {
+                                module.form(
+                                    RenderContext(valueType, path.fields.last().serializableAnnotations),
+                                    part.lens(
+                                        get = { it.toFilterRow(type)?.value ?: path.defaultValue(operator) },
+                                        set = { FilterRow(path, operator, it).toCondition() }
+                                    )
+                                )()
                             }
                         }
-                        for (path in filterablePaths(type)) {
-                            val label = path.label
-                            shownWhen { label.contains(search(), ignoreCase = true) }.button {
-                                text(label)
-                                onClick {
-                                    picking.value = false
-                                    val operator = path.serializer.filterOperators().first()
-                                    val startingValue = try {
-                                        path.defaultValue(operator)
-                                    } catch (e: Exception) {
-                                        println("WARN: Can't filter on ${type.descriptor.serialName}.${path.fields.joinToString(".") { it.name }}: no default ${operator.label} value to start from. $e")
-                                        return@onClick
-                                    }
-                                    parts set (parts() + FilterRow(path, operator, startingValue).toCondition())
+                        centered.button {
+                            icon(Icon.close.copy(width = 1.rem, height = 1.rem), "Remove filter")
+                            onClick { parts set (parts() - part()) }
+                        }
+                    }
+                }
+            }
+
+            val picking = Signal(false)
+            button {
+                row {
+                    centered.icon(Icon.add.copy(width = 1.rem, height = 1.rem), "Add")
+                    centered.text("Add filter")
+                }
+                onClick { picking.value = !picking.value }
+            }
+            shownWhen { picking() }.col {
+                val search = Signal("")
+                fieldTheme.textInput {
+                    hint = "Search fields"
+                    content bind search
+                }
+                sizeConstraints(maxHeight = 20.rem).scrolling.col {
+                    colOfExpensive(remember { module.isMeFilters(type) }) { (label, mine) ->
+                        shownWhen { label.contains(search(), ignoreCase = true) }.button {
+                            text(label)
+                            onClick {
+                                picking.value = false
+                                parts set (parts() + mine)
+                            }
+                        }
+                    }
+                    for (path in filterablePaths(type)) {
+                        val label = path.label
+                        shownWhen { label.contains(search(), ignoreCase = true) }.button {
+                            text(label)
+                            onClick {
+                                picking.value = false
+                                val operator = path.serializer.filterOperators().first()
+                                val startingValue = try {
+                                    path.defaultValue(operator)
+                                } catch (e: Exception) {
+                                    println("WARN: Can't filter on ${type.descriptor.serialName}.${path.fields.joinToString(".") { it.name }}: no default ${operator.label} value to start from. $e")
+                                    return@onClick
                                 }
+                                parts set (parts() + FilterRow(path, operator, startingValue).toCondition())
                             }
                         }
                     }
                 }
             }
         }
-    }
-
-    override fun view(
-        context: RenderContext<Condition<Any?>>,
-        value: Reactive<Condition<Any?>>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { value().friendly() } }
-    }
-
-    override fun labeledForm(
-        context: RenderContext<Condition<Any?>>,
-        value: MutableReactive<Condition<Any?>>,
-        module: FormModule,
-        label: String,
-        description: String?
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldWithoutBorder(label, description, validate = value as? IssueTracking) { form(context, value, module)() }
-    }
-
-    override fun labeledView(
-        context: RenderContext<Condition<Any?>>,
-        value: Reactive<Condition<Any?>>,
-        module: FormModule,
-        label: String,
-        description: String?
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldWithoutBorder(label, description) { view(context, value, module)() }
     }
 }
 

@@ -369,11 +369,8 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
                                 get = { it as? Condition.And ?: Condition.And(listOf(it)) },
                                 set = { it }
                             ))
-                            else SimpleConditionRenderer.form(
-                                RenderContext(Condition.serializer(mc.serializer) as KSerializer<Condition<Any?>>),
-                                condition as MutableReactive<Condition<Any?>>,
-                                forms,
-                            )()
+                            // A record's condition is edited by the simple filter unless another editor was chosen for it.
+                            else form(forms, Condition.serializer(mc.serializer), condition)
                         }
                     }
                 }

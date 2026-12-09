@@ -2,111 +2,86 @@
 
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.kiteui.models.Dimension
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.ElementWriter
-import com.lightningkite.kiteui.views.ViewWriter
-import com.lightningkite.kiteui.views.atTop
 import com.lightningkite.kiteui.views.centered
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.kiteui.views.fieldTheme
-import com.lightningkite.reactive.context.reactive
+import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.core.Constant
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.remember
 import com.lightningkite.reactive.lensing.lens
-import com.lightningkite.services.database.VirtualInstance
+import com.lightningkite.reactive.lensing.validation.MutableValidated
+import com.lightningkite.services.data.titleCase
 import com.lightningkite.services.database.VirtualSealed
 import com.lightningkite.services.database.VirtualSealedInstance
 import com.lightningkite.services.database.VirtualSealedOption
 import com.lightningkite.services.database.default
-import com.lightningkite.services.data.titleCase
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.descriptors.PolymorphicKind
 
-public object VirtualSealedRenderer : LegacyRenderer<VirtualSealedInstance> {
-    override val name: String = "Options"
+/** A server's sealed class, known from its schema: which option it is, then that option's own fields. */
+internal object VirtualSealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
+    override val id = RendererId("options")
+    override val name = "Options"
+    override val intent = "Picks which kind it is from a list, then shows or edits that kind's fields."
+    override fun width(context: RenderContext<Any?>): Dimension = 20.rem
+    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean = context.serializer is VirtualSealed.Concrete
 
-    override fun priority(context: RenderContext<VirtualSealedInstance>, module: FormModule): Float {
-        return if (context.serializer is VirtualSealed.Concrete) 1f else -1f
-    }
-
-    override fun columnWidth(context: RenderContext<VirtualSealedInstance>, module: FormModule): Double = 20.0
+    private fun VirtualSealedOption.displayName() = name.substringAfterLast('.').titleCase()
 
     @Suppress("UNCHECKED_CAST")
-    override fun form(context: RenderContext<VirtualSealedInstance>, value: MutableReactive<VirtualSealedInstance>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
-        val ser = context.serializer as VirtualSealed.Concrete
+    private fun optionContext(context: RenderContext<Any?>, option: VirtualSealedOption): RenderContext<Any?> = RenderContext(
+        (context.serializer as VirtualSealed.Concrete).serializableOptions[option.index].serializer as KSerializer<Any?>,
+        context.fieldAnnotations, context.location, context.place,
+        context.enclosing + Enclosure(context.place, id), context.route,
+    )
 
-        return {
-            val type = value.lens(
-                get = { v -> v.option },
-                set = { option -> VirtualSealedInstance(option, ser.serializableOptions[option.index].serializer.default()!!) }
-            )
-            val tt = remember { type() }
-            row {
-                centered.sizeConstraints(width = 10.rem).fieldTheme.select {
-                    bind(type, Constant(ser.sealed.options.toList())) { it.name.substringAfterLast('.').titleCase() }
-                }
-                expanding.swapView {
-                    swapping(
-                        current = { tt() },
-                        views = { selectedType ->
-                            val subSerializer = ser.serializableOptions[selectedType.index].serializer
-                            val subContext = RenderContext(subSerializer, context.fieldAnnotations, context.location)
-                            val subValue = value.lens(
-                                get = { v ->
-                                    if (v.option.index == selectedType.index) v.value
-                                    else subSerializer.default()
-                                },
-                                set = { VirtualSealedInstance(selectedType, it!!) }
-                            )
-                            module.form(subContext, subValue)()
-                        }
-                    )
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
+        val shown = remember { (value() as VirtualSealedInstance).option }
+        row {
+            centered.text { ::content { shown().displayName() } }
+            if (context.place != Place.Line) expanding.swapView {
+                swapping(current = { shown() }) { option ->
+                    val sub = optionContext(context, option)
+                    module.view(sub, value.lens { (it as VirtualSealedInstance).takeIf { it.option.index == option.index }?.value ?: sub.serializer.default() })()
                 }
             }
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
-    override fun view(context: RenderContext<VirtualSealedInstance>, value: Reactive<VirtualSealedInstance>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
-        val ser = context.serializer as VirtualSealed.Concrete
-
-        return {
-            val tt = remember { value().option }
-            row {
-                centered.text { ::content { tt().name.substringAfterLast('.').titleCase() } }
-                expanding.swapView {
-                    swapping(
-                        current = { tt() },
-                        views = { selectedType ->
-                            val subSerializer = ser.serializableOptions[selectedType.index].serializer
-                            val subContext = RenderContext(subSerializer, context.fieldAnnotations, context.location)
-                            val subValue = value.lens(
-                                get = { v ->
-                                    if (v.option.index == selectedType.index) v.value
-                                    else subSerializer.default()
-                                },
-                            )
-                            module.view(subContext, subValue)()
-                        }
-                    )
-                }
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Any?>, value: MutableValidated<Any?>) {
+        val serializer = context.serializer as VirtualSealed.Concrete
+        val type = value.lens(
+            get = { (it as VirtualSealedInstance).option },
+            set = { option -> VirtualSealedInstance(option, serializer.serializableOptions[option.index].serializer.default()!!) },
+        )
+        val shown = remember { type() }
+        row {
+            centered.sizeConstraints(width = 10.rem).fieldTheme.select {
+                bind(type, Constant(serializer.sealed.options.toList())) { it.displayName() }
             }
-        }
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    override fun cellView(context: RenderContext<VirtualSealedInstance>, value: Reactive<VirtualSealedInstance>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
-        return {
-            text {
-                ::content { value().option.name.substringAfterLast('.').titleCase() }
+            expanding.swapView {
+                swapping(current = { shown() }) { option ->
+                    val sub = optionContext(context, option)
+                    module.form(sub, value.lens(
+                        get = { (it as VirtualSealedInstance).takeIf { it.option.index == option.index }?.value ?: sub.serializer.default() },
+                        set = { VirtualSealedInstance(option, it!!) },
+                    ) as MutableReactive<Any?>)()
+                }
             }
         }
     }
 }
 
-public fun FormModule.registerVirtualSealed() {
-    register(Selector(), VirtualSealedRenderer)
+internal fun FormModule.registerVirtualSealed() {
+    register(kind(PolymorphicKind.SEALED), Place.Line, VirtualSealedOptions)
+    register(kind(PolymorphicKind.SEALED), VirtualSealedOptions)
 }

@@ -2,7 +2,7 @@
 
 package com.lightningkite.kiteui.forms
 
-import com.lightningkite.reactive.lensing.validation.IssueTracking
+import com.lightningkite.kiteui.models.Dimension
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.card
@@ -10,263 +10,123 @@ import com.lightningkite.kiteui.views.centered
 import com.lightningkite.kiteui.views.centeredVertically
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.expanding
-import com.lightningkite.reactive.context.reactive
+import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.core.Constant
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
+import com.lightningkite.reactive.core.remember
 import com.lightningkite.reactive.lensing.lens
+import com.lightningkite.reactive.lensing.validation.MutableValidated
 import com.lightningkite.services.database.Condition
 import com.lightningkite.services.database.ConditionSerializer
 import com.lightningkite.services.database.MySealedClassSerializer
-import com.lightningkite.services.database.MySealedClassSerializerInterface
 import com.lightningkite.services.database.default
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.NothingSerializer
 
-public object ConditionRenderer : LegacyRenderer<Condition<Any?>> {
-    override val name: String = "Fill In The Blank"
-    public val matchesSerializer: String = "com.lightningkite.services.database.Condition"
+/** A condition as a sentence, such as "name contains ann and bib >= 5". */
+internal object ConditionSentence : ViewRenderer<Condition<Any?>> {
+    override val id = RendererId("sentence")
+    override val name = "Sentence"
+    override val intent = "Reads the condition as a sentence."
+    override fun width(context: RenderContext<Condition<Any?>>): Dimension = 20.rem
 
-    override fun priority(context: RenderContext<Condition<Any?>>, module: FormModule): Float {
-        // Only match if serializer is MySealedClassSerializerInterface
-        return if (context.serializer.descriptor.serialName == matchesSerializer) 1f else -1f
-    }
-
-    override fun columnWidth(context: RenderContext<Condition<Any?>>, module: FormModule): Double = 20.0
-
-    public data class ExtendedSubtypeData(
-        val serialName: String,
-        val niceName: String,
-    )
-
-    public val never: ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.Never.serializer().descriptor.serialName,
-        niceName = "nothing",
-    )
-    public val always:ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.Always.serializer().descriptor.serialName,
-        niceName = "everything",
-    )
-    public val and:ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.And.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "and",
-    )
-    public val or:ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.Or.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "or",
-    )
-    public val not:ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.Not.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "not",
-    )
-    public val equal:ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.Equal.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "is",
-    )
-    public val notEqual:ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.NotEqual.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "isn't",
-    )
-    public val inside:ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.Inside.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "is one of",
-    )
-    public val notInside:ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.NotInside.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "isn't one of",
-    )
-    public val ifNotNull:ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.IfNotNull.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "is present and",
-    )
-    public val greaterThan:ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.GreaterThan.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = ">",
-    )
-    public val lessThan:ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.LessThan.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "<",
-    )
-    public val greaterThanOrEqual:ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.GreaterThanOrEqual.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = ">=",
-    )
-    public val lessThanOrEqual:ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.LessThanOrEqual.serializer(NothingSerializer()).descriptor.serialName,
-        niceName = "<=",
-    )
-    public val collectionAllElements: ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.CollectionAllElements.serializer(NothingSerializer(), NothingSerializer()).descriptor.serialName,
-        niceName = "entries all",
-    )
-    public val collectionAnyElements: ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.CollectionAnyElements.serializer(NothingSerializer(), NothingSerializer()).descriptor.serialName,
-        niceName = "any entry",
-    )
-    public val intBitsClear:ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.IntBitsClear.serializer().descriptor.serialName,
-        niceName = "has these bits cleared",
-    )
-    public val intBitsSet:ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.IntBitsSet.serializer().descriptor.serialName,
-        niceName = "has these bits set",
-    )
-    public val intBitsAnyClear:ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.IntBitsAnyClear.serializer().descriptor.serialName,
-        niceName = "has any of these bits cleared",
-    )
-    public val intBitsAnySet:ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.IntBitsAnySet.serializer().descriptor.serialName,
-        niceName = "has any of these bits set",
-    )
-    public val geoDistance:ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.GeoDistance.serializer().descriptor.serialName,
-        niceName = "distance is",
-    )
-    public val stringContains:ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.StringContains.serializer().descriptor.serialName,
-        niceName = "contains",
-    )
-    public val regexMatches:ExtendedSubtypeData = ExtendedSubtypeData(
-        serialName = Condition.RegexMatches.serializer().descriptor.serialName,
-        niceName = "matches regex",
-    )
-    public val all: Map<String, ExtendedSubtypeData> = listOf(
-        never,
-        always,
-        and,
-        or,
-        not,
-        equal,
-        notEqual,
-        inside,
-        notInside,
-        ifNotNull,
-        greaterThan,
-        lessThan,
-        greaterThanOrEqual,
-        lessThanOrEqual,
-        collectionAllElements,
-        collectionAnyElements,
-        intBitsClear,
-        intBitsSet,
-        intBitsAnyClear,
-        intBitsAnySet,
-        geoDistance,
-        stringContains,
-        regexMatches,
-    ).associateBy { it.serialName }
-
-    public val MySealedClassSerializer.Option<Condition<Any?>, *>.extended: ExtendedSubtypeData?
-        get() = all[serializer.descriptor.serialName]
-
-    @Suppress("UNCHECKED_CAST")
-    override fun form(
-        context: RenderContext<Condition<Any?>>,
-        value: MutableReactive<Condition<Any?>>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit {
-        val options = (context.serializer as ConditionSerializer<Any?>).options
-
-        return {
-            val type = value.lens(
-                get = { options.find { o -> o.isInstance(it) } ?: options.first() },
-                set = { it.serializer.default() }
-            )
-            row {
-                centered.sizeConstraints(width = options.maxOf { (it.extended?.niceName ?: it.serializer.displayName).length.times(0.65).rem }).card.select {
-                    bind(type, Constant(options)) { it.extended?.niceName ?: it.serializer.displayName }
-                }
-                expanding.frame {
-                    reactive {
-                        val selectedType = type()
-                        clearChildren()
-                        val subSerializer = selectedType.serializer as KSerializer<Any>
-                        val subContext =
-                            RenderContext(subSerializer as KSerializer<Condition<Any?>>, context.fieldAnnotations)
-                        val subValue = value.lens(
-                            get = { if (selectedType.isInstance(it)) it else subSerializer.default() },
-                            set = { it }
-                        )
-                        module.form(subContext, subValue)(centeredVertically)
-                    }
-                }
-            }
-        }
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    override fun view(
-        context: RenderContext<Condition<Any?>>,
-        value: Reactive<Condition<Any?>>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit {
-        val options = (context.serializer as ConditionSerializer<Any?>).options
-
-        return {
-            val type = value.lens(
-                get = { options.find { o -> o.isInstance(it) } ?: options.first() },
-            )
-            row {
-                gap = 0.25.rem
-                centered.text {
-                    ::content { type().extended?.niceName ?: type().serializer.displayName }
-                }
-                expanding.frame {
-                    reactive {
-                        val selectedType = type()
-                        clearChildren()
-                        val subSerializer = selectedType.serializer as KSerializer<Any>
-                        val subContext =
-                            RenderContext(subSerializer as KSerializer<Condition<Any?>>, context.fieldAnnotations)
-                        val subValue = value.lens(
-                            get = { if (selectedType.isInstance(it)) it else subSerializer.default() },
-                        )
-                        module.view(subContext, subValue)(centeredVertically)
-                    }
-                }
-            }
-        }
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    override fun cellView(
-        context: RenderContext<Condition<Any?>>,
-        value: Reactive<Condition<Any?>>,
-        module: FormModule
-    ): ElementWriter.CanAddTheme.() -> Unit {
-        val serializer = context.serializer as MySealedClassSerializerInterface<Any>
-
-        return {
-            text {
-                ::content { value().toString() }
-            }
-        }
-    }
-
-    override fun labeledForm(
-        context: RenderContext<Condition<Any?>>,
-        value: MutableReactive<Condition<Any?>>,
-        module: FormModule,
-        label: String,
-        description: String?
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldWithoutBorder(label, description, validate = value as? IssueTracking) { form(context, value, module)() }
-    }
-
-    override fun labeledView(
-        context: RenderContext<Condition<Any?>>,
-        value: Reactive<Condition<Any?>>,
-        module: FormModule,
-        label: String,
-        description: String?
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldWithoutBorder(label, description) { view(context, value, module)() }
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Condition<Any?>>, value: Reactive<Condition<Any?>>) {
+        text { ::content { value().friendly() } }
     }
 }
 
-public fun FormModule.registerCondition() {
-    register(Selector(type = "com.lightningkite.services.database.Condition"), ConditionRenderer)
-    register(Selector(type = "com.lightningkite.services.database.Condition"), SimpleConditionRenderer)
+/** A condition built by picking each part's kind ("is", "and", "contains"), then filling in what that kind needs. */
+internal object ConditionFillIn : ViewRenderer<Condition<Any?>>, EditRenderer<Condition<Any?>> {
+    override val id = RendererId("fill-in-the-blank")
+    override val name = "Fill in the blank"
+    override val intent = "Builds any condition, nested ones included, a part at a time."
+    override fun width(context: RenderContext<Condition<Any?>>): Dimension = 20.rem
+    override fun fits(context: RenderContext<Condition<Any?>>, module: FormModule): Boolean = context.serializer is ConditionSerializer<*>
+
+    private val wording: Map<String, String> = mapOf(
+        Condition.Never.serializer().descriptor.serialName to "nothing",
+        Condition.Always.serializer().descriptor.serialName to "everything",
+        Condition.And.serializer(NothingSerializer()).descriptor.serialName to "and",
+        Condition.Or.serializer(NothingSerializer()).descriptor.serialName to "or",
+        Condition.Not.serializer(NothingSerializer()).descriptor.serialName to "not",
+        Condition.Equal.serializer(NothingSerializer()).descriptor.serialName to "is",
+        Condition.NotEqual.serializer(NothingSerializer()).descriptor.serialName to "isn't",
+        Condition.Inside.serializer(NothingSerializer()).descriptor.serialName to "is one of",
+        Condition.NotInside.serializer(NothingSerializer()).descriptor.serialName to "isn't one of",
+        Condition.IfNotNull.serializer(NothingSerializer()).descriptor.serialName to "is present and",
+        Condition.GreaterThan.serializer(NothingSerializer()).descriptor.serialName to ">",
+        Condition.LessThan.serializer(NothingSerializer()).descriptor.serialName to "<",
+        Condition.GreaterThanOrEqual.serializer(NothingSerializer()).descriptor.serialName to ">=",
+        Condition.LessThanOrEqual.serializer(NothingSerializer()).descriptor.serialName to "<=",
+        Condition.CollectionAllElements.serializer(NothingSerializer(), NothingSerializer()).descriptor.serialName to "entries all",
+        Condition.CollectionAnyElements.serializer(NothingSerializer(), NothingSerializer()).descriptor.serialName to "any entry",
+        Condition.IntBitsClear.serializer().descriptor.serialName to "has these bits cleared",
+        Condition.IntBitsSet.serializer().descriptor.serialName to "has these bits set",
+        Condition.IntBitsAnyClear.serializer().descriptor.serialName to "has any of these bits cleared",
+        Condition.IntBitsAnySet.serializer().descriptor.serialName to "has any of these bits set",
+        Condition.GeoDistance.serializer().descriptor.serialName to "distance is",
+        Condition.StringContains.serializer().descriptor.serialName to "contains",
+        Condition.RegexMatches.serializer().descriptor.serialName to "matches regex",
+    )
+
+    private val MySealedClassSerializer.Option<Condition<Any?>, *>.words: String
+        get() = wording[serializer.descriptor.serialName] ?: serializer.displayName
+
+    @Suppress("UNCHECKED_CAST")
+    private fun partContext(context: RenderContext<Condition<Any?>>, part: KSerializer<*>): RenderContext<Condition<Any?>> = RenderContext(
+        part as KSerializer<Condition<Any?>>, context.fieldAnnotations, place = context.place,
+        enclosing = context.enclosing + Enclosure(context.place, id), route = context.route,
+    )
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Condition<Any?>>, value: Reactive<Condition<Any?>>) {
+        val options = (context.serializer as ConditionSerializer<Any?>).options
+        val shown = remember { options.find { o -> o.isInstance(value()) } ?: options.first() }
+        row {
+            gap = 0.25.rem
+            centered.text { ::content { shown().words } }
+            expanding.swapView {
+                swapping(current = { shown() }) { option ->
+                    val sub = partContext(context, option.serializer)
+                    module.view(sub, value.lens { if (option.isInstance(it)) it else sub.serializer.default() })(centeredVertically)
+                }
+            }
+        }
+    }
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Condition<Any?>>, value: MutableValidated<Condition<Any?>>) {
+        val options = (context.serializer as ConditionSerializer<Any?>).options
+        val type = value.lens(
+            get = { options.find { o -> o.isInstance(it) } ?: options.first() },
+            set = { it.serializer.default() },
+        )
+        val shown = remember { type() }
+        row {
+            centered.sizeConstraints(width = options.maxOf { it.words.length.times(0.65).rem }).card.select {
+                bind(type, Constant(options)) { it.words }
+            }
+            expanding.swapView {
+                swapping(current = { shown() }) { option ->
+                    val sub = partContext(context, option.serializer)
+                    module.form(sub, value.lens(get = { if (option.isInstance(it)) it else sub.serializer.default() }, set = { it }) as MutableReactive<Condition<Any?>>)(centeredVertically)
+                }
+            }
+        }
+    }
+}
+
+// The simple editor fits only conditions on records; fill-in-the-blank stays offered beside it, and is the editor for
+// any other condition.  Registered after it, so among equals it comes first.
+internal fun FormModule.registerCondition() {
+    @Suppress("UNCHECKED_CAST")
+    val condition = exactly(Condition.serializer(NothingSerializer())) as TypeMatch<Condition<Any?>>
+    register(condition, Place.Line, ConditionSentence)
+    register(condition, Place.Block, ConditionFillIn)
+    register(condition, Place.Block, ConditionSentence)
+    register(condition, ConditionFillIn)
+    register(condition, SimpleFilter)
 }
