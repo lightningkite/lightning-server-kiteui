@@ -41,7 +41,7 @@ public object OptionalSectionRenderer : LegacyRenderer<Any?> {
         RenderContext(serializer.nullElement() as KSerializer<Any>, fieldAnnotations, location?.notNull())
 
     override fun form(context: RenderContext<Any?>, value: MutableReactive<Any?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit =
-        labeledForm(context, value, module, context.displayName, context.description)
+        labeledForm(context, value, module, context.displayName, context.annotationString(Annotations.Description, "text"))
 
     override fun labeledForm(
         context: RenderContext<Any?>,

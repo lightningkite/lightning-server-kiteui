@@ -185,7 +185,7 @@ public fun <T> ElementWriter.CanAddTheme.cellView(module: FormModule, serializer
  */
 public fun <T> ElementWriter.CanAddTheme.labeledForm(module: FormModule, serializer: KSerializer<T>, value: MutableReactive<T>, label: String, description: String? = null) {
     val context = RenderContext(serializer)
-    module.labeledFormWithSwitcher(context, value, label, description ?: context.description)(this)
+    module.labeledFormWithSwitcher(context, value, label, description ?: context.annotationString(Annotations.Description, "text"))(this)
 }
 
 /**
@@ -197,7 +197,7 @@ public fun <T> ElementWriter.CanAddTheme.labeledForm(module: FormModule, seriali
  */
 public fun <T> ElementWriter.CanAddTheme.labeledView(module: FormModule, serializer: KSerializer<T>, value: Reactive<T>, label: String, description: String? = null) {
     val context = RenderContext(serializer)
-    module.labeledViewWithSwitcher(context, value, label, description ?: context.description)(this)
+    module.labeledViewWithSwitcher(context, value, label, description ?: context.annotationString(Annotations.Description, "text"))(this)
 }
 
 

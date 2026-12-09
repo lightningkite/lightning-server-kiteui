@@ -64,14 +64,10 @@ public val RenderContext<*>.displayName: String
             .substringAfterLast('.')
             .titleCase()
 
-/** Get the description text, if any */
-public val RenderContext<*>.description: String?
-    get() = annotationString(Annotations.Description, "text")
-
-/** Get hint text for input fields, falling back to description or display name */
+/** Get hint text for input fields, falling back to the @Description */
 public val RenderContext<*>.hint: String?
     get() = annotationString(Annotations.Hint, "text")
-        ?: description
+        ?: annotationString(Annotations.Description, "text")
 
 /** Get the max length constraint, if specified */
 public val RenderContext<*>.maxLength: Int?
@@ -243,7 +239,7 @@ private val titleFieldNames = listOf("name", "title", "subject", "label", "email
 private fun Field<*, *>.isAnId(): Boolean {
     val type = serializer.nullElement() ?: serializer
     return name == "_id" || type.descriptor.serialName.contains("Uuid") ||
-        ForeignKeyRenderer.referencedTypeName(RenderContext(type, serializableAnnotations)) != null
+        referencedTypeName(RenderContext(type, serializableAnnotations)) != null
 }
 
 

@@ -50,6 +50,24 @@ internal data class PlacesBridge<T>(val viewer: ViewRenderer<T>, val editor: Edi
         }
     }
 
+    override fun labeledForm(
+        context: RenderContext<T>,
+        value: MutableReactive<T>,
+        module: FormModule,
+        label: String,
+        description: String?,
+    ): ElementWriter.CanAddTheme.() -> Unit =
+        if (editor.drawsLabel) form(context.copy(label = label, description = description), value, module)
+        else super.labeledForm(context, value, module, label, description)
+
+    @Suppress("UNCHECKED_CAST")
+    override suspend fun exportTexts(context: RenderContext<T>, values: List<T>, module: FormModule): List<String> {
+        val line = context.copy(place = Place.Line)
+        if (context.place != Place.Line) return module.select(line).exportTexts(line, values, module)
+        val texts = viewer.exportTexts(context, values.filterNotNull() as List<T>, module).iterator()
+        return values.map { if (it == null) "" else texts.next() }
+    }
+
     override fun cellView(context: RenderContext<T>, value: Reactive<T>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit =
         module.view(context.copy(place = Place.Line), value)
 

@@ -14,7 +14,7 @@ import kotlin.test.assertTrue
 class ColumnInfoTypedIdTest {
     @Test
     fun generatedTypedIdColumnIsTheKey() {
-        assertTrue(ColumnInfo(RelTeam._id).ctx.hasAnnotation(ForeignKeyRenderer.IS_PRIMARY_KEY_FQN))
+        assertTrue(ColumnInfo(RelTeam._id).ctx.hasAnnotation(IS_PRIMARY_KEY_FQN))
     }
 
     @Test
@@ -24,11 +24,11 @@ class ColumnInfoTypedIdTest {
         val team = VirtualTypeReference(RelTeam.serializer().descriptor.serialName, listOf(), false).serializer(registry, mapOf())
         @Suppress("UNCHECKED_CAST")
         val id = team.fields!!.first { it.name == "_id" } as Field<VirtualInstance, Any?>
-        assertTrue(ColumnInfo(id).ctx.hasAnnotation(ForeignKeyRenderer.IS_PRIMARY_KEY_FQN))
+        assertTrue(ColumnInfo(id).ctx.hasAnnotation(IS_PRIMARY_KEY_FQN))
     }
 
     @Test
     fun referenceToAnotherTypeStaysAReference() {
-        assertFalse(ColumnInfo(RelPlayer.relTeam).ctx.hasAnnotation(ForeignKeyRenderer.IS_PRIMARY_KEY_FQN))
+        assertFalse(ColumnInfo(RelPlayer.relTeam).ctx.hasAnnotation(IS_PRIMARY_KEY_FQN))
     }
 }

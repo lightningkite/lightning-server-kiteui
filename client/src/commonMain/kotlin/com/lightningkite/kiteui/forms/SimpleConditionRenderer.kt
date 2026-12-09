@@ -239,7 +239,7 @@ public fun <T> FormModule.isMeFilters(type: KSerializer<T>): List<Pair<String, C
 }
 
 private fun Optic<Any?, Any?>.referencedTypeName(): String? =
-    ForeignKeyRenderer.referencedTypeName(RenderContext(nonNullType, fields.last().serializableAnnotations))
+    referencedTypeName(RenderContext(nonNullType, fields.last().serializableAnnotations))
 
 /**
  * How a chip words [part]: as [friendly], except that the value a field is compared with reads as the field's renderer
@@ -263,7 +263,7 @@ internal suspend fun FormModule.chipText(part: Condition<*>): String {
     val field = path.lastOrNull() ?: return part.friendly()
     val valueType = (field.serializer.nullElement() ?: field.serializer) as KSerializer<Any?>
     val context = RenderContext(valueType, field.serializableAnnotations)
-    val me = signedIn()?.takeIf { it.typeName == ForeignKeyRenderer.referencedTypeName(context) }
+    val me = signedIn()?.takeIf { it.typeName == referencedTypeName(context) }
     suspend fun texts(values: Collection<Any?>): String =
         values.zip(select(context).exportTexts(context, values.toList(), this)) { value, text -> if (me != null && value == me.id) "me" else text }
             .joinToString(" or ")

@@ -36,6 +36,10 @@ public data class RenderContext<T>(
     val enclosing: List<Enclosure> = emptyList(),
     /** The page, for remembering a collection's view. */
     val route: String? = null,
+    /** The label the parent would draw, for a renderer that [Renderer.drawsLabel]. */
+    val label: String? = null,
+    /** The explanation shown beside [label]. */
+    val description: String? = null,
 ) {
     /** Annotations declared on the type itself */
     val typeAnnotations: List<SerializableAnnotation>

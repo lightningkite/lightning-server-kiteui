@@ -174,7 +174,7 @@ public interface LegacyRenderer<T> {
         value: MutableReactive<T>,
         module: FormModule,
         label: String,
-        description: String? = context.description
+        description: String? = context.annotationString(Annotations.Description, "text")
     ): ElementWriter.CanAddTheme.() -> Unit = {
         when {
             value !is IssueTracking -> fieldWithDescription(label, description) { form(context, value, module)() }
@@ -202,7 +202,7 @@ public interface LegacyRenderer<T> {
         value: Reactive<T>,
         module: FormModule,
         label: String,
-        description: String? = context.description
+        description: String? = context.annotationString(Annotations.Description, "text")
     ): ElementWriter.CanAddTheme.() -> Unit = {
         fieldWithoutBorder(label, description) { view(context, value, module)() }
     }

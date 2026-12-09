@@ -40,15 +40,15 @@ class CollectionElementContextTest {
         // The simple filter's "is one of" puts the field's annotations on a Set of its type.
         val set = RenderContext(SetSerializer(Uuid.serializer()) as KSerializer<Any?>, RefTestTeam.captain.serializableAnnotations)
         assertEquals<LegacyRenderer<*>>(SetRenderer, module.select(set))
-        assertEquals<LegacyRenderer<*>>(ForeignKeyRenderer, module.select(set.elementContext(uuid)))
+        assertEquals(Reference.id, module.editRenderer(set.elementContext(uuid))?.id)
     }
 
     @Test
     fun multipleReferencesElementsArePickersButKeepNoCollectionAnnotations() {
         val list = RenderContext(RefTestTeam.members.serializer as KSerializer<Any?>, RefTestTeam.members.serializableAnnotations)
-        assertTrue(module.select(list) != ForeignKeyRenderer, "the list itself isn't one key")
+        assertTrue(module.editOptions(list).none { it.id == Reference.id }, "the list itself isn't one key")
         val element = list.elementContext(uuid)
-        assertEquals<LegacyRenderer<*>>(ForeignKeyRenderer, module.select(element))
+        assertEquals(Reference.id, module.editRenderer(element)?.id)
         assertTrue(element.fieldAnnotations.none { it.fqn.endsWith(".MaxSize") }, "@MaxSize limits the list, not each key")
     }
 }

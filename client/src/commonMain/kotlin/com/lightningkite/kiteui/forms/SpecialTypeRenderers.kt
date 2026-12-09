@@ -39,6 +39,9 @@ import com.lightningkite.services.data.toPhoneNumber
 import com.lightningkite.optics.asString
 import com.lightningkite.optics.lensWithBuffer
 import com.lightningkite.reactive.lensing.validation.validated
+import com.lightningkite.reactive.lensing.validation.MutableValidated
+import com.lightningkite.kiteui.models.rem
+import kotlinx.serialization.builtins.serializer
 import kotlin.collections.listOf
 import kotlin.math.abs
 import kotlin.math.floor
@@ -49,10 +52,20 @@ import kotlin.uuid.Uuid
 
 // ===== UUID =====
 
-public object UuidRenderer : LegacyRenderer<Uuid> {
-    override val name: String = "Uuid"
-    override fun form(context: RenderContext<Uuid>, value: MutableReactive<Uuid>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        val typed = value.validated().lensWithBuffer(
+internal object UuidText : ViewRenderer<Uuid>, EditRenderer<Uuid> {
+    override val id = RendererId("uuid")
+    override val name = "ID"
+    override val intent = "Shows an ID in full, and types or regenerates one."
+    override val width = 24.rem
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Uuid>, value: Reactive<Uuid>) {
+        text { ::content { value().toString() } }
+    }
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Uuid>, value: MutableValidated<Uuid>) {
+        val typed = value.lensWithBuffer(
             read = { it.toString() },
             build = { Uuid.parseOrNull(it.trim()) ?: throw IllegalArgumentException("Not a valid ID") },
         )
@@ -64,12 +77,6 @@ public object UuidRenderer : LegacyRenderer<Uuid> {
             }
         }
     }
-
-    override fun view(context: RenderContext<Uuid>, value: Reactive<Uuid>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { value().toString() } }
-    }
-
-    override fun columnWidth(context: RenderContext<Uuid>, module: FormModule): Double = 24.0
 }
 
 // ===== EmailAddress =====
@@ -566,9 +573,8 @@ public object CentsRenderer : LegacyRenderer<Cents> {
 // ===== Registration =====
 
 public fun FormModule.registerSpecialTypes() {
-    register(Selector(type = "kotlin.uuid.Uuid"), UuidRenderer)
-    register(Selector(type = "com.lightningkite.uuid.Uuid"), UuidRenderer)
-    register(Selector(type = "com.lightningkite.Uuid"), UuidRenderer)
+    register(exactly(Uuid.serializer()), Place.Line, UuidText)
+    register(exactly(Uuid.serializer()), UuidText)
 
     // Physical-quantity value classes — register both legacy (com.lightningkite)
     // and new (com.lightningkite.services.data) fully-qualified names.

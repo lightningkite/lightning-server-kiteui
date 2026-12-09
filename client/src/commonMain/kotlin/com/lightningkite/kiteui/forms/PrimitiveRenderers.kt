@@ -1,75 +1,66 @@
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.kiteui.models.Align
+import com.lightningkite.kiteui.models.Dimension
 import com.lightningkite.kiteui.models.Icon
-import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.models.TextFormat
+import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.models.reformat
 import com.lightningkite.kiteui.models.toStringNoExponential
-import com.lightningkite.optics.lensWithBuffer
-import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.centered
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.fieldTheme
-import com.lightningkite.kiteui.views.direct.icon
-import com.lightningkite.reactive.core.MutableReactive
-import com.lightningkite.reactive.core.Reactive
+import com.lightningkite.optics.lensWithBuffer
 import com.lightningkite.reactive.core.Constant
+import com.lightningkite.reactive.core.Reactive
+import com.lightningkite.reactive.lensing.validation.MutableValidated
+import com.lightningkite.services.data.Multiline
+import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.builtins.serializer
 
-// ===== Boolean Renderers =====
+// ===== Boolean =====
 
-public object BooleanRenderer : LegacyRenderer<Boolean> {
-    override val name: String = "Checkbox"
-    override fun form(context: RenderContext<Boolean>, value: MutableReactive<Boolean>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        checkbox { checked bind value }
-    }
+internal object YesNo : ViewRenderer<Boolean> {
+    override val id = RendererId("yes-no")
+    override val name = "Yes or no"
+    override val intent = "Shows a tick or a cross."
+    override val width = 3.rem
 
-    override fun view(context: RenderContext<Boolean>, value: Reactive<Boolean>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Boolean>, value: Reactive<Boolean>) {
         text { ::content { if (value()) "✓" else "✗" } }
     }
 
-    override fun cellForm(context: RenderContext<Boolean>, value: MutableReactive<Boolean>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
     override suspend fun exportTexts(context: RenderContext<Boolean>, values: List<Boolean>, module: FormModule): List<String> =
         values.map { if (it) "Yes" else "No" }
-    override fun columnWidth(context: RenderContext<Boolean>, module: FormModule): Double = 3.0
+}
 
-    override fun labeledForm(
-        context: RenderContext<Boolean>,
-        value: MutableReactive<Boolean>,
-        module: FormModule,
-        label: String,
-        description: String?
-    ): ElementWriter.CanAddTheme.() -> Unit = {
+internal object Checkbox : EditRenderer<Boolean> {
+    override val id = RendererId("checkbox")
+    override val name = "Checkbox"
+    override val intent = "Ticks a yes-or-no answer, with its label beside the box."
+    override val drawsLabel = true
+    override val width = 3.rem
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Boolean>, value: MutableValidated<Boolean>) {
         row {
             centered.checkbox { checked bind value }
-            centered.text(label)
-            description?.let { desc ->
-                centered.textPopover(desc).icon(Icon.info.copy(width = 1.rem, height = 1.rem), "Info")
-            }
-        }
-    }
-
-    override fun labeledView(
-        context: RenderContext<Boolean>,
-        value: Reactive<Boolean>,
-        module: FormModule,
-        label: String,
-        description: String?
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        row {
-            centered.text { ::content { if (value()) "✓" else "✗" } }
-            centered.text(label)
-            description?.let { desc ->
-                centered.textPopover(desc).icon(Icon.info.copy(width = 1.rem, height = 1.rem), "Info")
-            }
+            context.label?.let { centered.text(it) }
+            context.description?.let { centered.textPopover(it).icon(Icon.info.copy(width = 1.rem, height = 1.rem), "Info") }
         }
     }
 }
 
-public object NullableBooleanRenderer : LegacyRenderer<Boolean?> {
-    override val name: String = "Yes/No/N/A"
-    override fun form(context: RenderContext<Boolean?>, value: MutableReactive<Boolean?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
+internal object YesNoNotApplicable : EditRenderer<Boolean?> {
+    override val id = RendererId("yes-no-na")
+    override val name = "Yes, no or N/A"
+    override val intent = "Picks yes, no, or not applicable when the answer may be left out."
+    override val width = 5.rem
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Boolean?>, value: MutableValidated<Boolean?>) {
         fieldTheme.select {
             bind(value, Constant(listOf(null, true, false))) {
                 when (it) {
@@ -80,224 +71,128 @@ public object NullableBooleanRenderer : LegacyRenderer<Boolean?> {
             }
         }
     }
-
-    override fun view(context: RenderContext<Boolean?>, value: Reactive<Boolean?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text {
-            ::content {
-                when (value()) {
-                    true -> "✓"
-                    false -> "✗"
-                    null -> "—"
-                }
-            }
-        }
-    }
-
-    override fun cellForm(context: RenderContext<Boolean?>, value: MutableReactive<Boolean?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-    override suspend fun exportTexts(context: RenderContext<Boolean?>, values: List<Boolean?>, module: FormModule): List<String> =
-        values.map {
-            when (it) {
-                true -> "Yes"
-                false -> "No"
-                null -> ""
-            }
-        }
-    override fun columnWidth(context: RenderContext<Boolean?>, module: FormModule): Double = 5.0
 }
 
-// ===== String Renderers =====
+// ===== String =====
 
-public object StringRenderer : LegacyRenderer<String> {
-    override val name: String = "Text"
-    override fun priority(context: RenderContext<String>, module: FormModule): Float {
-        // Lower priority if @Multiline present (let MultilineStringRenderer win)
-        return if (context.isMultiline) 0.5f else 1f
+internal object Text : ViewRenderer<String>, EditRenderer<String> {
+    override val id = RendererId("text")
+    override val name = "Text"
+    override val intent = "Shows and types a line of text."
+    override val width = 12.rem
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<String>, value: Reactive<String>) {
+        text { ::content { value() } }
     }
 
-    override fun form(context: RenderContext<String>, value: MutableReactive<String>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<String>, value: MutableValidated<String>) {
         fieldTheme.textInput {
             content bind value
             context.hint?.let { hint = it }
         }
     }
-
-    override fun view(context: RenderContext<String>, value: Reactive<String>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { value() } }
-    }
-
-    override fun cellForm(context: RenderContext<String>, value: MutableReactive<String>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-
-    override fun columnWidth(context: RenderContext<String>, module: FormModule): Double {
-        val maxLen = context.averageLength ?: 20
-        return (maxLen.coerceAtMost(50) * 0.6).coerceAtLeast(8.0)
-    }
 }
 
-public object MultilineStringRenderer : LegacyRenderer<String> {
-    override val name: String = "Multiline Text"
-    override fun priority(context: RenderContext<String>, module: FormModule): Float = 2f
+internal object MultilineText : ViewRenderer<String>, EditRenderer<String> {
+    override val id = RendererId("multiline")
+    override val name = "Multiline text"
+    override val intent = "Shows and types text that runs over several lines."
+    override val width = 30.rem
 
-    override fun form(context: RenderContext<String>, value: MutableReactive<String>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldTheme.textArea {
-            content bind value
-            context.hint?.let { hint = it }
-        }
-    }
-
-    override fun view(context: RenderContext<String>, value: Reactive<String>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<String>, value: Reactive<String>) {
         text {
             ::content { value() }
             wraps = true
         }
     }
 
-    // Cell view shows truncated first line
-    override fun cellView(context: RenderContext<String>, value: Reactive<String>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<String>, value: MutableValidated<String>) {
+        fieldTheme.textArea {
+            content bind value
+            context.hint?.let { hint = it }
+        }
+    }
+}
+
+internal object FirstLine : ViewRenderer<String> {
+    override val id = RendererId("first-line")
+    override val name = "First line"
+    override val intent = "Shows the first line of long text, cut short to fit a cell."
+    override val width = 30.rem
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<String>, value: Reactive<String>) {
         text {
             ::content { value().substringBefore('\n') }
             wraps = false
             ellipsis = true
         }
     }
-
-    override fun columnWidth(context: RenderContext<String>, module: FormModule): Double = 30.0
 }
 
-// ===== Number Renderers =====
+// ===== Numbers =====
 
-public object IntRenderer : LegacyRenderer<Int> {
-    override val name: String = "Number"
-    override fun form(context: RenderContext<Int>, value: MutableReactive<Int>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
+internal class NumberView<T : Any>(
+    override val id: RendererId,
+    override val name: String,
+    override val width: Dimension,
+    private val format: (T) -> String,
+) : ViewRenderer<T> {
+    override val intent = "Shows a number with thousands separators."
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<T>, value: Reactive<T>) {
+        text { ::content { format(value()) } }
+    }
+}
+
+/** A number input, where [build] turns what was typed into the value or throws to say what is wrong with it. */
+internal class NumberInput<T>(
+    override val id: RendererId,
+    override val name: String,
+    override val width: Dimension,
+    private val read: (T) -> Double?,
+    private val build: (Double?) -> T,
+) : EditRenderer<T> {
+    override val intent = "Types a number."
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<T>, value: MutableValidated<T>) {
         fieldTheme.numberInput {
             align = Align.End
-            content bind value.validated().lensWithBuffer<Int, Double?>(
-                read = { it.toDouble() },
-                build = { it?.takeIf { it % 1.0 == 0.0 }?.toInt() ?: throw IllegalArgumentException("Enter a whole number") },
-            )
+            content bind value.lensWithBuffer(read, build)
         }
     }
-
-    override fun view(context: RenderContext<Int>, value: Reactive<Int>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { TextFormat.Integer.reformat(value().toString()) } }
-    }
-
-    override fun cellForm(context: RenderContext<Int>, value: MutableReactive<Int>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-    override fun columnWidth(context: RenderContext<Int>, module: FormModule): Double = 10.0
 }
 
-public object NullableIntRenderer : LegacyRenderer<Int?> {
-    override val name: String = "Number"
-    override fun form(context: RenderContext<Int?>, value: MutableReactive<Int?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldTheme.numberInput {
-            align = Align.End
-            content bind value.lens(
-                get = { it?.toDouble() },
-                set = { it?.toInt() }
-            )
-        }
-    }
-
-    override fun view(context: RenderContext<Int?>, value: Reactive<Int?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { value()?.let { TextFormat.Integer.reformat(it.toString()) } ?: "—" } }
-    }
-
-    override fun cellForm(context: RenderContext<Int?>, value: MutableReactive<Int?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-    override fun columnWidth(context: RenderContext<Int?>, module: FormModule): Double = 10.0
-}
-
-public object LongRenderer : LegacyRenderer<Long> {
-    override val name: String = "Number"
-    override fun form(context: RenderContext<Long>, value: MutableReactive<Long>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldTheme.numberInput {
-            align = Align.End
-            content bind value.validated().lensWithBuffer<Long, Double?>(
-                read = { it.toDouble() },
-                build = { it?.takeIf { it % 1.0 == 0.0 }?.toLong() ?: throw IllegalArgumentException("Enter a whole number") },
-            )
-        }
-    }
-
-    override fun view(context: RenderContext<Long>, value: Reactive<Long>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { TextFormat.Integer.reformat(value().toString()) } }
-    }
-
-    override fun cellForm(context: RenderContext<Long>, value: MutableReactive<Long>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-    override fun columnWidth(context: RenderContext<Long>, module: FormModule): Double = 12.0
-}
-
-public object NullableLongRenderer : LegacyRenderer<Long?> {
-    override val name: String = "Number"
-    override fun form(context: RenderContext<Long?>, value: MutableReactive<Long?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldTheme.numberInput {
-            align = Align.End
-            content bind value.lens(
-                get = { it?.toDouble() },
-                set = { it?.toLong() }
-            )
-        }
-    }
-
-    override fun view(context: RenderContext<Long?>, value: Reactive<Long?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { value()?.let { TextFormat.Integer.reformat(it.toString()) } ?: "—" } }
-    }
-
-    override fun cellForm(context: RenderContext<Long?>, value: MutableReactive<Long?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-    override fun columnWidth(context: RenderContext<Long?>, module: FormModule): Double = 12.0
-}
-
-public object DoubleRenderer : LegacyRenderer<Double> {
-    override val name: String = "Decimal"
-    override fun form(context: RenderContext<Double>, value: MutableReactive<Double>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldTheme.numberInput {
-            align = Align.End
-            content bind value.validated().lensWithBuffer<Double, Double?>(
-                read = { it },
-                build = { it ?: throw IllegalArgumentException("Enter a number") },
-            )
-        }
-    }
-
-    override fun view(context: RenderContext<Double>, value: Reactive<Double>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { TextFormat.Decimal.reformat(value().toStringNoExponential()) } }
-    }
-
-    override fun cellForm(context: RenderContext<Double>, value: MutableReactive<Double>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-    override fun columnWidth(context: RenderContext<Double>, module: FormModule): Double = 12.0
-}
-
-public object NullableDoubleRenderer : LegacyRenderer<Double?> {
-    override val name: String = "Decimal"
-    override fun form(context: RenderContext<Double?>, value: MutableReactive<Double?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldTheme.numberInput {
-            align = Align.End
-            content bind value
-        }
-    }
-
-    override fun view(context: RenderContext<Double?>, value: Reactive<Double?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { value()?.let { TextFormat.Decimal.reformat(it.toStringNoExponential()) } ?: "—" } }
-    }
-
-    override fun cellForm(context: RenderContext<Double?>, value: MutableReactive<Double?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-    override fun columnWidth(context: RenderContext<Double?>, module: FormModule): Double = 12.0
-}
+private fun Double.whole(): Double = takeIf { it % 1.0 == 0.0 } ?: throw IllegalArgumentException("Enter a whole number")
 
 // ===== Registration =====
 
-public fun FormModule.registerPrimitives() {
-    // Boolean
-    register(Selector(type = "kotlin.Boolean"), BooleanRenderer)
-    register(Selector(type = "kotlin.Boolean?"), NullableBooleanRenderer)
+internal fun FormModule.registerPrimitives() {
+    register(exactly(Boolean.serializer()), Place.Line, YesNo)
+    register(exactly(Boolean.serializer()), Checkbox)
+    register(exactly(Boolean.serializer().nullable), YesNoNotApplicable)
 
-    // String
-    register(Selector(type = "kotlin.String"), StringRenderer)
-    register(Selector(type = "kotlin.String", annotation = Annotations.Multiline), MultilineStringRenderer)
+    register(exactly(String.serializer()), Place.Line, Text)
+    register(exactly(String.serializer()), Text)
+    register(annotated(Multiline::class, exactly(String.serializer())), Place.Line, FirstLine)
+    register(annotated(Multiline::class, exactly(String.serializer())), Place.Block, MultilineText)
+    register(annotated(Multiline::class, exactly(String.serializer())), MultilineText)
 
-    // Numbers
-    register(Selector(type = "kotlin.Int"), IntRenderer)
-    register(Selector(type = "kotlin.Int?"), NullableIntRenderer)
-    register(Selector(type = "kotlin.Long"), LongRenderer)
-    register(Selector(type = "kotlin.Long?"), NullableLongRenderer)
-    register(Selector(type = "kotlin.Double"), DoubleRenderer)
-    register(Selector(type = "kotlin.Double?"), NullableDoubleRenderer)
+    val wholeNumber = RendererId("number")
+    val decimal = RendererId("decimal")
+    register(exactly(Int.serializer()), Place.Line, NumberView<Int>(wholeNumber, "Number", 10.rem) { TextFormat.Integer.reformat(it.toString()) })
+    register(exactly(Int.serializer()), NumberInput(wholeNumber, "Number", 10.rem, { it.toDouble() }, { (it ?: throw IllegalArgumentException("Enter a whole number")).whole().toInt() }))
+    register(exactly(Int.serializer().nullable), NumberInput(wholeNumber, "Number", 10.rem, { it?.toDouble() }, { it?.whole()?.toInt() }))
+    register(exactly(Long.serializer()), Place.Line, NumberView<Long>(wholeNumber, "Number", 12.rem) { TextFormat.Integer.reformat(it.toString()) })
+    register(exactly(Long.serializer()), NumberInput(wholeNumber, "Number", 12.rem, { it.toDouble() }, { (it ?: throw IllegalArgumentException("Enter a whole number")).whole().toLong() }))
+    register(exactly(Long.serializer().nullable), NumberInput(wholeNumber, "Number", 12.rem, { it?.toDouble() }, { it?.whole()?.toLong() }))
+    register(exactly(Double.serializer()), Place.Line, NumberView<Double>(decimal, "Decimal", 12.rem) { TextFormat.Decimal.reformat(it.toStringNoExponential()) })
+    register(exactly(Double.serializer()), NumberInput(decimal, "Decimal", 12.rem, { it }, { it ?: throw IllegalArgumentException("Enter a number") }))
+    register(exactly(Double.serializer().nullable), NumberInput(decimal, "Decimal", 12.rem, { it }, { it }))
 }

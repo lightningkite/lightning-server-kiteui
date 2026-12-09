@@ -87,13 +87,13 @@ class ForeignKeyRendererPrimaryKeyTest {
         val ctx = fieldContext(FkTestOrg.serializer(), FkTestOrg.serializer().descriptor.serialName)
 
         assertTrue(
-            ctx.hasAnnotation(ForeignKeyRenderer.IS_PRIMARY_KEY_FQN),
+            ctx.hasAnnotation(IS_PRIMARY_KEY_FQN),
             "FkTestOrg._id references FkTestOrg itself, so it should be flagged as a primary key"
         )
-        assertEquals(-1f, ForeignKeyRenderer.priority(ctx, module))
+        assertFalse(Reference.fits(ctx, module))
         assertFalse(
-            module.selectAll(ctx).any { it === ForeignKeyRenderer },
-            "ForeignKeyRenderer should not be selected for a self-referencing primary key"
+            module.editOptions(ctx).any { it.id == Reference.id },
+            "The reference picker should not be offered for a self-referencing primary key"
         )
     }
 
@@ -102,7 +102,7 @@ class ForeignKeyRendererPrimaryKeyTest {
         val ctx = fieldContext(FkTestProfile.serializer(), FkTestProfile.serializer().descriptor.serialName)
 
         assertFalse(
-            ctx.hasAnnotation(ForeignKeyRenderer.IS_PRIMARY_KEY_FQN),
+            ctx.hasAnnotation(IS_PRIMARY_KEY_FQN),
             "FkTestProfile._id references a different type (User), so it should NOT be flagged as a primary key"
         )
 
@@ -114,15 +114,16 @@ class ForeignKeyRendererPrimaryKeyTest {
         assertEquals(FkTestUser.serializer().descriptor.serialName, targetFqn)
         module.types = listOf(TypeInfo(
             FkTestUser.serializer(),
-            cache = { error("cache not exercised by priority()") },
+            cache = { error("cache not exercised by selection") },
             page = { null },
             renderToString = { "" },
         ))
 
-        assertEquals(2f, ForeignKeyRenderer.priority(ctx, module))
-        assertTrue(
-            module.selectAll(ctx).any { it === ForeignKeyRenderer },
-            "ForeignKeyRenderer should be selected when the primary key is an FK to a different type"
+        assertTrue(Reference.fits(ctx, module))
+        assertEquals(
+            Reference.id,
+            module.editRenderer(ctx)?.id,
+            "The reference picker should be chosen when the primary key is an FK to a different type"
         )
     }
 
@@ -156,7 +157,7 @@ class ForeignKeyRendererPrimaryKeyTest {
         val annotated = prop.serializableAnnotationsWithPkAnnotationIfId("com.example.Self")
 
         assertTrue(
-            annotated.any { it.fqn == ForeignKeyRenderer.IS_PRIMARY_KEY_FQN },
+            annotated.any { it.fqn == IS_PRIMARY_KEY_FQN },
             "Runtime-shape self FK on _id should be flagged as a primary key"
         )
     }
@@ -168,7 +169,7 @@ class ForeignKeyRendererPrimaryKeyTest {
         val annotated = prop.serializableAnnotationsWithPkAnnotationIfId("com.example.Profile")
 
         assertFalse(
-            annotated.any { it.fqn == ForeignKeyRenderer.IS_PRIMARY_KEY_FQN },
+            annotated.any { it.fqn == IS_PRIMARY_KEY_FQN },
             "Runtime-shape FK to a different type should NOT be flagged as a primary key"
         )
     }

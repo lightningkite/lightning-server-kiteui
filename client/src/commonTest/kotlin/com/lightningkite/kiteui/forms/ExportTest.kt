@@ -32,6 +32,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.serializer
+import kotlinx.serialization.builtins.serializer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -65,15 +66,18 @@ data class ExportTestRacer(
 ) : HasId<Uuid>
 
 /** Records every column of text it is asked to export, and exports each value as its own toString. */
-class CountingRenderer : LegacyRenderer<Any?> {
+class CountingRenderer : ViewRenderer<String> {
+    override val id: RendererId = RendererId("counting")
     override val name: String = "Counting"
+    override val intent: String = "Counts the columns it exports."
     val calls = mutableListOf<List<Any?>>()
-    override fun priority(context: RenderContext<Any?>, module: FormModule): Float = 100f
-    override fun form(context: RenderContext<Any?>, value: MutableReactive<Any?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {}
-    override fun view(context: RenderContext<Any?>, value: Reactive<Any?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {}
-    override suspend fun exportTexts(context: RenderContext<Any?>, values: List<Any?>, module: FormModule): List<String> {
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<String>, value: Reactive<String>) {}
+
+    override suspend fun exportTexts(context: RenderContext<String>, values: List<String>, module: FormModule): List<String> {
         calls += values
-        return values.map { it.toString() }
+        return values
     }
 }
 
@@ -262,7 +266,7 @@ class ExportTest {
     @Test
     fun csvAsksEachColumnsRendererOnceWithItsValuesInOrder() = runTest2 {
         val counting = CountingRenderer()
-        val module = module.copy().apply { register(Selector(type = "kotlin.String"), counting) }
+        val module = module.copy().apply { register(exactly(String.serializer()), Place.Line, counting) }
         val racers = List(1000) { ExportTestRacer(name = "R$it", notes = "N$it") }
         val csv = exportCsv(module, racers, listOf(ExportTestRacer.name, ExportTestRacer.notes).map { ColumnInfo(it, module) })
         assertEquals<List<List<Any?>>>(listOf(racers.map { it.name }, racers.map { it.notes }), counting.calls)
@@ -288,7 +292,7 @@ class ExportTest {
             readMask = Mask(listOf(Condition<ExportTestRacer> { it.name eq "Ann" } to Modification<ExportTestRacer> { it.notes assign "" }))
         )
         val counting = CountingRenderer()
-        val module = module.copy().apply { register(Selector(type = "kotlin.String"), counting) }
+        val module = module.copy().apply { register(exactly(String.serializer()), Place.Line, counting) }
         exportCsv(module, listOf(ExportTestRacer(name = "Ann", notes = "visible"), ExportTestRacer(name = "Cy", notes = "placeholder")), listOf(ColumnInfo(ExportTestRacer.notes, module)))
         assertEquals(listOf(listOf<Any?>("visible")), counting.calls)
         assertFalse(counting.calls.flatten().any { it == "placeholder" })

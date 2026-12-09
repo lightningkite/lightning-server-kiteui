@@ -65,6 +65,13 @@ public interface ViewRenderer<T> : Renderer<T> {
     /** What an absent value reads as here ("Not rated"). */
     public fun empty(context: RenderContext<T>): String? = null
 
+    /**
+     * One spreadsheet cell per value, in order, as a person would type it.  Called once for a whole column, so a lookup
+     * can cover every row at once.  Taken from the renderer chosen at [Place.Line]; never given a null.
+     */
+    public suspend fun exportTexts(context: RenderContext<T>, values: List<T>, module: FormModule): List<String> =
+        values.map { it.toString() }
+
     context(module: FormModule)
     public fun ElementWriter.CanAddTheme.view(context: RenderContext<T>, value: Reactive<T>)
 }
@@ -79,6 +86,7 @@ public sealed interface TypeMatch<T>
 
 internal class FieldMatch<T>(val path: Optic<*, T>) : TypeMatch<T>
 internal class AnnotatedMatch<T>(val annotation: KClass<out Annotation>, val type: TypeMatch<T>) : TypeMatch<T>
+internal class AnnotatedByNameMatch<T>(val fqn: String, val type: TypeMatch<T>) : TypeMatch<T>
 internal class ExactMatch<T>(val descriptor: SerialDescriptor) : TypeMatch<T>
 internal class ShapeMatch(val name: String, val test: (SerialDescriptor) -> Boolean) : TypeMatch<Any?>
 internal class KindMatch(val kinds: Set<SerialKind>) : TypeMatch<Any?>
@@ -92,6 +100,10 @@ public fun <R, T> field(path: Optic<R, T>): TypeMatch<T> {
 
 /** [type], where the field or the type carries [annotation]. */
 public fun <T> annotated(annotation: KClass<out Annotation>, type: TypeMatch<T>): TypeMatch<T> = AnnotatedMatch(annotation, type)
+
+// For an annotation whose serializable form can't be rebuilt into an instance, such as @References (its KClass value
+// is stored as a serial name), so the KClass form never matches it on a field.
+internal fun <T> annotated(fqn: String, type: TypeMatch<T>): TypeMatch<T> = AnnotatedByNameMatch(fqn, type)
 
 /** One type, such as Rating, by its serial name, so a server's description of the same type matches too. */
 public fun <T> exactly(serializer: KSerializer<T>): TypeMatch<T> = ExactMatch(serializer.descriptor)
@@ -109,6 +121,7 @@ internal val TypeMatch<*>.specificity: Int
     get() = when (this) {
         is FieldMatch -> 0
         is AnnotatedMatch -> 1
+        is AnnotatedByNameMatch -> 1
         is ExactMatch -> 2
         is ShapeMatch -> 3
         is KindMatch -> 4
@@ -125,6 +138,7 @@ internal fun TypeMatch<*>.accepts(context: RenderContext<*>, ignoringNullability
         is FieldMatch -> context.location?.path?.fields?.takeLast(path.fields.size) == path.fields
         is AnnotatedMatch -> type.accepts(context, ignoringNullability) &&
             (descriptor.annotations + context.fieldAnnotations.mapNotNull { it.toAnnotationOrNull() }).any { annotation.isInstance(it) }
+        is AnnotatedByNameMatch -> type.accepts(context, ignoringNullability) && context.hasAnnotation(fqn)
         is ExactMatch -> {
             val expected = if (ignoringNullability) this.descriptor.nonNullOriginal else this.descriptor
             descriptor.serialNameFQN() == expected.serialNameFQN()

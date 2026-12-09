@@ -169,4 +169,4 @@ public fun FormModule.registerObject() {
 
 internal fun Field<*, *>.serializableAnnotationsWithPkAnnotationIfId(fqn: String) = if(this.name == "_id" && this.serializableAnnotations.any {
     it.fqn == "com.lightningkite.services.data.References" && (it.values["references"] as? SerializableAnnotationValue.ClassValue)?.fqn == fqn
-}) serializableAnnotations + SerializableAnnotation(ForeignKeyRenderer.IS_PRIMARY_KEY_FQN, mapOf()) else serializableAnnotations
+}) serializableAnnotations + SerializableAnnotation(IS_PRIMARY_KEY_FQN, mapOf()) else serializableAnnotations

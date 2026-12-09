@@ -1,14 +1,13 @@
 package com.lightningkite.kiteui.forms
 
-import com.lightningkite.reactive.core.Constant
 import kotlinx.serialization.KSerializer
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.uuid.Uuid
 
 /**
- * A typed ID can declare its reference on the ID class instead of on each field. [ForeignKeyRenderer] is selected for
- * such a value through the type's annotation, so it has to find the reference there in every mode, not just in forms.
+ * A typed ID can declare its reference on the ID class instead of on each field. The reference renderers are chosen
+ * for such a value through the type's annotation, so they have to find the reference there in every place, not just
+ * in forms.
  */
 class ForeignKeyRendererTypeReferenceTest {
     private val module = FormModule().apply {
@@ -25,20 +24,18 @@ class ForeignKeyRendererTypeReferenceTest {
 
     @Suppress("UNCHECKED_CAST")
     private val context = RenderContext(FkTestProfile.ID.serializer() as KSerializer<Any?>)
-    private val value = Constant<Any?>(FkTestProfile.ID(Uuid.random()))
-
     @Test
-    fun theTypesReferenceSelectsTheRenderer() {
-        assertEquals<Any?>(ForeignKeyRenderer, module.select(context))
+    fun theTypesReferenceSelectsTheEditor() {
+        assertEquals(Reference.id, module.editRenderer(context)?.id)
     }
 
     @Test
     fun viewFindsTheReferenceOnTheType() {
-        module.view(context, value)
+        assertEquals(Reference.id, module.viewRenderer(context)?.id)
     }
 
     @Test
-    fun cellViewFindsTheReferenceOnTheType() {
-        module.cellView(context, value)
+    fun aLineFindsTheReferenceOnTheType() {
+        assertEquals(ReferenceTitle.id, module.viewRenderer(context.copy(place = Place.Line))?.id)
     }
 }

@@ -1,204 +1,65 @@
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.kiteui.models.Align
+import com.lightningkite.kiteui.models.Dimension
+import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.ElementWriter
-import com.lightningkite.kiteui.views.direct.*
+import com.lightningkite.kiteui.views.direct.text
+import com.lightningkite.kiteui.views.direct.textInput
 import com.lightningkite.kiteui.views.fieldTheme
-import com.lightningkite.reactive.core.MutableReactive
+import com.lightningkite.optics.lensWithBuffer
 import com.lightningkite.reactive.core.Reactive
-import com.lightningkite.reactive.core.Signal
+import com.lightningkite.reactive.lensing.validation.MutableValidated
+import kotlinx.serialization.builtins.serializer
 
-/**
- * Hex renderer for Byte values.
- *
- * Displays and edits bytes in hexadecimal format (e.g., "0xFF").
- *
- * by Claude
- */
-public object HexByteRenderer : LegacyRenderer<Byte> {
-    override val name: String = "Hex"
+/** A whole number in hexadecimal, such as "0x00FF", [digits] long; [parse] reads the digits after "0x". */
+internal class Hex<T>(
+    private val digits: Int,
+    override val width: Dimension,
+    private val unsigned: (T) -> String,
+    private val parse: (String) -> T,
+) : ViewRenderer<T>, EditRenderer<T> {
+    override val id = RendererId("hex")
+    override val name = "Hex"
+    override val intent = "Shows and types the number in hexadecimal, for bit flags and codes."
+    override val developer = true
 
-    override fun priority(context: RenderContext<Byte>, module: FormModule): Float = 0.5f
+    private fun format(value: T) = "0x${unsigned(value).uppercase().padStart(digits, '0')}"
 
-    override fun form(context: RenderContext<Byte>, value: MutableReactive<Byte>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        val errorMessage = Signal<String?>(null)
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<T>, value: Reactive<T>) {
+        text { ::content { format(value()) } }
+    }
 
-        col {
-            fieldTheme.textInput {
-                align = Align.End
-                content bind value.lens(
-                    get = { "0x${it.toUByte().toString(16).uppercase().padStart(2, '0')}" },
-                    modify = { original, newText ->
-                        try {
-                            errorMessage.value = null
-                            val cleaned = newText.removePrefix("0x").removePrefix("0X")
-                            cleaned.toUByte(16).toByte()
-                        } catch (e: Exception) {
-                            errorMessage.value = "Invalid hex"
-                            original
-                        }
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<T>, value: MutableValidated<T>) {
+        fieldTheme.textInput {
+            align = Align.End
+            content bind value.lensWithBuffer(
+                read = { format(it) },
+                build = {
+                    try {
+                        parse(it.trim().removePrefix("0x").removePrefix("0X"))
+                    } catch (e: NumberFormatException) {
+                        throw IllegalArgumentException("Enter a hexadecimal number")
                     }
-                )
-            }
-            text {
-                ::shown { errorMessage() != null }
-                ::content { errorMessage() ?: "" }
-            }
+                },
+            )
         }
     }
-
-    override fun view(context: RenderContext<Byte>, value: Reactive<Byte>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { "0x${value().toUByte().toString(16).uppercase().padStart(2, '0')}" } }
-    }
-
-    override fun cellForm(context: RenderContext<Byte>, value: MutableReactive<Byte>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-    override fun columnWidth(context: RenderContext<Byte>, module: FormModule): Double = 6.0
 }
 
-/**
- * Hex renderer for Short values.
- *
- * Displays and edits shorts in hexadecimal format (e.g., "0xFFFF").
- *
- * by Claude
- */
-public object HexShortRenderer : LegacyRenderer<Short> {
-    override val name: String = "Hex"
-
-    override fun priority(context: RenderContext<Short>, module: FormModule): Float = 0.5f
-
-    override fun form(context: RenderContext<Short>, value: MutableReactive<Short>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        val errorMessage = Signal<String?>(null)
-
-        col {
-            fieldTheme.textInput {
-                align = Align.End
-                content bind value.lens(
-                    get = { "0x${it.toUShort().toString(16).uppercase().padStart(4, '0')}" },
-                    modify = { original, newText ->
-                        try {
-                            errorMessage.value = null
-                            val cleaned = newText.removePrefix("0x").removePrefix("0X")
-                            cleaned.toUShort(16).toShort()
-                        } catch (e: Exception) {
-                            errorMessage.value = "Invalid hex"
-                            original
-                        }
-                    }
-                )
-            }
-            text {
-                ::shown { errorMessage() != null }
-                ::content { errorMessage() ?: "" }
-            }
-        }
-    }
-
-    override fun view(context: RenderContext<Short>, value: Reactive<Short>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { "0x${value().toUShort().toString(16).uppercase().padStart(4, '0')}" } }
-    }
-
-    override fun cellForm(context: RenderContext<Short>, value: MutableReactive<Short>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-    override fun columnWidth(context: RenderContext<Short>, module: FormModule): Double = 8.0
-}
-
-/**
- * Hex renderer for Int values.
- *
- * Displays and edits ints in hexadecimal format (e.g., "0xFFFFFFFF").
- *
- * by Claude
- */
-public object HexIntRenderer : LegacyRenderer<Int> {
-    override val name: String = "Hex"
-
-    override fun priority(context: RenderContext<Int>, module: FormModule): Float = 0.5f
-
-    override fun form(context: RenderContext<Int>, value: MutableReactive<Int>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        val errorMessage = Signal<String?>(null)
-
-        col {
-            fieldTheme.textInput {
-                align = Align.End
-                content bind value.lens(
-                    get = { "0x${it.toUInt().toString(16).uppercase().padStart(8, '0')}" },
-                    modify = { original, newText ->
-                        try {
-                            errorMessage.value = null
-                            val cleaned = newText.removePrefix("0x").removePrefix("0X")
-                            cleaned.toUInt(16).toInt()
-                        } catch (e: Exception) {
-                            errorMessage.value = "Invalid hex"
-                            original
-                        }
-                    }
-                )
-            }
-            text {
-                ::shown { errorMessage() != null }
-                ::content { errorMessage() ?: "" }
-            }
-        }
-    }
-
-    override fun view(context: RenderContext<Int>, value: Reactive<Int>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { "0x${value().toUInt().toString(16).uppercase().padStart(8, '0')}" } }
-    }
-
-    override fun cellForm(context: RenderContext<Int>, value: MutableReactive<Int>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-    override fun columnWidth(context: RenderContext<Int>, module: FormModule): Double = 12.0
-}
-
-/**
- * Hex renderer for Long values.
- *
- * Displays and edits longs in hexadecimal format (e.g., "0xFFFFFFFFFFFFFFFF").
- *
- * by Claude
- */
-public object HexLongRenderer : LegacyRenderer<Long> {
-    override val name: String = "Hex"
-
-    override fun priority(context: RenderContext<Long>, module: FormModule): Float = 0.5f
-
-    override fun form(context: RenderContext<Long>, value: MutableReactive<Long>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        val errorMessage = Signal<String?>(null)
-
-        col {
-            fieldTheme.textInput {
-                align = Align.End
-                content bind value.lens(
-                    get = { "0x${it.toULong().toString(16).uppercase().padStart(16, '0')}" },
-                    modify = { original, newText ->
-                        try {
-                            errorMessage.value = null
-                            val cleaned = newText.removePrefix("0x").removePrefix("0X")
-                            cleaned.toULong(16).toLong()
-                        } catch (e: Exception) {
-                            errorMessage.value = "Invalid hex"
-                            original
-                        }
-                    }
-                )
-            }
-            text {
-                ::shown { errorMessage() != null }
-                ::content { errorMessage() ?: "" }
-            }
-        }
-    }
-
-    override fun view(context: RenderContext<Long>, value: Reactive<Long>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { "0x${value().toULong().toString(16).uppercase().padStart(16, '0')}" } }
-    }
-
-    override fun cellForm(context: RenderContext<Long>, value: MutableReactive<Long>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = form(context, value, module)
-    override fun columnWidth(context: RenderContext<Long>, module: FormModule): Double = 18.0
-}
-
-public fun FormModule.registerHex() {
-    register(Selector(type = "kotlin.Byte"), HexByteRenderer)
-    register(Selector(type = "kotlin.Short"), HexShortRenderer)
-    register(Selector(type = "kotlin.Int"), HexIntRenderer)
-    register(Selector(type = "kotlin.Long"), HexLongRenderer)
+internal fun FormModule.registerHex() {
+    val byte = Hex<Byte>(2, 6.rem, { it.toUByte().toString(16) }, { it.toUByte(16).toByte() })
+    val short = Hex<Short>(4, 8.rem, { it.toUShort().toString(16) }, { it.toUShort(16).toShort() })
+    val int = Hex<Int>(8, 12.rem, { it.toUInt().toString(16) }, { it.toUInt(16).toInt() })
+    val long = Hex<Long>(16, 18.rem, { it.toULong().toString(16) }, { it.toULong(16).toLong() })
+    register(exactly(Byte.serializer()), Place.Line, byte)
+    register(exactly(Byte.serializer()), byte)
+    register(exactly(Short.serializer()), Place.Line, short)
+    register(exactly(Short.serializer()), short)
+    register(exactly(Int.serializer()), Place.Line, int)
+    register(exactly(Int.serializer()), int)
+    register(exactly(Long.serializer()), Place.Line, long)
+    register(exactly(Long.serializer()), long)
 }

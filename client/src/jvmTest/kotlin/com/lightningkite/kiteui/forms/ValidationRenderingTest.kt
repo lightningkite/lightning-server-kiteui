@@ -11,6 +11,8 @@ import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.Signal
 import com.lightningkite.reactive.lensing.validation.issues
 import com.lightningkite.reactive.lensing.validation.validated
+import com.lightningkite.reactive.lensing.validation.MutableValidated
+import kotlinx.serialization.builtins.serializer
 import com.lightningkite.services.database.Condition
 import com.lightningkite.services.database.Mask
 import com.lightningkite.services.database.Modification
@@ -39,17 +41,17 @@ class ValidationRenderingTest {
 
     private fun module(permissions: ModelPermissions<FieldsTestRacer> = ModelPermissions.allowAll()) = FormModule().apply {
         defaults()
-        register(Selector(type = "kotlin.String"), object : LegacyRenderer<String> {
-            override fun priority(context: RenderContext<String>, module: FormModule): Float = 2f
-            override fun form(context: RenderContext<String>, value: MutableReactive<String>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
-                val editor = StringRenderer.form(context, value, module)
-                return {
-                    editorsBuilt += context.location!!.path.fields.last().name
-                    editor()
-                }
+        register(exactly(String.serializer()), object : EditRenderer<String> {
+            override val id = RendererId("counted-text")
+            override val name = "Counted text"
+            override val intent = "Text, noting each editor built."
+
+            context(module: FormModule)
+            override fun ElementWriter.CanAddTheme.edit(context: RenderContext<String>, value: MutableValidated<String>) {
+                editorsBuilt += context.location!!.path.fields.last().name
+                val writer = this
+                with(Text) { writer.edit(context, value) }
             }
-            override fun view(context: RenderContext<String>, value: Reactive<String>, module: FormModule) =
-                StringRenderer.view(context, value, module)
         })
         types = listOf(
             TypeInfo(
