@@ -2,6 +2,7 @@
 
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.kiteui.models.Dimension
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.direct.frame
@@ -16,7 +17,7 @@ internal object Singleton : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("object")
     override val name = "Name"
     override val intent = "Names a value that has only one possible state."
-    override val width = 10.rem
+    override fun width(context: RenderContext<Any?>): Dimension = 10.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {

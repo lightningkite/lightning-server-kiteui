@@ -24,7 +24,7 @@ internal data class PlacesBridge<T>(val viewer: ViewRenderer<T>, val editor: Edi
     override val name: String get() = editor.name
 
     override fun columnWidth(context: RenderContext<T>, module: FormModule): Double? =
-        (editor.width ?: viewer.width)?.let { it.px / 1.rem.px }
+        (editor.width(context) ?: viewer.width(context))?.let { it.px / 1.rem.px }
 
     override fun form(context: RenderContext<T>, value: MutableReactive<T>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         val writer = this
@@ -41,7 +41,7 @@ internal data class PlacesBridge<T>(val viewer: ViewRenderer<T>, val editor: Edi
         if (!context.serializer.descriptor.isNullable) draw(value)
         else swapView {
             swapping(current = { value() == null }) { absent ->
-                if (absent) text(viewer.empty(context) ?: "Not set")
+                if (absent) text(viewer.absentText(context))
                 else {
                     // The view may read a null once more before the swap replaces it.
                     val stopgap = (context.serializer.nullElement() as KSerializer<Any>).default() as T

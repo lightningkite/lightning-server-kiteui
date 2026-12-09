@@ -6,9 +6,12 @@ import com.lightningkite.kiteui.views.direct.col
 import com.lightningkite.kiteui.views.direct.text
 import com.lightningkite.kiteui.views.direct.textInput
 import com.lightningkite.reactive.context.invoke
+import com.lightningkite.reactive.core.Constant
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.Signal
 import com.lightningkite.reactive.lensing.validation.MutableValidated
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
 import kotlin.test.Test
 import kotlin.test.assertNotNull
@@ -56,5 +59,17 @@ class PlacesBridgeTest {
         assertTrue(snapshot().contains("Shouted"), snapshot())
         setValue(input.path, "Bea")
         waitFor(description = "the name to be written back") { racer.value.name == "Bea" }
+    }
+
+    @Test
+    fun anAbsentValueReadsAsADashInALineAndNotSetElsewhere() {
+        val absent = Constant<LocalDate?>(null)
+        uiTest(content = { FormModule().apply { defaults() }.view(RenderContext(LocalDate.serializer().nullable, place = Place.Line), absent)() }) {
+            waitForText("—")
+            assertTrue("Not set" !in snapshot(), snapshot())
+        }
+        uiTest(content = { FormModule().apply { defaults() }.view(RenderContext(LocalDate.serializer().nullable, place = Place.Block), absent)() }) {
+            waitForText("Not set")
+        }
     }
 }

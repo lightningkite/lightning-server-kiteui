@@ -2,6 +2,7 @@
 
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.kiteui.models.Dimension
 import com.lightningkite.services.database.optics.*
 import com.lightningkite.services.data.IsRawString
 import com.lightningkite.kiteui.models.*
@@ -50,7 +51,7 @@ internal object ReferenceTitle : ViewRenderer<Any?> {
     override val id = RendererId("reference-title")
     override val name = "Title"
     override val intent = "Names the referenced record in a cell, without a link."
-    override val width = 16.rem
+    override fun width(context: RenderContext<Any?>): Dimension = 16.rem
     override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean = isReference(context, module)
 
     context(module: FormModule)
@@ -92,7 +93,7 @@ internal object Reference : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("reference")
     override val name = "Reference"
     override val intent = "Links to the referenced record, and picks one by searching."
-    override val width = 16.rem
+    override fun width(context: RenderContext<Any?>): Dimension = 16.rem
     override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean = isReference(context, module)
 
     context(module: FormModule)

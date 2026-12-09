@@ -1,5 +1,6 @@
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.kiteui.models.Dimension
 import com.lightningkite.kiteui.FileReference
 import com.lightningkite.kiteui.models.Icon
 import com.lightningkite.kiteui.models.ImageLocal
@@ -34,7 +35,7 @@ internal object FileName : ViewRenderer<ServerFile> {
     override val id = RendererId("file-name")
     override val name = "File name"
     override val intent = "Names the file, without a preview."
-    override val width = 12.rem
+    override fun width(context: RenderContext<ServerFile>): Dimension = 12.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<ServerFile>, value: Reactive<ServerFile>) {
@@ -50,7 +51,7 @@ internal object FileLink : ViewRenderer<ServerFile> {
     override val id = RendererId("file")
     override val name = "File"
     override val intent = "Links to the file, with a preview."
-    override val width = 12.rem
+    override fun width(context: RenderContext<ServerFile>): Dimension = 12.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<ServerFile>, value: Reactive<ServerFile>) {
@@ -87,7 +88,7 @@ internal object Upload : EditRenderer<ServerFile?> {
     override val id = RendererId("upload")
     override val name = "Upload"
     override val intent = "Shows the file with a preview, and uploads a new one."
-    override val width = 12.rem
+    override fun width(context: RenderContext<ServerFile?>): Dimension = 12.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<ServerFile?>, value: MutableValidated<ServerFile?>) {

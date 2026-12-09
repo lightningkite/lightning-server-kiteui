@@ -1,5 +1,6 @@
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.kiteui.models.Dimension
 import com.lightningkite.kiteui.locale.renderToString
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.reactive.Action
@@ -31,7 +32,7 @@ internal object InstantText : ViewRenderer<Instant> {
     override val id = RendererId("date-time")
     override val name = "Date and time"
     override val intent = "Shows the date and time in full, for comparing rows."
-    override val width = 17.rem
+    override fun width(context: RenderContext<Instant>): Dimension = 17.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Instant>, value: Reactive<Instant>) {
@@ -46,7 +47,7 @@ internal object InstantRelative : ViewRenderer<Instant> {
     override val id = RendererId("relative-time")
     override val name = "Relative time"
     override val intent = "Shows a recent or coming time as \"2 hours ago\", with the full date and time beside it."
-    override val width = 17.rem
+    override fun width(context: RenderContext<Instant>): Dimension = 17.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Instant>, value: Reactive<Instant>) {
@@ -58,7 +59,7 @@ internal object DateTimeText : ViewRenderer<LocalDateTime> {
     override val id = RendererId("date-time")
     override val name = "Date and time"
     override val intent = "Shows the date and time."
-    override val width = 17.rem
+    override fun width(context: RenderContext<LocalDateTime>): Dimension = 17.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<LocalDateTime>, value: Reactive<LocalDateTime>) {
@@ -73,7 +74,7 @@ internal object DateText : ViewRenderer<LocalDate> {
     override val id = RendererId("date")
     override val name = "Date"
     override val intent = "Shows the date."
-    override val width = 11.rem
+    override fun width(context: RenderContext<LocalDate>): Dimension = 11.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<LocalDate>, value: Reactive<LocalDate>) {
@@ -85,7 +86,7 @@ internal object TimeText : ViewRenderer<LocalTime> {
     override val id = RendererId("time")
     override val name = "Time"
     override val intent = "Shows the time of day."
-    override val width = 6.rem
+    override fun width(context: RenderContext<LocalTime>): Dimension = 6.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<LocalTime>, value: Reactive<LocalTime>) {
@@ -103,7 +104,7 @@ internal class DateTimeInput<T>(private val read: (T) -> LocalDateTime?, private
     override val id = RendererId("date-time")
     override val name = "Date and time"
     override val intent = "Picks a date and a time, with a button for now."
-    override val width = 17.rem
+    override fun width(context: RenderContext<T>): Dimension = 17.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<T>, value: MutableValidated<T>) {
@@ -122,7 +123,7 @@ internal class DateInput<T>(private val read: (T) -> LocalDate?, private val bui
     override val id = RendererId("date")
     override val name = "Date"
     override val intent = "Picks a date, with a button for today."
-    override val width = 11.rem
+    override fun width(context: RenderContext<T>): Dimension = 11.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<T>, value: MutableValidated<T>) {
@@ -141,7 +142,7 @@ internal class TimeInput<T>(private val read: (T) -> LocalTime?, private val bui
     override val id = RendererId("time")
     override val name = "Time"
     override val intent = "Picks a time of day, with a button for now."
-    override val width = 6.rem
+    override fun width(context: RenderContext<T>): Dimension = 6.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<T>, value: MutableValidated<T>) {
@@ -162,7 +163,7 @@ internal object TimeZoneSelect : ViewRenderer<TimeZone>, EditRenderer<TimeZone> 
     override val id = RendererId("time-zone")
     override val name = "Time zone"
     override val intent = "Shows a time zone's ID and picks one from the list."
-    override val width = 20.rem
+    override fun width(context: RenderContext<TimeZone>): Dimension = 20.rem
     private val allTimeZones by lazy { Constant(TimeZone.availableZoneIds.map { TimeZone.of(it) }) }
 
     context(module: FormModule)
@@ -180,7 +181,7 @@ internal object OptionalTimeZoneSelect : EditRenderer<TimeZone?> {
     override val id = RendererId("time-zone")
     override val name = "Time zone"
     override val intent = "Picks a time zone from the list, or none."
-    override val width = 20.rem
+    override fun width(context: RenderContext<TimeZone?>): Dimension = 20.rem
     private val allTimeZones by lazy { Constant(listOf(null) + TimeZone.availableZoneIds.map { TimeZone.of(it) }) }
 
     context(module: FormModule)

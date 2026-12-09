@@ -2,6 +2,7 @@
 
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.kiteui.models.Dimension
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.direct.*
@@ -42,7 +43,7 @@ internal object Dropdown : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("dropdown")
     override val name = "Dropdown"
     override val intent = "Shows the option's name and picks one from a list."
-    override val width = 15.rem
+    override fun width(context: RenderContext<Any?>): Dimension = 15.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {

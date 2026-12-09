@@ -1,5 +1,6 @@
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.kiteui.models.Dimension
 import com.lightningkite.kiteui.locale.renderToString
 import com.lightningkite.kiteui.models.DisabledSemantic
 import com.lightningkite.kiteui.models.rem
@@ -34,7 +35,7 @@ internal object OngoingDateRange : ViewRenderer<OngoingLocalDateRange>, EditRend
     override val id = RendererId("date-range")
     override val name = "Date range"
     override val intent = "Shows a span of days, and picks its start and its end, which may be left open."
-    override val width = 22.rem
+    override fun width(context: RenderContext<OngoingLocalDateRange>): Dimension = 22.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<OngoingLocalDateRange>, value: Reactive<OngoingLocalDateRange>) {
@@ -82,7 +83,7 @@ internal object ClosedDateRange : ViewRenderer<ClosedLocalDateRange>, EditRender
     override val id = RendererId("date-range")
     override val name = "Date range"
     override val intent = "Shows a span of days, and picks its start and its end."
-    override val width = 22.rem
+    override fun width(context: RenderContext<ClosedLocalDateRange>): Dimension = 22.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<ClosedLocalDateRange>, value: Reactive<ClosedLocalDateRange>) {

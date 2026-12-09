@@ -1,5 +1,6 @@
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.kiteui.models.Dimension
 import com.lightningkite.reactive.lensing.validation.IssueTracking
 import com.lightningkite.kiteui.models.Align
 import com.lightningkite.services.data.Acceleration
@@ -58,7 +59,7 @@ internal object UuidText : ViewRenderer<Uuid>, EditRenderer<Uuid> {
     override val id = RendererId("uuid")
     override val name = "ID"
     override val intent = "Shows an ID in full, and types or regenerates one."
-    override val width = 24.rem
+    override fun width(context: RenderContext<Uuid>): Dimension = 24.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Uuid>, value: Reactive<Uuid>) {
@@ -88,7 +89,7 @@ internal class RawText<T : IsRawString> : ViewRenderer<T> {
     override val id = RendererId("text")
     override val name = "Text"
     override val intent = "Shows the address or number as plain text."
-    override val width = 20.rem
+    override fun width(context: RenderContext<T>): Dimension = 20.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<T>, value: Reactive<T>) {
@@ -104,7 +105,7 @@ internal object EmailLink : ViewRenderer<EmailAddress>, EditRenderer<EmailAddres
     override val id = RendererId("email")
     override val name = "Email"
     override val intent = "Links to write to the address, and types one."
-    override val width = 20.rem
+    override fun width(context: RenderContext<EmailAddress>): Dimension = 20.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<EmailAddress>, value: Reactive<EmailAddress>) {
@@ -128,7 +129,7 @@ internal object PhoneLink : ViewRenderer<PhoneNumber>, EditRenderer<PhoneNumber>
     override val id = RendererId("phone")
     override val name = "Phone"
     override val intent = "Links to call the number, and types one."
-    override val width = 15.rem
+    override fun width(context: RenderContext<PhoneNumber>): Dimension = 15.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<PhoneNumber>, value: Reactive<PhoneNumber>) {
@@ -155,7 +156,7 @@ internal object Coordinates : ViewRenderer<GeoCoordinate>, EditRenderer<GeoCoord
     override val id = RendererId("coordinates")
     override val name = "Coordinates"
     override val intent = "Shows a latitude and longitude, and types each."
-    override val width = 20.rem
+    override fun width(context: RenderContext<GeoCoordinate>): Dimension = 20.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<GeoCoordinate>, value: Reactive<GeoCoordinate>) {
@@ -236,7 +237,7 @@ internal abstract class NumericValueClassRenderer<T : Any>(
 ) : ViewRenderer<T>, EditRenderer<T> {
     override val id = RendererId("units")
     override val intent = "Shows the amount in a fitting unit, and types it in a unit picked from a list."
-    override val width = 16.rem
+    override fun width(context: RenderContext<T>): Dimension = 16.rem
 
     init {
         require(units.isNotEmpty()) { "$name renderer requires at least one unit" }
@@ -531,7 +532,7 @@ internal object Dollars : ViewRenderer<Cents>, EditRenderer<Cents> {
     override val id = RendererId("dollars")
     override val name = "Dollars and cents"
     override val intent = "Shows and types an amount of money."
-    override val width = 8.rem
+    override fun width(context: RenderContext<Cents>): Dimension = 8.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Cents>, value: Reactive<Cents>) {

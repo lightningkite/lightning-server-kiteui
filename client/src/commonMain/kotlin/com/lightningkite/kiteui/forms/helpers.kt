@@ -17,6 +17,7 @@ import com.lightningkite.kiteui.views.l2.LabelSemantic
 import com.lightningkite.kiteui.views.themed
 import com.lightningkite.kiteui.views.l2.submitAttempted
 import com.lightningkite.kiteui.reactive.issueText
+import com.lightningkite.kiteui.reactive.validate
 import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.lensing.validation.IssueTracking
 import com.lightningkite.reactive.lensing.validation.issues
@@ -31,9 +32,12 @@ import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.InvocationKind
 import kotlin.contracts.contract
 
-/** A label over [content], drawn without an input's border, and [validate]'s issues under it once the form is submitted. */
+/**
+ * A label over [content], drawn without an input's border, and once the form is submitted, [validate]'s issues under it
+ * and the invalid outline on [content]'s first element, which draws its own border.
+ */
 @OptIn(ExperimentalContracts::class)
-internal inline fun ElementWriter.fieldWithoutBorder(label: String, description: String? = null, validate: IssueTracking? = null, content: ViewWriter.() -> Unit) {
+internal inline fun ElementWriter.fieldWithoutBorder(label: String, description: String? = null, validate: IssueTracking? = null, content: ElementWriter.CanAddTheme.() -> Unit) {
     contract { callsInPlace(content, InvocationKind.EXACTLY_ONCE) }
     val submitAttempted = context.submitAttempted
     col {
@@ -45,7 +49,8 @@ internal inline fun ElementWriter.fieldWithoutBorder(label: String, description:
                 centered.textPopover(description).icon(Icon.info.resize(1.rem), "Info")
             }
         }
-        content()
+        if (validate == null) content()
+        else this.validate(validate, appliedWhen = { submitAttempted() }).content()
         if (validate != null) issueText(validate.issues, shownWhen = { submitAttempted() })
         errorText()
     }

@@ -2,7 +2,10 @@ package com.lightningkite.kiteui.forms
 
 import com.lightningkite.kiteui.testing.uiTest
 import com.lightningkite.kiteui.views.ElementWriter
+import com.lightningkite.kiteui.views.direct.TextInput
 import com.lightningkite.kiteui.views.direct.col
+import com.lightningkite.kiteui.views.direct.textInput
+import com.lightningkite.kiteui.views.fieldTheme
 import com.lightningkite.kiteui.views.l2.submitAttempted
 import com.lightningkite.reactive.context.awaitOnce
 import com.lightningkite.reactive.core.Draft
@@ -88,6 +91,34 @@ class ValidationRenderingTest {
         setValue(input.path, "Ann")
         waitFor(description = "the issue to go") { !snapshot().contains("Too long") }
         assertEquals(emptyList(), racer.issues.awaitOnce())
+    }
+
+    @Test
+    fun anInvalidFieldsEditorIsTintedOnceSubmitted() {
+        lateinit var input: TextInput
+        val module = module().apply {
+            register(exactly(String.serializer()), object : EditRenderer<String> {
+                override val id = RendererId("kept-text")
+                override val name = "Kept text"
+                override val intent = "Text, keeping its input to look at."
+
+                context(module: FormModule)
+                override fun ElementWriter.CanAddTheme.edit(context: RenderContext<String>, value: MutableValidated<String>) {
+                    fieldTheme.textInput {
+                        if (context.location!!.path.fields.last().name == "name") input = this
+                        content bind value
+                    }
+                }
+            })
+        }
+        uiTest(content = { form(module) }) {
+            // The outline's colour only: typing focuses the input, which widens its outline.
+            val plain = input.themeAndBack.theme.outline
+            submitAttempted.value = true
+            waitFor(description = "the invalid name to be tinted") { input.themeAndBack.theme.outline != plain }
+            setValue(findWithAction(tooLong, "setValue")!!.path, "Ann")
+            waitFor(description = "the tint to go") { input.themeAndBack.theme.outline == plain }
+        }
     }
 
     @Test

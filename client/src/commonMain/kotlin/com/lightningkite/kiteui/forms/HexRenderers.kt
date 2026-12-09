@@ -15,7 +15,7 @@ import kotlinx.serialization.builtins.serializer
 /** A whole number in hexadecimal, such as "0x00FF", [digits] long; [parse] reads the digits after "0x". */
 internal class Hex<T>(
     private val digits: Int,
-    override val width: Dimension,
+    private val width: Dimension,
     private val unsigned: (T) -> String,
     private val parse: (String) -> T,
 ) : ViewRenderer<T>, EditRenderer<T> {
@@ -23,6 +23,7 @@ internal class Hex<T>(
     override val name = "Hex"
     override val intent = "Shows and types the number in hexadecimal, for bit flags and codes."
     override val developer = true
+    override fun width(context: RenderContext<T>): Dimension = width
 
     private fun format(value: T) = "0x${unsigned(value).uppercase().padStart(digits, '0')}"
 

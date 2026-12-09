@@ -134,7 +134,7 @@ public object OptionalSectionRenderer : LegacyRenderer<Any?> {
 }
 
 /** The quiet placeholder a read-only view shows for a value that isn't there. */
-internal fun ViewWriter.notSet() {
+internal fun ElementWriter.CanAddTheme.notSet() {
     subtext("Not set")
 }
 

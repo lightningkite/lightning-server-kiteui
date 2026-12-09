@@ -57,7 +57,7 @@ public interface Renderer<T> {
     /** Draws its own label, like a checkbox or an "Add…" section, so the parent adds none. */
     public val drawsLabel: Boolean get() = false
     /** The width this wants when packed into a table column or a row of fields. Used only to arrange, never to pick a renderer. */
-    public val width: Dimension? get() = null
+    public fun width(context: RenderContext<T>): Dimension? = null
     public fun fits(context: RenderContext<T>, module: FormModule): Boolean = true
 }
 
@@ -80,6 +80,10 @@ public interface EditRenderer<T> : Renderer<T> {
     context(module: FormModule)
     public fun ElementWriter.CanAddTheme.edit(context: RenderContext<T>, value: MutableValidated<T>)
 }
+
+/** What an absent value reads as: the renderer's own word, or else a dash in a line and "Not set" anywhere else. */
+internal fun <T> ViewRenderer<T>.absentText(context: RenderContext<T>): String =
+    empty(context) ?: if (context.place == Place.Line) "—" else "Not set"
 
 /** What a renderer applies to. The builders are listed most specific first; that order is the priority. */
 public sealed interface TypeMatch<T>
