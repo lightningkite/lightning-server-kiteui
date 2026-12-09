@@ -191,6 +191,9 @@ public class FormModule {
     /** Each type and field that nothing but `anything` matched, so each is warned about once. */
     internal val warnedUnmatched: MutableSet<String> = mutableSetOf()
 
+    /** Each place and field whose declaring model wasn't known when keying a choice, so each is warned about once. */
+    internal val warnedUnknownOwners: MutableSet<String> = mutableSetOf()
+
     /** Draws values that [match] accepts at [place] with [renderer]; with [within], only inside that enclosure. */
     public fun <T> register(match: TypeMatch<T>, place: Place, renderer: ViewRenderer<T>, within: Enclosure? = null) {
         viewRegistrations.getOrPut(place) { mutableListOf() }.add(Registration(match, renderer, within, registeringLibrary))
@@ -226,7 +229,7 @@ public class FormModule {
         chosen(context, editCandidates(context)) as EditRenderer<T>?
 
     private fun chosen(context: RenderContext<*>, candidates: List<Registration>): Renderer<*>? {
-        val choice = remembered.state.get()[context.choiceKey()]
+        val choice = remembered.state.get()[choiceKey(context)]
         return offered(candidates).firstOrNull { it.id == choice } ?: defaultOf(candidates)?.renderer
     }
 

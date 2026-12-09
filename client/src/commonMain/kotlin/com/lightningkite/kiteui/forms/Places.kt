@@ -141,21 +141,20 @@ public data class Enclosure(val place: Place, val renderer: RendererId? = null)
 internal fun Enclosure.isSatisfiedBy(enclosing: List<Enclosure>): Boolean =
     enclosing.any { it.place == place && (renderer == null || it.renderer == renderer) }
 
-internal fun RenderContext<*>.choiceKey(): ChoiceKey {
-    val type = serializer.descriptor.nonNullOriginal
-    val fields = location?.path?.fields.orEmpty()
-    val enclosingRenderer = enclosing.lastOrNull { it.renderer != null }?.renderer
+internal fun FormModule.choiceKey(context: RenderContext<*>): ChoiceKey {
+    val type = context.serializer.descriptor.nonNullOriginal
+    val fields = context.location?.path?.fields.orEmpty()
+    val owner = fields.firstOrNull()?.ownerSerialName()
+    val enclosingRenderer = context.enclosing.lastOrNull { it.renderer != null }?.renderer
+    if (fields.isNotEmpty() && owner == null && warnedUnknownOwners.add("${context.place} ${fields.first().name}")) {
+        println("WARN: The model declaring ${fields.first().name} is not known, so a choice of its renderer at ${context.place} is shared by every ${type.serialName}.")
+    }
     val subject = when {
-        place == Place.Page && route != null -> {
-            check(type.kind == StructureKind.LIST) { "A Page shows a list, not ${type.serialName}" }
-            "${type.getElementDescriptor(0).nonNullOriginal.serialName}@$route"
-        }
-        fields.isNotEmpty() -> {
-            val owner = fields.first().ownerSerialName() ?: error("The model declaring ${fields.first().name} is not known")
-            "$owner.${fields.joinToString(".") { it.name }}"
-        }
+        context.place == Place.Page && context.route != null && type.kind == StructureKind.LIST ->
+            "${type.getElementDescriptor(0).nonNullOriginal.serialName}@${context.route}"
+        owner != null -> "$owner.${fields.joinToString(".") { it.name }}"
         enclosingRenderer != null -> "${type.serialName}/${enclosingRenderer.raw}"
         else -> type.serialName
     }
-    return ChoiceKey("${place.name}:$subject")
+    return ChoiceKey("${context.place.name}:$subject")
 }

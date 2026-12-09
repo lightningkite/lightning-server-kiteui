@@ -126,7 +126,7 @@ class PlacesSelectionTest {
     fun aRememberedChoiceWinsWhileItIsOffered() {
         module.register(exactly(String.serializer()), Place.Line, TestView("plain"))
         module.register(exactly(String.serializer()), Place.Line, TestView("other", alternative = true))
-        module.remembered = Signal(mapOf(string().choiceKey() to RendererId("other")))
+        module.remembered = Signal(mapOf(module.choiceKey(string()) to RendererId("other")))
         assertEquals("other", string().chosen())
     }
 
@@ -134,9 +134,9 @@ class PlacesSelectionTest {
     fun aStaleRememberedChoiceIsIgnored() {
         module.register(exactly(String.serializer()), Place.Line, TestView("plain"))
         module.register(exactly(String.serializer()), Place.Line, TestView("developer", developer = true))
-        module.remembered = Signal(mapOf(string().choiceKey() to RendererId("removed")))
+        module.remembered = Signal(mapOf(module.choiceKey(string()) to RendererId("removed")))
         assertEquals("plain", string().chosen())
-        module.remembered = Signal(mapOf(string().choiceKey() to RendererId("developer")))
+        module.remembered = Signal(mapOf(module.choiceKey(string()) to RendererId("developer")))
         assertEquals("plain", string().chosen(), "a developer renderer that isn't offered can't be chosen")
     }
 
