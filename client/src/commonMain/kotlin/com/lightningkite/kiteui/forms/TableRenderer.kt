@@ -171,7 +171,7 @@ public fun <T> ColumnInfo<T>.tableColumn(module: FormModule): TableColumn<T> {
 
 /**
  * A windowed table of [items], one column per entry of [columns], which the viewer can reorder by dragging headers,
- * remove and add to.
+ * remove and add to, and, with [FormModule.offerDeveloperRenderers], draw by another renderer.
  *
  * @param items The list to show.  When it is a [LimitReactiveList], its limit is raised as the viewer scrolls.
  * @param linkTo Makes each row a link.
@@ -227,6 +227,13 @@ public fun <T> ElementWriter.CanAddTheme.renderTable(
         }
         centered.row {
             gap = 0.px
+            val line = col.ctx.notNull()
+            val options = module.options(line)
+            if (module.offersChoice(line, options)) {
+                centered.rendererMenu(options, chosen = { col.rendererSelected }) { id ->
+                    columns set columns().map { if (it == col) it.copy(rendererSelected = id) else it }
+                }
+            }
             button {
                 centered.icon(Icon.close.copy(width = 1.rem, height = 1.rem), "Remove Column")
                 onClick { columns set (columns() - col) }
@@ -298,6 +305,6 @@ public fun <T> ElementWriter.CanAddTheme.renderTable(
 internal fun FormModule.registerTable() {
     register(kind(StructureKind.LIST), Place.Block, Table)
     register(kind(StructureKind.LIST), Place.Section, Table)
-    // Beside the set's own cards, so a set of records is a table too; a section holds nothing else.
+    // Beside the set's own cards, so a set of records is a table too.
     register(shape("set") { it.isSet }, Place.Block, Table)
 }

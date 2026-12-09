@@ -162,10 +162,13 @@ class PlacesDefaultsTest {
     }
 
     @Test
-    fun recordsInASectionOrOnAPageAreATable() {
+    fun recordsInASectionOrOnAPageAreATableWithAListOffered() {
         val racers = RenderContext(ListSerializer(FieldsTestRacer.serializer()))
         assertSame<Any?>(Table, racers.viewedAt(Place.Section))
         assertSame<Any?>(Table, racers.viewedAt(Place.Page))
+        assertEquals(listOf("table", "list"), module.options(racers.copy(place = Place.Page)).map { it.id.raw })
+        val developer = module.copy().apply { offerDeveloperRenderers = true }
+        assertEquals(listOf("table", "list", "csv"), developer.options(racers.copy(place = Place.Section)).map { it.id.raw })
     }
 
     @Test

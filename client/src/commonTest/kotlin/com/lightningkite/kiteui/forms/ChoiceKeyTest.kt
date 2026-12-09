@@ -44,6 +44,12 @@ class ChoiceKeyTest {
     }
 
     @Test
+    fun aSectionWithNoFieldIsKeyedByPlaceModelAndRoute() {
+        val context = RenderContext(tasks, place = Place.Section, route = "/families/{id}#family")
+        assertEquals(ChoiceKey("Section:Task@/families/{id}#family"), module.choiceKey(context))
+    }
+
+    @Test
     fun aValueWithNoLocationIsKeyedByPlaceAndSerialName() {
         assertEquals(ChoiceKey("Line:kotlin.String"), module.choiceKey(RenderContext(String.serializer(), place = Place.Line)))
         assertEquals(ChoiceKey("Line:kotlin.String"), module.choiceKey(RenderContext(String.serializer().nullable, place = Place.Line)))

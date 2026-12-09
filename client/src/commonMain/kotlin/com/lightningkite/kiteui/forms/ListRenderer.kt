@@ -145,6 +145,8 @@ internal fun FormModule.registerCollections() {
     register(list, Place.Block, HorizontalChips)
     register(list, HorizontalChips)
     register(list, Place.Block, ListCards)
+    // Beside the table a section of records is drawn as.
+    register(list, Place.Section, ListCards)
     register(list, ListCards)
     val sortParts = shape("sort parts") {
         it.kind == StructureKind.LIST && it.getElementDescriptor(0).serialNameFQN() == SortPartSerializer(NothingSerializer()).descriptor.serialNameFQN()

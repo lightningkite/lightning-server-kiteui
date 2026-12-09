@@ -188,8 +188,15 @@ public class FormModule {
     /** The renderer chosen for each [ChoiceKey]; the app persists it. A choice no longer offered is ignored. */
     public var remembered: MutableReactive<Map<ChoiceKey, RendererId>> = Signal(emptyMap())
 
-    /** Whether developer renderers (JSON, hex) are offered. */
+    /** Whether developer renderers (JSON, hex) are offered, and a single value's renderer may be chosen (see [rendererMenu]). */
     public var offerDeveloperRenderers: Boolean = false
+
+    /** The renderer [view] draws [context] with, changing when [rendererMenu] chooses another. */
+    public fun <T> chosen(context: RenderContext<T>): Reactive<ViewRenderer<T>> = remember {
+        remembered()
+        @Suppress("UNCHECKED_CAST")
+        viewRenderer(context.notNull()) as ViewRenderer<T>? ?: error("Nothing views ${context.serializer.descriptor.serialName}; was defaults() called?")
+    }
 
     @Suppress("UNCHECKED_CAST")
     internal fun <T> viewRenderer(context: RenderContext<T>): ViewRenderer<T>? =

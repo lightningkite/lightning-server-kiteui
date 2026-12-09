@@ -170,7 +170,7 @@ internal fun FormModule.choiceKey(context: RenderContext<*>): ChoiceKey {
         println("WARN: The model declaring ${fields.first().name} is not known, so a choice of its renderer at ${context.place} is shared by every ${type.serialName}.")
     }
     val subject = when {
-        context.place == Place.Page && context.route != null && type.kind == StructureKind.LIST ->
+        (context.place == Place.Page || context.place == Place.Section) && context.route != null && type.kind == StructureKind.LIST ->
             "${type.getElementDescriptor(0).nonNullOriginal.serialName}@${context.route}"
         owner != null -> "$owner.${fields.joinToString(".") { it.name }}"
         enclosingRenderer != null -> "${type.serialName}/${enclosingRenderer.raw}"
