@@ -49,7 +49,7 @@ import kotlin.uuid.Uuid
 
 // ===== UUID =====
 
-public object UuidRenderer : Renderer<Uuid> {
+public object UuidRenderer : LegacyRenderer<Uuid> {
     override val name: String = "Uuid"
     override fun form(context: RenderContext<Uuid>, value: MutableReactive<Uuid>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         val typed = value.validated().lensWithBuffer(
@@ -74,7 +74,7 @@ public object UuidRenderer : Renderer<Uuid> {
 
 // ===== EmailAddress =====
 
-public object EmailAddressRenderer : Renderer<EmailAddress> {
+public object EmailAddressRenderer : LegacyRenderer<EmailAddress> {
     override val name: String = "Email"
     override fun form(context: RenderContext<EmailAddress>, value: MutableReactive<EmailAddress>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         textInput { content bind value.validated().asString() }
@@ -104,7 +104,7 @@ public object EmailAddressRenderer : Renderer<EmailAddress> {
 
 // ===== PhoneNumber =====
 
-public object PhoneNumberRenderer : Renderer<PhoneNumber> {
+public object PhoneNumberRenderer : LegacyRenderer<PhoneNumber> {
     override val name: String = "Phone"
     override fun form(context: RenderContext<PhoneNumber>, value: MutableReactive<PhoneNumber>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         // Not asString(), which shows only the last ten digits and so would drop a non-US country code.
@@ -135,7 +135,7 @@ public object PhoneNumberRenderer : Renderer<PhoneNumber> {
 
 // ===== GeoCoordinate =====
 
-public object GeoCoordinateRenderer : Renderer<GeoCoordinate> {
+public object GeoCoordinateRenderer : LegacyRenderer<GeoCoordinate> {
     override val name: String = "Coordinates"
     override fun form(context: RenderContext<GeoCoordinate>, value: MutableReactive<GeoCoordinate>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         row {
@@ -233,7 +233,7 @@ public abstract class NumericValueClassRenderer<T : Any>(
     public override val name: String,
     public val units: List<ValueUnit<T>>,
     public val preferredUnits: List<ValueUnit<T>> = units,
-) : Renderer<T> {
+) : LegacyRenderer<T> {
     init {
         require(units.isNotEmpty()) { "$name renderer requires at least one unit" }
         require(preferredUnits.isNotEmpty()) { "$name renderer requires at least one preferred unit" }
@@ -523,7 +523,7 @@ public object RelativeTemperatureRenderer : NumericValueClassRenderer<RelativeTe
     ),
 )
 
-public object CentsRenderer : Renderer<Cents> {
+public object CentsRenderer : LegacyRenderer<Cents> {
     override val name: String = "Dollars and Cents"
     override fun form(context: RenderContext<Cents>, value: MutableReactive<Cents>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         unpadded.row {

@@ -65,7 +65,7 @@ data class ExportTestRacer(
 ) : HasId<Uuid>
 
 /** Records every column of text it is asked to export, and exports each value as its own toString. */
-class CountingRenderer : Renderer<Any?> {
+class CountingRenderer : LegacyRenderer<Any?> {
     override val name: String = "Counting"
     val calls = mutableListOf<List<Any?>>()
     override fun priority(context: RenderContext<Any?>, module: FormModule): Float = 100f

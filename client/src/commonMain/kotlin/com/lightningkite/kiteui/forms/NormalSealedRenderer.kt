@@ -35,7 +35,7 @@ import kotlinx.serialization.modules.SerializersModule
  * Displays a dropdown to select the sealed subtype, then renders the selected
  * subtype's form/view recursively.
  */
-public object NormalSealedRenderer : Renderer<Any> {
+public object NormalSealedRenderer : LegacyRenderer<Any> {
     override val name: String = "Options"
 
     @OptIn(InternalSerializationApi::class)

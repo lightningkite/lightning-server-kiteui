@@ -7,7 +7,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.descriptors.SerialKind
 
 /**
- * Describes criteria for matching a [Renderer] to a type.
+ * Describes criteria for matching a [LegacyRenderer] to a type.
  *
  * A Selector matches a [RenderContext] if ALL specified criteria match:
  * - [annotation]: If set, context must have an annotation with this FQN

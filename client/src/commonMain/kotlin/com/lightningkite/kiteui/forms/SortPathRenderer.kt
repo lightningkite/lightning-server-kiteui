@@ -33,7 +33,7 @@ import kotlin.uuid.Uuid
  *
  * by Claude
  */
-public object SortPathRenderer : Renderer<Any> {
+public object SortPathRenderer : LegacyRenderer<Any> {
     override val name: String = "Sort Part"
 
     private val stringTypes = setOf(

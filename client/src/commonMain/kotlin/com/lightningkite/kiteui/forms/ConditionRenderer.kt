@@ -24,7 +24,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.NothingSerializer
 
-public object ConditionRenderer : Renderer<Condition<Any?>> {
+public object ConditionRenderer : LegacyRenderer<Condition<Any?>> {
     override val name: String = "Fill In The Blank"
     public val matchesSerializer: String = "com.lightningkite.services.database.Condition"
 

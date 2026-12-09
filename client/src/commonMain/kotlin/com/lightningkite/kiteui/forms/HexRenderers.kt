@@ -15,7 +15,7 @@ import com.lightningkite.reactive.core.Signal
  *
  * by Claude
  */
-public object HexByteRenderer : Renderer<Byte> {
+public object HexByteRenderer : LegacyRenderer<Byte> {
     override val name: String = "Hex"
 
     override fun priority(context: RenderContext<Byte>, module: FormModule): Float = 0.5f
@@ -62,7 +62,7 @@ public object HexByteRenderer : Renderer<Byte> {
  *
  * by Claude
  */
-public object HexShortRenderer : Renderer<Short> {
+public object HexShortRenderer : LegacyRenderer<Short> {
     override val name: String = "Hex"
 
     override fun priority(context: RenderContext<Short>, module: FormModule): Float = 0.5f
@@ -109,7 +109,7 @@ public object HexShortRenderer : Renderer<Short> {
  *
  * by Claude
  */
-public object HexIntRenderer : Renderer<Int> {
+public object HexIntRenderer : LegacyRenderer<Int> {
     override val name: String = "Hex"
 
     override fun priority(context: RenderContext<Int>, module: FormModule): Float = 0.5f
@@ -156,7 +156,7 @@ public object HexIntRenderer : Renderer<Int> {
  *
  * by Claude
  */
-public object HexLongRenderer : Renderer<Long> {
+public object HexLongRenderer : LegacyRenderer<Long> {
     override val name: String = "Hex"
 
     override fun priority(context: RenderContext<Long>, module: FormModule): Float = 0.5f

@@ -19,7 +19,7 @@ import com.lightningkite.reactive.core.Constant
 
 // ===== Boolean Renderers =====
 
-public object BooleanRenderer : Renderer<Boolean> {
+public object BooleanRenderer : LegacyRenderer<Boolean> {
     override val name: String = "Checkbox"
     override fun form(context: RenderContext<Boolean>, value: MutableReactive<Boolean>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         checkbox { checked bind value }
@@ -67,7 +67,7 @@ public object BooleanRenderer : Renderer<Boolean> {
     }
 }
 
-public object NullableBooleanRenderer : Renderer<Boolean?> {
+public object NullableBooleanRenderer : LegacyRenderer<Boolean?> {
     override val name: String = "Yes/No/N/A"
     override fun form(context: RenderContext<Boolean?>, value: MutableReactive<Boolean?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         fieldTheme.select {
@@ -107,7 +107,7 @@ public object NullableBooleanRenderer : Renderer<Boolean?> {
 
 // ===== String Renderers =====
 
-public object StringRenderer : Renderer<String> {
+public object StringRenderer : LegacyRenderer<String> {
     override val name: String = "Text"
     override fun priority(context: RenderContext<String>, module: FormModule): Float {
         // Lower priority if @Multiline present (let MultilineStringRenderer win)
@@ -133,7 +133,7 @@ public object StringRenderer : Renderer<String> {
     }
 }
 
-public object MultilineStringRenderer : Renderer<String> {
+public object MultilineStringRenderer : LegacyRenderer<String> {
     override val name: String = "Multiline Text"
     override fun priority(context: RenderContext<String>, module: FormModule): Float = 2f
 
@@ -165,7 +165,7 @@ public object MultilineStringRenderer : Renderer<String> {
 
 // ===== Number Renderers =====
 
-public object IntRenderer : Renderer<Int> {
+public object IntRenderer : LegacyRenderer<Int> {
     override val name: String = "Number"
     override fun form(context: RenderContext<Int>, value: MutableReactive<Int>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         fieldTheme.numberInput {
@@ -185,7 +185,7 @@ public object IntRenderer : Renderer<Int> {
     override fun columnWidth(context: RenderContext<Int>, module: FormModule): Double = 10.0
 }
 
-public object NullableIntRenderer : Renderer<Int?> {
+public object NullableIntRenderer : LegacyRenderer<Int?> {
     override val name: String = "Number"
     override fun form(context: RenderContext<Int?>, value: MutableReactive<Int?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         fieldTheme.numberInput {
@@ -205,7 +205,7 @@ public object NullableIntRenderer : Renderer<Int?> {
     override fun columnWidth(context: RenderContext<Int?>, module: FormModule): Double = 10.0
 }
 
-public object LongRenderer : Renderer<Long> {
+public object LongRenderer : LegacyRenderer<Long> {
     override val name: String = "Number"
     override fun form(context: RenderContext<Long>, value: MutableReactive<Long>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         fieldTheme.numberInput {
@@ -225,7 +225,7 @@ public object LongRenderer : Renderer<Long> {
     override fun columnWidth(context: RenderContext<Long>, module: FormModule): Double = 12.0
 }
 
-public object NullableLongRenderer : Renderer<Long?> {
+public object NullableLongRenderer : LegacyRenderer<Long?> {
     override val name: String = "Number"
     override fun form(context: RenderContext<Long?>, value: MutableReactive<Long?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         fieldTheme.numberInput {
@@ -245,7 +245,7 @@ public object NullableLongRenderer : Renderer<Long?> {
     override fun columnWidth(context: RenderContext<Long?>, module: FormModule): Double = 12.0
 }
 
-public object DoubleRenderer : Renderer<Double> {
+public object DoubleRenderer : LegacyRenderer<Double> {
     override val name: String = "Decimal"
     override fun form(context: RenderContext<Double>, value: MutableReactive<Double>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         fieldTheme.numberInput {
@@ -265,7 +265,7 @@ public object DoubleRenderer : Renderer<Double> {
     override fun columnWidth(context: RenderContext<Double>, module: FormModule): Double = 12.0
 }
 
-public object NullableDoubleRenderer : Renderer<Double?> {
+public object NullableDoubleRenderer : LegacyRenderer<Double?> {
     override val name: String = "Decimal"
     override fun form(context: RenderContext<Double?>, value: MutableReactive<Double?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         fieldTheme.numberInput {

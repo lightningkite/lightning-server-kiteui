@@ -43,7 +43,7 @@ import kotlinx.serialization.descriptors.StructureKind
 import kotlin.time.Instant
 
 /** One row per filter: field, operator chosen by the field's type, value. Registered by registerCondition(). */
-public object SimpleConditionRenderer : Renderer<Condition<Any?>> {
+public object SimpleConditionRenderer : LegacyRenderer<Condition<Any?>> {
     override val name: String = "Simple"
 
     override fun priority(context: RenderContext<Condition<Any?>>, module: FormModule): Float {

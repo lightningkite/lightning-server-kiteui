@@ -24,7 +24,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.NothingSerializer
 
-public object ModificationRenderer : Renderer<Modification<Any?>> {
+public object ModificationRenderer : LegacyRenderer<Modification<Any?>> {
     override val name: String = "Fill In The Blank"
     public val matchesSerializer: String = "com.lightningkite.services.database.Modification"
 

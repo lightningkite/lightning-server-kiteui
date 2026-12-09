@@ -39,7 +39,7 @@ import com.lightningkite.reactive.lensing.validation.IssueTracking
  *
  * ## Example
  * ```kotlin
- * object StringRenderer : Renderer<String> {
+ * object StringRenderer : LegacyRenderer<String> {
  *     override fun priority(context: RenderContext<String>, module: FormModule) = 1f
  *
  *     override fun form(context: RenderContext<String>, value: MutableReactive<String>, module: FormModule) = {
@@ -53,7 +53,7 @@ import com.lightningkite.reactive.lensing.validation.IssueTracking
  * }
  * ```
  */
-public interface Renderer<T> {
+public interface LegacyRenderer<T> {
 
     // ===== Metadata =====
 

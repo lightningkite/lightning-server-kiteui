@@ -25,7 +25,7 @@ import kotlinx.serialization.descriptors.SerialKind
  * 2. VirtualEnumValue name if present
  * 3. Title-cased enum name as fallback
  */
-public class EnumRendererInstance<T>(serializer: KSerializer<T>) : Renderer<T> {
+public class EnumRendererInstance<T>(serializer: KSerializer<T>) : LegacyRenderer<T> {
     override val name: String = "Dropdown"
     @Suppress("UNCHECKED_CAST")
     private val options = Constant(
@@ -76,7 +76,7 @@ public class EnumRendererInstance<T>(serializer: KSerializer<T>) : Renderer<T> {
  * Generic enum renderer that creates type-specific instances.
  * This is registered with the module and delegates to EnumRendererInstance.
  */
-public object EnumRenderer : Renderer<Any> {
+public object EnumRenderer : LegacyRenderer<Any> {
     override val name: String = "Dropdown"
     private val cache = mutableMapOf<KSerializer<*>, EnumRendererInstance<*>>()
 

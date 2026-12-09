@@ -49,7 +49,7 @@ import kotlinx.coroutines.ensureActive
  *
  * ## Selection Algorithm
  * 1. Filter renderers where [Selector.matches] returns true
- * 2. For each matching renderer, compute [Renderer.priority]
+ * 2. For each matching renderer, compute [LegacyRenderer.priority]
  * 3. Select the renderer with highest priority
  *
  * ## Usage
@@ -66,7 +66,7 @@ import kotlinx.coroutines.ensureActive
  */
 public class FormModule {
 
-    private val renderers = mutableListOf<Pair<Selector, Renderer<*>>>()
+    private val renderers = mutableListOf<Pair<Selector, LegacyRenderer<*>>>()
 
     // ===== External Service Configuration =====
 
@@ -139,7 +139,7 @@ public class FormModule {
      * Stores user-selected renderers, keyed by [selectionKey].
      * Only used when [enableRendererSwitching] is true.
      */
-    internal val rendererSelections: MutableMap<String, Renderer<*>> = mutableMapOf()
+    internal val rendererSelections: MutableMap<String, LegacyRenderer<*>> = mutableMapOf()
 
     public var fieldOrder: FieldOrder = FieldOrder.Importance
 
@@ -353,10 +353,10 @@ public class FormModule {
      * Only includes renderers with priority >= 0.
      */
     @Suppress("UNCHECKED_CAST")
-    public fun <T> selectAll(context: RenderContext<T>): List<Renderer<T>> {
+    public fun <T> selectAll(context: RenderContext<T>): List<LegacyRenderer<T>> {
         return renderers
             .filter { (selector, _) -> selector.matches(context) }
-            .map { (_, renderer) -> renderer as Renderer<T> }
+            .map { (_, renderer) -> renderer as LegacyRenderer<T> }
             .filter { it.priority(context, this) >= 0f }
             .sortedByDescending { it.priority(context, this) }
     }
@@ -368,19 +368,19 @@ public class FormModule {
      * returns that selection. Otherwise returns the highest priority renderer.
      */
     @Suppress("UNCHECKED_CAST")
-    public fun <T> selectWithOverride(context: RenderContext<T>): Renderer<T> {
+    public fun <T> selectWithOverride(context: RenderContext<T>): LegacyRenderer<T> {
         if (!enableRendererSwitching) return select(context)
         val key = selectionKey(context)
-        return rendererSelections[key] as? Renderer<T> ?: select(context)
+        return rendererSelections[key] as? LegacyRenderer<T> ?: select(context)
     }
 
     /**
      * Register a renderer with its matching selector.
      *
      * Renderers are evaluated in the order that produces highest priority for each context.
-     * Multiple renderers can match; the one with highest [Renderer.priority] wins.
+     * Multiple renderers can match; the one with highest [LegacyRenderer.priority] wins.
      */
-    public fun <T> register(selector: Selector, renderer: Renderer<T>) {
+    public fun <T> register(selector: Selector, renderer: LegacyRenderer<T>) {
         renderers.add(selector to renderer)
     }
 
@@ -389,24 +389,24 @@ public class FormModule {
      *
      * Useful for debugging/testing to see what renderers are available.
      */
-    public val allRenderers: List<Pair<Selector, Renderer<*>>>
+    public val allRenderers: List<Pair<Selector, LegacyRenderer<*>>>
         get() = renderers.toList()
 
     /**
      * Select the best renderer for the given context.
      *
-     * Filters by [Selector.matches], then picks the highest [Renderer.priority].
+     * Filters by [Selector.matches], then picks the highest [LegacyRenderer.priority].
      *
      * @throws IllegalStateException if no renderer matches
      */
     @Suppress("UNCHECKED_CAST")
-    public fun <T> select(context: RenderContext<T>): Renderer<T> {
+    public fun <T> select(context: RenderContext<T>): LegacyRenderer<T> {
         return renderers
             .filter { (selector, _) -> selector.matches(context) }
             .maxByOrNull { (_, renderer) ->
-                (renderer as Renderer<T>).priority(context, this)
+                (renderer as LegacyRenderer<T>).priority(context, this)
             }
-            ?.second as? Renderer<T>
+            ?.second as? LegacyRenderer<T>
             ?: error("No renderer for ${context.serializer.descriptor.serialName}")
     }
 
@@ -463,13 +463,13 @@ public class FormModule {
     /**
      * Default cellForm implementation: shows cellView with edit button that opens dialog.
      *
-     * This is used by [Renderer.cellForm] default implementation. Renderers for primitive
+     * This is used by [LegacyRenderer.cellForm] default implementation. Renderers for primitive
      * types should override cellForm to provide inline editing instead.
      */
     public fun <T> defaultCellForm(
         context: RenderContext<T>,
         value: MutableReactive<T>,
-        renderer: Renderer<T>
+        renderer: LegacyRenderer<T>
     ): ElementWriter.CanAddTheme.() -> Unit = {
         row {
             expanding.frame { renderer.cellView(context, value, this@FormModule)() }

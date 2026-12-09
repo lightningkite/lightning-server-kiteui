@@ -22,7 +22,7 @@ import kotlinx.serialization.descriptors.StructureKind
  *
  * by Claude
  */
-public object MapRenderer : Renderer<Map<Any?, Any?>> {
+public object MapRenderer : LegacyRenderer<Map<Any?, Any?>> {
     override val name: String = "Key-Value Pairs"  // by Claude
 
     override fun priority(context: RenderContext<Map<Any?, Any?>>, module: FormModule): Float {

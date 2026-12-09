@@ -52,8 +52,8 @@ internal inline fun ElementWriter.fieldWithoutBorder(label: String, description:
 }
 
 public fun ElementWriter.CanAddTheme.subrendererSelector(
-    selectedRenderer: MutableReactive<Renderer<Any?>>,
-    elementRenderers: List<Renderer<Any?>>
+    selectedRenderer: MutableReactive<LegacyRenderer<Any?>>,
+    elementRenderers: List<LegacyRenderer<Any?>>
 ) {
     themed(SubtextSemantic).row {
         expanding.space()

@@ -25,7 +25,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 
 /** A nullable data class as an "Add …" button when absent and a section with "Remove" when present. */
-public object OptionalSectionRenderer : Renderer<Any?> {
+public object OptionalSectionRenderer : LegacyRenderer<Any?> {
     override val name: String = "Add / Remove"
 
     // Only where the inner value is drawn as plain fields: a type with its own renderer (a reference, a range, a

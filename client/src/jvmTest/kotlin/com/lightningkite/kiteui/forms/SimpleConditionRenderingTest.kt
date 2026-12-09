@@ -33,8 +33,8 @@ class SimpleConditionRenderingTest {
 
     @Test
     fun simpleIsTheDefaultForDataClassesOnly() {
-        assertEquals<Renderer<*>>(SimpleConditionRenderer, module.select(RenderContext(Condition.serializer(FilterTestRecord.serializer()))))
-        assertEquals<Renderer<*>>(ConditionRenderer, module.select(RenderContext(Condition.serializer(String.serializer()))))
+        assertEquals<LegacyRenderer<*>>(SimpleConditionRenderer, module.select(RenderContext(Condition.serializer(FilterTestRecord.serializer()))))
+        assertEquals<LegacyRenderer<*>>(ConditionRenderer, module.select(RenderContext(Condition.serializer(String.serializer()))))
     }
 
     @Test

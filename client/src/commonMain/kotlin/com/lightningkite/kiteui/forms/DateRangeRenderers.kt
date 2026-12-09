@@ -32,7 +32,7 @@ private fun exportRange(start: LocalDate, endInclusive: LocalDate?): String =
     if (endInclusive == null) "$start onward" else "$start – $endInclusive"
 
 /** An [OngoingLocalDateRange] as a start and an end date, with "No end date" for a range still running. */
-public object OngoingLocalDateRangeRenderer : Renderer<OngoingLocalDateRange> {
+public object OngoingLocalDateRangeRenderer : LegacyRenderer<OngoingLocalDateRange> {
     override val name: String = "Date Range"
 
     override fun form(context: RenderContext<OngoingLocalDateRange>, value: MutableReactive<OngoingLocalDateRange>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
@@ -80,7 +80,7 @@ public object OngoingLocalDateRangeRenderer : Renderer<OngoingLocalDateRange> {
 }
 
 /** A [ClosedLocalDateRange] as a start and an end date. */
-public object ClosedLocalDateRangeRenderer : Renderer<ClosedLocalDateRange> {
+public object ClosedLocalDateRangeRenderer : LegacyRenderer<ClosedLocalDateRange> {
     override val name: String = "Date Range"
 
     override fun form(context: RenderContext<ClosedLocalDateRange>, value: MutableReactive<ClosedLocalDateRange>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {

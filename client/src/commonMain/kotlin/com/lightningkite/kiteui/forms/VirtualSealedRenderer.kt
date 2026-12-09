@@ -25,7 +25,7 @@ import com.lightningkite.services.data.titleCase
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 
-public object VirtualSealedRenderer : Renderer<VirtualSealedInstance> {
+public object VirtualSealedRenderer : LegacyRenderer<VirtualSealedInstance> {
     override val name: String = "Options"
 
     override fun priority(context: RenderContext<VirtualSealedInstance>, module: FormModule): Float {

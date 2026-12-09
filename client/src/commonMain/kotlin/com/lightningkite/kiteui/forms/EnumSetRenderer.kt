@@ -27,7 +27,7 @@ import kotlinx.serialization.descriptors.StructureKind
  * 2. VirtualEnumValue name if present
  * 3. Title-cased enum name as fallback
  */
-public object EnumSetRenderer : Renderer<Set<Any?>> {
+public object EnumSetRenderer : LegacyRenderer<Set<Any?>> {
     override val name: String = "Checkboxes"
 
     override fun priority(context: RenderContext<Set<Any?>>, module: FormModule): Float {

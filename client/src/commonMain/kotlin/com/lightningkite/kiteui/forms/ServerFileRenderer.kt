@@ -33,7 +33,7 @@ import kotlinx.serialization.KSerializer
  *
  * Requires FormModule.fileUpload to be set for upload functionality.
  */
-public object ServerFileRenderer : Renderer<ServerFile?> {
+public object ServerFileRenderer : LegacyRenderer<ServerFile?> {
     override val name: String = "File Upload"
 
     override fun form(context: RenderContext<ServerFile?>, value: MutableReactive<ServerFile?>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {

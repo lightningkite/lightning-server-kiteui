@@ -35,7 +35,7 @@ import kotlinx.serialization.descriptors.StructureKind
  * Each item is rendered using the element type's renderer.
  * Internally converts Set to List for UI rendering since Sets lack stable ordering.
  */
-public object SetRenderer : Renderer<Set<Any?>> {
+public object SetRenderer : LegacyRenderer<Set<Any?>> {
     override val name: String = "Set"
 
     override fun priority(context: RenderContext<Set<Any?>>, module: FormModule): Float {

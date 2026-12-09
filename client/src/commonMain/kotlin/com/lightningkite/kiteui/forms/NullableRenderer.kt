@@ -27,7 +27,7 @@ import kotlinx.serialization.KSerializer
  * Wraps the inner type's renderer with a checkbox to toggle null/non-null state.
  * When toggling from null to non-null, uses the type's default value.
  */
-public object NullableRenderer : Renderer<Any?> {
+public object NullableRenderer : LegacyRenderer<Any?> {
     override val name: String = "Optional"
 
     override fun priority(context: RenderContext<Any?>, module: FormModule): Float {

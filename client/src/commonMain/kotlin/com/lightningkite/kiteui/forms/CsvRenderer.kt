@@ -24,7 +24,7 @@ import kotlinx.serialization.descriptors.StructureKind
  * Each row is a data class instance, columns are fields.
  * Supports editing via CSV text input.
  */
-public object CsvRenderer : Renderer<List<Any?>> {
+public object CsvRenderer : LegacyRenderer<List<Any?>> {
     override val name: String = "CSV"
 
     override fun priority(context: RenderContext<List<Any?>>, module: FormModule): Float {

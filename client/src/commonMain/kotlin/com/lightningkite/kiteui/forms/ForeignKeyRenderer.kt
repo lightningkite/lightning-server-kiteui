@@ -37,7 +37,7 @@ import kotlin.time.Duration.Companion.minutes
  *
  * Requires the referenced type in FormModule.types.
  */
-public object ForeignKeyRenderer : Renderer<Any?> {
+public object ForeignKeyRenderer : LegacyRenderer<Any?> {
     override val name: String = "Reference"
 
     private const val REFERENCES_FQN = "com.lightningkite.services.data.References"

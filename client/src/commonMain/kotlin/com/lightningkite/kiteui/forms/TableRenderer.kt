@@ -48,7 +48,7 @@ import kotlinx.serialization.descriptors.StructureKind
  * - LimitReadable support for pagination
  * - Optional row click actions or navigation
  */
-public object TableRenderer : Renderer<List<Any?>> {
+public object TableRenderer : LegacyRenderer<List<Any?>> {
     override val name: String = "Table"
 
     override fun priority(context: RenderContext<List<Any?>>, module: FormModule): Float {
@@ -156,11 +156,11 @@ public data class ColumnInfo<T>(
     val path: AnyOptic<T>,
     val rendererSelected: String? = null
 ) {
-    public constructor(path: AnyOptic<T>, renderer: Renderer<*>): this(path, renderer.name)
+    public constructor(path: AnyOptic<T>, renderer: LegacyRenderer<*>): this(path, renderer.name)
     public constructor(path: AnyOptic<T>, formModule: FormModule): this(path, formModule.select(RenderContext(path.readSerializer, path.leafAnnotations())))
-    @Transient private var cached: Renderer<Any?>? = null
+    @Transient private var cached: LegacyRenderer<Any?>? = null
     @Transient val ctx: RenderContext<Any?> = RenderContext(path.readSerializer, path.leafAnnotations())
-    public fun renderer(formModule: FormModule): Renderer<Any?> {
+    public fun renderer(formModule: FormModule): LegacyRenderer<Any?> {
         return cached ?: run {
             val n = formModule.selectAll(ctx).find { it.name == rendererSelected }
                 ?: formModule.select(ctx)
@@ -207,7 +207,7 @@ private fun AnyOptic<*>.leafAnnotations(): List<SerializableAnnotation> {
 }
 
 /**
- * A table column showing [ColumnInfo.path] with its renderer's [Renderer.cellView], as wide as [ColumnInfo.columnWidth];
+ * A table column showing [ColumnInfo.path] with its renderer's [LegacyRenderer.cellView], as wide as [ColumnInfo.columnWidth];
  * a `@Status` field shows as its status chip instead.
  * A cell is empty where the row's permissions hide the field, as the server sends a placeholder there.
  */

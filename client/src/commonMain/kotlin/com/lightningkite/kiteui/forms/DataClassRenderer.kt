@@ -23,7 +23,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.descriptors.StructureKind
 
 /** Renders a data class as [FormModule.defaultFields], laid out as [fields] does. */
-public object DataClassRenderer : Renderer<Any> {
+public object DataClassRenderer : LegacyRenderer<Any> {
     override val name: String = "Fields"
 
     override fun priority(context: RenderContext<Any>, module: FormModule): Float {

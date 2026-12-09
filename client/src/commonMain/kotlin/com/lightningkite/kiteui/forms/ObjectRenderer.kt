@@ -18,7 +18,7 @@ import kotlinx.serialization.descriptors.StructureKind
  *
  * by Claude
  */
-public object ObjectRenderer : Renderer<Any> {
+public object ObjectRenderer : LegacyRenderer<Any> {
     override val name: String = "Object"
 
     override fun priority(context: RenderContext<Any>, module: FormModule): Float {

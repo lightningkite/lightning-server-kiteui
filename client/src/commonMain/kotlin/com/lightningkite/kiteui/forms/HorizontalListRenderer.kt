@@ -45,7 +45,7 @@ import kotlin.collections.plus
  * - List element type is SortPart (sort configuration)
  * - Field has @HorizontalLayout annotation
  */
-public object HorizontalListRenderer : Renderer<List<Any?>> {
+public object HorizontalListRenderer : LegacyRenderer<List<Any?>> {
     override val name: String = "Horizontal List"
 
     override fun priority(context: RenderContext<List<Any?>>, module: FormModule): Float {

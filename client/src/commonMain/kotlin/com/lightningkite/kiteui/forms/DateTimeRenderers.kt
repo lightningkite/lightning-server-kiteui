@@ -23,7 +23,7 @@ internal val exportTimeFormat = LocalTime.Format { hour(); char(':'); minute() }
 
 // ===== Instant (UTC timestamp) =====
 
-public object InstantRenderer : Renderer<Instant> {
+public object InstantRenderer : LegacyRenderer<Instant> {
     override val name: String = "Date & Time"
     override suspend fun exportTexts(context: RenderContext<Instant>, values: List<Instant>, module: FormModule): List<String> =
         values.map { exportDateTimeFormat.format(it.toLocalDateTime(TimeZone.currentSystemDefault())) }
@@ -69,7 +69,7 @@ public object InstantRenderer : Renderer<Instant> {
     override fun columnWidth(context: RenderContext<Instant>, module: FormModule): Double = 17.0
 }
 
-public object NullableInstantRenderer : Renderer<Instant?> {
+public object NullableInstantRenderer : LegacyRenderer<Instant?> {
     override val name: String = "Date & Time"
     override suspend fun exportTexts(context: RenderContext<Instant?>, values: List<Instant?>, module: FormModule): List<String> =
         values.map { value -> value?.let { exportDateTimeFormat.format(it.toLocalDateTime(TimeZone.currentSystemDefault())) } ?: "" }
@@ -117,7 +117,7 @@ public object NullableInstantRenderer : Renderer<Instant?> {
 
 // ===== LocalDateTime =====
 
-public object LocalDateTimeRenderer : Renderer<LocalDateTime> {
+public object LocalDateTimeRenderer : LegacyRenderer<LocalDateTime> {
     override val name: String = "Date & Time"
     override suspend fun exportTexts(context: RenderContext<LocalDateTime>, values: List<LocalDateTime>, module: FormModule): List<String> =
         values.map { exportDateTimeFormat.format(it) }
@@ -156,7 +156,7 @@ public object LocalDateTimeRenderer : Renderer<LocalDateTime> {
     override fun columnWidth(context: RenderContext<LocalDateTime>, module: FormModule): Double = 17.0
 }
 
-public object NullableLocalDateTimeRenderer : Renderer<LocalDateTime?> {
+public object NullableLocalDateTimeRenderer : LegacyRenderer<LocalDateTime?> {
     override val name: String = "Date & Time"
     override suspend fun exportTexts(context: RenderContext<LocalDateTime?>, values: List<LocalDateTime?>, module: FormModule): List<String> =
         values.map { value -> value?.let { exportDateTimeFormat.format(it) } ?: "" }
@@ -193,7 +193,7 @@ public object NullableLocalDateTimeRenderer : Renderer<LocalDateTime?> {
 
 // ===== LocalDate =====
 
-public object LocalDateRenderer : Renderer<LocalDate> {
+public object LocalDateRenderer : LegacyRenderer<LocalDate> {
     override val name: String = "Date"
     override fun form(
         context: RenderContext<LocalDate>,
@@ -230,7 +230,7 @@ public object LocalDateRenderer : Renderer<LocalDate> {
     override fun columnWidth(context: RenderContext<LocalDate>, module: FormModule): Double = 11.0
 }
 
-public object NullableLocalDateRenderer : Renderer<LocalDate?> {
+public object NullableLocalDateRenderer : LegacyRenderer<LocalDate?> {
     override val name: String = "Date"
     override fun form(
         context: RenderContext<LocalDate?>,
@@ -265,7 +265,7 @@ public object NullableLocalDateRenderer : Renderer<LocalDate?> {
 
 // ===== LocalTime =====
 
-public object LocalTimeRenderer : Renderer<LocalTime> {
+public object LocalTimeRenderer : LegacyRenderer<LocalTime> {
     override val name: String = "Time"
     override suspend fun exportTexts(context: RenderContext<LocalTime>, values: List<LocalTime>, module: FormModule): List<String> =
         values.map { exportTimeFormat.format(it) }
@@ -304,7 +304,7 @@ public object LocalTimeRenderer : Renderer<LocalTime> {
     override fun columnWidth(context: RenderContext<LocalTime>, module: FormModule): Double = 6.0
 }
 
-public object NullableLocalTimeRenderer : Renderer<LocalTime?> {
+public object NullableLocalTimeRenderer : LegacyRenderer<LocalTime?> {
     override val name: String = "Time"
     override suspend fun exportTexts(context: RenderContext<LocalTime?>, values: List<LocalTime?>, module: FormModule): List<String> =
         values.map { value -> value?.let { exportTimeFormat.format(it) } ?: "" }
@@ -341,7 +341,7 @@ public object NullableLocalTimeRenderer : Renderer<LocalTime?> {
 
 // ===== TimeZone =====
 
-public object TimeZoneRenderer : Renderer<TimeZone> {
+public object TimeZoneRenderer : LegacyRenderer<TimeZone> {
     override val name: String = "Time Zone"
     private val allTimeZones by lazy { Constant(TimeZone.availableZoneIds.map { TimeZone.of(it) }) }
 
@@ -372,7 +372,7 @@ public object TimeZoneRenderer : Renderer<TimeZone> {
     override fun columnWidth(context: RenderContext<TimeZone>, module: FormModule): Double = 20.0
 }
 
-public object NullableTimeZoneRenderer : Renderer<TimeZone?> {
+public object NullableTimeZoneRenderer : LegacyRenderer<TimeZone?> {
     override val name: String = "Time Zone"
     private val allTimeZones by lazy { Constant(listOf(null) + TimeZone.availableZoneIds.map { TimeZone.of(it) }) }
 

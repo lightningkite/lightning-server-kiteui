@@ -14,8 +14,8 @@ class OptionalSectionSelectionTest {
 
     @Test
     fun aNullableDataClassIsAnOptionalSection() {
-        assertEquals<Renderer<*>>(OptionalSectionRenderer, selected(FieldsTestAddress.serializer().nullable))
-        assertEquals<Renderer<*>>(OptionalSectionRenderer, module.select(RenderContext(FieldsTestRacer.address.serializer)))
+        assertEquals<LegacyRenderer<*>>(OptionalSectionRenderer, selected(FieldsTestAddress.serializer().nullable))
+        assertEquals<LegacyRenderer<*>>(OptionalSectionRenderer, module.select(RenderContext(FieldsTestRacer.address.serializer)))
     }
 
     @Test
@@ -27,17 +27,17 @@ class OptionalSectionSelectionTest {
             Uuid.serializer().nullable,
             StatusTestCode.serializer().nullable,
             StatusTestRecord.trial.serializer,
-        )) assertNotEquals<Renderer<*>>(OptionalSectionRenderer, selected(serializer), serializer.descriptor.serialName)
+        )) assertNotEquals<LegacyRenderer<*>>(OptionalSectionRenderer, selected(serializer), serializer.descriptor.serialName)
     }
 
     @Test
     fun aNonNullDataClassIsPlainFields() {
-        assertEquals<Renderer<*>>(DataClassRenderer, selected(FieldsTestAddress.serializer()))
+        assertEquals<LegacyRenderer<*>>(DataClassRenderer, selected(FieldsTestAddress.serializer()))
     }
 
     @Test
     fun rangesHaveTheirOwnRenderers() {
-        assertEquals<Renderer<*>>(OngoingLocalDateRangeRenderer, module.select(RenderContext(StatusTestRecord.employed.serializer)))
-        assertEquals<Renderer<*>>(ClosedLocalDateRangeRenderer, module.select(RenderContext(StatusTestRecord.season.serializer)))
+        assertEquals<LegacyRenderer<*>>(OngoingLocalDateRangeRenderer, module.select(RenderContext(StatusTestRecord.employed.serializer)))
+        assertEquals<LegacyRenderer<*>>(ClosedLocalDateRangeRenderer, module.select(RenderContext(StatusTestRecord.season.serializer)))
     }
 }

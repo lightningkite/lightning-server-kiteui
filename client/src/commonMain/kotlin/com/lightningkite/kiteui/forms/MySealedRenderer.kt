@@ -24,7 +24,7 @@ import kotlinx.serialization.KSerializer
  * Displays a dropdown to select the sealed subtype, then renders the selected
  * subtype's form/view recursively.
  */
-public object MySealedRenderer : Renderer<Any> {
+public object MySealedRenderer : LegacyRenderer<Any> {
     override val name: String = "Options"
 
     override fun priority(context: RenderContext<Any>, module: FormModule): Float {

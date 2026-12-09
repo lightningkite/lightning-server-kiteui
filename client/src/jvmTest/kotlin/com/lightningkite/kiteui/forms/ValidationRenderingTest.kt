@@ -39,7 +39,7 @@ class ValidationRenderingTest {
 
     private fun module(permissions: ModelPermissions<FieldsTestRacer> = ModelPermissions.allowAll()) = FormModule().apply {
         defaults()
-        register(Selector(type = "kotlin.String"), object : Renderer<String> {
+        register(Selector(type = "kotlin.String"), object : LegacyRenderer<String> {
             override fun priority(context: RenderContext<String>, module: FormModule): Float = 2f
             override fun form(context: RenderContext<String>, value: MutableReactive<String>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
                 val editor = StringRenderer.form(context, value, module)

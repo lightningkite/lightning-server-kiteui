@@ -29,7 +29,7 @@ import kotlinx.serialization.json.Json
  *
  * by Claude
  */
-public object JsonRenderer : Renderer<Any?> {
+public object JsonRenderer : LegacyRenderer<Any?> {
     override val name: String = "JSON"
 
     private val json = Json {

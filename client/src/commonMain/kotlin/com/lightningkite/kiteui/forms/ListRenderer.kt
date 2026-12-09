@@ -37,7 +37,7 @@ import kotlinx.serialization.descriptors.StructureKind
  * Shows items vertically with add/remove buttons.
  * Each item is rendered using the element type's renderer.
  */
-public object ListRenderer : Renderer<List<Any?>> {
+public object ListRenderer : LegacyRenderer<List<Any?>> {
     override val name: String = "List"
 
     override fun priority(context: RenderContext<List<Any?>>, module: FormModule): Float {
