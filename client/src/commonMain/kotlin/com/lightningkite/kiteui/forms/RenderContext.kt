@@ -31,6 +31,11 @@ public data class RenderContext<T>(
     val fieldAnnotations: List<SerializableAnnotation> = emptyList(),
     /** Where this value sits in the record being edited; null for a standalone value. */
     val location: FieldLocation<*>? = null,
+    val place: Place = Place.Block,
+    /** What this drawing sits in, outermost first. */
+    val enclosing: List<Enclosure> = emptyList(),
+    /** The page, for remembering a collection's view. */
+    val route: String? = null,
 ) {
     /** Annotations declared on the type itself */
     val typeAnnotations: List<SerializableAnnotation>

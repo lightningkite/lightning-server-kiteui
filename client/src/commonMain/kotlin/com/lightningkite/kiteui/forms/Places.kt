@@ -1,0 +1,161 @@
+@file:OptIn(ExperimentalSerializationApi::class)
+
+package com.lightningkite.kiteui.forms
+
+import com.lightningkite.kiteui.models.Dimension
+import com.lightningkite.kiteui.views.ElementWriter
+import com.lightningkite.reactive.core.Reactive
+import com.lightningkite.reactive.lensing.validation.MutableValidated
+import com.lightningkite.services.data.serialNameFQN
+import com.lightningkite.services.database.optics.Optic
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.SerialKind
+import kotlinx.serialization.descriptors.StructureKind
+import kotlinx.serialization.descriptors.nonNullOriginal
+import kotlin.jvm.JvmInline
+import kotlin.reflect.KClass
+
+/** Where something is drawn. Closed: the library owns the list. A place with nothing registered uses its [fallback]. */
+public enum class Place(public val fallback: Place?) {
+    /** One line: a table cell, a fact on a card, a chip. */
+    Line(null),
+    /** A value in full on a detail page. */
+    Block(Line),
+    /** The heading a record is known by. */
+    Title(Line),
+    /** A record boxed in a list, on a board, beside a map. */
+    Card(Line),
+    /** A record as a page. */
+    Detail(Block),
+    /** A collection inside a detail page. */
+    Section(null),
+    /** A collection filling a page. */
+    Page(Section),
+}
+
+/** A renderer's stable identity: what is remembered and what `within` refers to. Never shown. */
+@JvmInline
+public value class RendererId(public val raw: String)
+
+/** What a remembered choice is stored under. Built by the module; opaque to the app. */
+@JvmInline
+public value class ChoiceKey(public val raw: String)
+
+public interface Renderer<T> {
+    /** Stable, such as "calendar". */
+    public val id: RendererId
+    /** Shown in the switcher; free to reword. */
+    public val name: String
+    /** One sentence: what this option is for. */
+    public val intent: String
+    /** Offered, never the default. */
+    public val alternative: Boolean get() = false
+    /** Offered only when [FormModule.offerDeveloperRenderers] is on; never the default. */
+    public val developer: Boolean get() = false
+    /** Draws its own label, like a checkbox or an "Add…" section, so the parent adds none. */
+    public val drawsLabel: Boolean get() = false
+    /** The width this wants when packed into a table column or a row of fields. Used only to arrange, never to pick a renderer. */
+    public val width: Dimension? get() = null
+    public fun fits(context: RenderContext<T>, module: FormModule): Boolean = true
+}
+
+public interface ViewRenderer<T> : Renderer<T> {
+    /** What an absent value reads as here ("Not rated"). */
+    public fun empty(context: RenderContext<T>): String? = null
+
+    context(module: FormModule)
+    public fun ElementWriter.CanAddTheme.view(context: RenderContext<T>, value: Reactive<T>)
+}
+
+public interface EditRenderer<T> : Renderer<T> {
+    context(module: FormModule)
+    public fun ElementWriter.CanAddTheme.edit(context: RenderContext<T>, value: MutableValidated<T>)
+}
+
+/** What a renderer applies to. The builders are listed most specific first; that order is the priority. */
+public sealed interface TypeMatch<T>
+
+internal class FieldMatch<T>(val path: Optic<*, T>) : TypeMatch<T>
+internal class AnnotatedMatch<T>(val annotation: KClass<out Annotation>, val type: TypeMatch<T>) : TypeMatch<T>
+internal class ExactMatch<T>(val descriptor: SerialDescriptor) : TypeMatch<T>
+internal class ShapeMatch(val name: String, val test: (SerialDescriptor) -> Boolean) : TypeMatch<Any?>
+internal class KindMatch(val kinds: Set<SerialKind>) : TypeMatch<Any?>
+internal object AnythingMatch : TypeMatch<Any?>
+
+/** One field of one model, wherever that model is drawn. */
+public fun <R, T> field(path: Optic<R, T>): TypeMatch<T> {
+    require(path.fields.isNotEmpty()) { "field() needs a path through at least one field, not $path" }
+    return FieldMatch(path)
+}
+
+/** [type], where the field or the type carries [annotation]. */
+public fun <T> annotated(annotation: KClass<out Annotation>, type: TypeMatch<T>): TypeMatch<T> = AnnotatedMatch(annotation, type)
+
+/** One type, such as Rating, by its serial name, so a server's description of the same type matches too. */
+public fun <T> exactly(serializer: KSerializer<T>): TypeMatch<T> = ExactMatch(serializer.descriptor)
+
+/** Any type whose descriptor passes [test], such as an address or a week of days. [name] is for reading only. */
+public fun shape(name: String, test: (SerialDescriptor) -> Boolean): TypeMatch<Any?> = ShapeMatch(name, test)
+
+/** Any type of these kinds, such as ENUM, CLASS or LIST. */
+public fun kind(vararg kinds: SerialKind): TypeMatch<Any?> = KindMatch(kinds.toSet())
+
+/** Every type: the last resort. */
+public val anything: TypeMatch<Any?> = AnythingMatch
+
+internal val TypeMatch<*>.specificity: Int
+    get() = when (this) {
+        is FieldMatch -> 0
+        is AnnotatedMatch -> 1
+        is ExactMatch -> 2
+        is ShapeMatch -> 3
+        is KindMatch -> 4
+        AnythingMatch -> 5
+    }
+
+/**
+ * Viewing ignores nullability, so a renderer for `T` draws a `T?` too.  Editing doesn't: `exactly(X.serializer())`
+ * edits only `X`, and `exactly(X.serializer().nullable)` only `X?`.
+ */
+internal fun TypeMatch<*>.accepts(context: RenderContext<*>, ignoringNullability: Boolean): Boolean {
+    val descriptor = context.serializer.descriptor.let { if (ignoringNullability) it.nonNullOriginal else it }
+    return when (this) {
+        is FieldMatch -> context.location?.path?.fields?.takeLast(path.fields.size) == path.fields
+        is AnnotatedMatch -> type.accepts(context, ignoringNullability) &&
+            (descriptor.annotations + context.fieldAnnotations.mapNotNull { it.toAnnotationOrNull() }).any { annotation.isInstance(it) }
+        is ExactMatch -> {
+            val expected = if (ignoringNullability) this.descriptor.nonNullOriginal else this.descriptor
+            descriptor.serialNameFQN() == expected.serialNameFQN()
+        }
+        is ShapeMatch -> test(descriptor)
+        is KindMatch -> descriptor.kind in kinds
+        AnythingMatch -> true
+    }
+}
+
+/** One step of where a drawing sits: a place, and the renderer chosen there. */
+public data class Enclosure(val place: Place, val renderer: RendererId? = null)
+
+internal fun Enclosure.isSatisfiedBy(enclosing: List<Enclosure>): Boolean =
+    enclosing.any { it.place == place && (renderer == null || it.renderer == renderer) }
+
+internal fun RenderContext<*>.choiceKey(): ChoiceKey {
+    val type = serializer.descriptor.nonNullOriginal
+    val fields = location?.path?.fields.orEmpty()
+    val enclosingRenderer = enclosing.lastOrNull { it.renderer != null }?.renderer
+    val subject = when {
+        place == Place.Page && route != null -> {
+            check(type.kind == StructureKind.LIST) { "A Page shows a list, not ${type.serialName}" }
+            "${type.getElementDescriptor(0).nonNullOriginal.serialName}@$route"
+        }
+        fields.isNotEmpty() -> {
+            val owner = fields.first().ownerSerialName() ?: error("The model declaring ${fields.first().name} is not known")
+            "$owner.${fields.joinToString(".") { it.name }}"
+        }
+        enclosingRenderer != null -> "${type.serialName}/${enclosingRenderer.raw}"
+        else -> type.serialName
+    }
+    return ChoiceKey("${place.name}:$subject")
+}

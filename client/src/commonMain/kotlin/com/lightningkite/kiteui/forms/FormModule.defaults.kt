@@ -21,6 +21,7 @@ package com.lightningkite.kiteui.forms
  * ```
  */
 public fun FormModule.defaults() {
+    registeringLibrary = true
     // Specific type renderers (higher priority)
     registerPrimitives()
     registerDateTimes()
@@ -54,4 +55,5 @@ public fun FormModule.defaults() {
     registerJson()
     registerHex()
     registerCsv()
+    registeringLibrary = false
 }

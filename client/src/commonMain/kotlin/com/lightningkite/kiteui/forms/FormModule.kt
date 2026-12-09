@@ -165,6 +165,120 @@ public class FormModule {
         it.fieldOrder = fieldOrder
         it.validators = validators
         it.savedIdsEditable = savedIdsEditable
+        viewRegistrations.forEach { (place, registrations) -> it.viewRegistrations[place] = registrations.toMutableList() }
+        it.editRegistrations.addAll(editRegistrations)
+        it.remembered = remembered
+        it.offerDeveloperRenderers = offerDeveloperRenderers
+    }
+
+    // ===== Renderer places =====
+
+    internal class Registration(
+        val match: TypeMatch<*>,
+        val renderer: Renderer<*>,
+        val within: Enclosure?,
+        val library: Boolean,
+    ) {
+        val plain: Boolean get() = !renderer.alternative && !renderer.developer
+    }
+
+    private val viewRegistrations = mutableMapOf<Place, MutableList<Registration>>()
+    private val editRegistrations = mutableListOf<Registration>()
+
+    /** True while [defaults] registers the library's renderers. */
+    internal var registeringLibrary: Boolean = false
+
+    /** Each type and field that nothing but `anything` matched, so each is warned about once. */
+    internal val warnedUnmatched: MutableSet<String> = mutableSetOf()
+
+    /** Draws values that [match] accepts at [place] with [renderer]; with [within], only inside that enclosure. */
+    public fun <T> register(match: TypeMatch<T>, place: Place, renderer: ViewRenderer<T>, within: Enclosure? = null) {
+        viewRegistrations.getOrPut(place) { mutableListOf() }.add(Registration(match, renderer, within, registeringLibrary))
+    }
+
+    /** Edits values that [match] accepts with [renderer]; with [within], only inside that enclosure. */
+    public fun <T> register(match: TypeMatch<T>, renderer: EditRenderer<T>, within: Enclosure? = null) {
+        editRegistrations.add(Registration(match, renderer, within, registeringLibrary))
+    }
+
+    /** The default first, then alternatives, then developer ones if allowed. */
+    @Suppress("UNCHECKED_CAST")
+    public fun <T> options(context: RenderContext<T>): List<ViewRenderer<T>> =
+        offered(viewCandidates(context)) as List<ViewRenderer<T>>
+
+    /** The default first, then alternatives, then developer ones if allowed. */
+    @Suppress("UNCHECKED_CAST")
+    public fun <T> editOptions(context: RenderContext<T>): List<EditRenderer<T>> =
+        offered(editCandidates(context)) as List<EditRenderer<T>>
+
+    /** The renderer chosen for each [ChoiceKey]; the app persists it. A choice no longer offered is ignored. */
+    public var remembered: MutableReactive<Map<ChoiceKey, RendererId>> = Signal(emptyMap())
+
+    /** Whether developer renderers (JSON, hex) are offered. */
+    public var offerDeveloperRenderers: Boolean = false
+
+    @Suppress("UNCHECKED_CAST")
+    internal fun <T> viewRenderer(context: RenderContext<T>): ViewRenderer<T>? =
+        chosen(context, viewCandidates(context)) as ViewRenderer<T>?
+
+    @Suppress("UNCHECKED_CAST")
+    internal fun <T> editRenderer(context: RenderContext<T>): EditRenderer<T>? =
+        chosen(context, editCandidates(context)) as EditRenderer<T>?
+
+    private fun chosen(context: RenderContext<*>, candidates: List<Registration>): Renderer<*>? {
+        val choice = remembered.state.get()[context.choiceKey()]
+        return offered(candidates).firstOrNull { it.id == choice } ?: defaultOf(candidates)?.renderer
+    }
+
+    // A developer renderer is the default only when nothing plain applies, since `anything` (JSON) is always beside it.
+    private fun defaultOf(candidates: List<Registration>): Registration? =
+        candidates.firstOrNull { it.plain } ?: candidates.firstOrNull { it.renderer.developer }
+
+    private fun offered(candidates: List<Registration>): List<Renderer<*>> {
+        val default = defaultOf(candidates) ?: return candidates.filter { it.renderer.alternative }.map { it.renderer }.distinct()
+        val level = default.match.specificity
+        val plain = candidates.filter { it.plain && (it.match.specificity == level || (it.library && it.match.specificity > level)) }
+        val alternatives = candidates.filter { it.renderer.alternative && !it.renderer.developer }
+        val developer = if (offerDeveloperRenderers) candidates.filter { it.renderer.developer } else emptyList()
+        return (listOf(default) + plain + alternatives + developer).map { it.renderer }.distinct()
+    }
+
+    /**
+     * The place's candidates, or else its fallback's: the first place in the chain where something plain applies, or
+     * else where anything but `anything` applies, or else (warning once) where `anything` does.
+     */
+    private fun viewCandidates(context: RenderContext<*>): List<Registration> {
+        val chain = generateSequence(context.place) { it.fallback }.toList()
+        val byPlace = chain.associateWith { candidates(context, viewRegistrations[it].orEmpty(), ignoringNullability = true) }
+        val place = chain.firstOrNull { place -> byPlace.getValue(place).any { it.plain && it.match != AnythingMatch } }
+            ?: chain.firstOrNull { place -> byPlace.getValue(place).any { it.match != AnythingMatch } }
+            ?: chain.firstOrNull { byPlace.getValue(it).isNotEmpty() }.also { warnUnmatched(context) }
+        return place?.let { byPlace.getValue(it) }.orEmpty()
+    }
+
+    private fun editCandidates(context: RenderContext<*>): List<Registration> {
+        val candidates = candidates(context, editRegistrations, ignoringNullability = false)
+        if (candidates.all { it.match == AnythingMatch }) warnUnmatched(context)
+        return candidates
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun candidates(context: RenderContext<*>, registrations: List<Registration>, ignoringNullability: Boolean): List<Registration> =
+        // Reversed so that, the sort being stable, a later registration comes first among equals.
+        registrations.asReversed()
+            .filter { registration ->
+                (registration.within == null || registration.within.isSatisfiedBy(context.enclosing)) &&
+                    registration.match.accepts(context, ignoringNullability) &&
+                    (registration.renderer as Renderer<Any?>).fits(context as RenderContext<Any?>, this)
+            }
+            .sortedWith(compareBy({ it.within == null }, { it.match.specificity }))
+
+    private fun warnUnmatched(context: RenderContext<*>) {
+        val type = context.serializer.descriptor.serialName
+        val field = context.location?.path?.fields?.joinToString(".") { it.name }
+        if (warnedUnmatched.add("$type $field")) {
+            println("WARN: No renderer matches $type${field?.let { " at $it" } ?: ""}, so it is drawn by a catch-all renderer.")
+        }
     }
 
     /** The fields of a type that annotations don't hide, in [fieldOrder]. */
