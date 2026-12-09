@@ -34,7 +34,7 @@ class ExportLookupFailureTest {
         val console = System.out
         System.setOut(PrintStream(printed, true))
         val csv = try {
-            exportCsv(module, racers, listOf(ColumnInfo(ExportTestRacer.club, module)))
+            exportCsv(module, racers, listOf(ColumnInfo(ExportTestRacer.club)))
         } finally {
             System.setOut(console)
         }

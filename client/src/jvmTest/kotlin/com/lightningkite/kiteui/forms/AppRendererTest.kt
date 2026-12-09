@@ -17,11 +17,11 @@ import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-class PlacesBridgeTest {
+class AppRendererTest {
     private object ShoutedText : ViewRenderer<String>, EditRenderer<String> {
         override val id = RendererId("shouted")
         override val name = "Shouted"
-        override val intent = "Shows text in capitals, to tell it from the legacy renderer."
+        override val intent = "Shows text in capitals, to tell it from the library's."
 
         context(module: FormModule)
         override fun ElementWriter.CanAddTheme.view(context: RenderContext<String>, value: Reactive<String>) {
@@ -45,14 +45,14 @@ class PlacesBridgeTest {
     private val racer = Signal(FieldsTestRacer(name = "Ann", club = "Striders"))
 
     @Test
-    fun aLegacyDataClassViewDrawsANewStringRenderer() = uiTest(content = {
+    fun aRecordViewDrawsAnAppsStringRenderer() = uiTest(content = {
         view(module, racer as Reactive<FieldsTestRacer>)
     }) {
         assertTrue(snapshot().contains("ANN"), snapshot())
     }
 
     @Test
-    fun aLegacyDataClassFormEditsWithANewStringRenderer() = uiTest(content = {
+    fun aRecordFormEditsWithAnAppsStringRenderer() = uiTest(content = {
         form(module, racer)
     }) {
         val input = assertNotNull(findWithAction("Ann", "setValue"), snapshot())

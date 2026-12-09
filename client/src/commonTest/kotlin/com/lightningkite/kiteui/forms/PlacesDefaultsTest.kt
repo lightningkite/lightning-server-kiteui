@@ -1,5 +1,6 @@
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.kiteui.models.rem
 import com.lightningkite.services.database.Condition
 import com.lightningkite.services.database.SerializableAnnotation
 import com.lightningkite.services.database.SerializationRegistry
@@ -38,8 +39,8 @@ class PlacesDefaultsTest {
 
     @Test
     fun textIsAsWideAsItsMaxLengthSuggests() {
-        assertEquals(12.0, module.columnWidth(RenderContext(String.serializer())))
-        assertEquals(8.0, module.columnWidth(RenderContext(String.serializer(), FieldsTestRacer.name.serializableAnnotations)))
+        assertEquals(12.rem, module.width(RenderContext(String.serializer())))
+        assertEquals(8.rem, module.width(RenderContext(String.serializer(), FieldsTestRacer.name.serializableAnnotations)))
     }
 
     // The admin resolves each type a server's schema names through a registry, which hands back the real serializer
@@ -149,6 +150,15 @@ class PlacesDefaultsTest {
         assertSame<Any?>(MySealedOptions, module.editRenderer(context))
         assertSame<Any?>(MySealedOptions, context.viewedAt(Place.Block))
         assertTrue(module.editOptions(context).none { it is Fields }, module.editOptions(context).toString())
+    }
+
+    @Test
+    fun aColumnDrawsByTheRendererItNamesOnlyWhileThatIsOffered() {
+        assertEquals("text", ColumnInfo(FieldsTestRacer.name).viewRenderer(module).id.raw)
+        val json = ColumnInfo(FieldsTestRacer.name, RendererId("json"))
+        assertEquals("json", json.viewRenderer(module.copy().apply { offerDeveloperRenderers = true }).id.raw)
+        assertEquals("text", json.viewRenderer(module).id.raw, "a developer renderer is offered only to developers")
+        assertEquals("text", ColumnInfo(FieldsTestRacer.name, RendererId("gone")).viewRenderer(module).id.raw)
     }
 
     @Test

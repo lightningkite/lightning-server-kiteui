@@ -343,7 +343,7 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
                             columns = Constant(
                                 type.defaultColumns()
                                     .filter { it.fields.map { it.name } != referencingField }
-                                    .map { ColumnInfo(it, forms).tableColumn(forms) }
+                                    .map { ColumnInfo(it).tableColumn(forms) }
                             ),
                             rowContainer = linkTo { DetailAdminPage(collection, DefaultUriFormat.encodeToString(idSerializer, it._id)) },
                         )

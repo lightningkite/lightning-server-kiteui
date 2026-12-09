@@ -52,9 +52,9 @@ class AdminTableColumnNullIntermediateTest {
 
     @Test
     fun theColumnIsRenderedByANullTolerantRenderer() = runTest2 {
-        val info = ColumnInfo(column, module)
+        val info = ColumnInfo(column)
         assertTrue(info.ctx.serializer.descriptor.isNullable)
-        assertEquals(listOf(""), info.renderer(module).exportTexts(info.ctx, listOf(null), module))
+        assertEquals(listOf(""), module.exportTexts(info.ctx, listOf(null), info.viewRenderer(module)))
     }
 
     /**

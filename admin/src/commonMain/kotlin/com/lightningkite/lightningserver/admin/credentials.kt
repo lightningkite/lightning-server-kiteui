@@ -184,7 +184,7 @@ val adminFormModule = remember {
             it.savedIdsEditable = true
         }
         if (settings.showAlternativeEditOptions) {
-            it.enableRendererSwitching = true
+            it.offerDeveloperRenderers = true
         }
         if (settings.fieldsInDeclaredOrder) {
             it.fieldOrder = FieldOrder.Declared

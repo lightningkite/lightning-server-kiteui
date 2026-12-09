@@ -46,31 +46,18 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
 /**
- * Central registry for type renderers.
+ * Where renderers are registered by [Place] and chosen for a [RenderContext], with what the forms need to know about
+ * the app: its model [types], file uploads, field visibility.
  *
- * FormModule manages renderer registration and selection. Register renderers with
- * [register], then use [form], [view], [cellForm], [cellView] to render values.
- *
- * ## Selection Algorithm
- * 1. Filter renderers where [Selector.matches] returns true
- * 2. For each matching renderer, compute [LegacyRenderer.priority]
- * 3. Select the renderer with highest priority
- *
- * ## Usage
  * ```kotlin
  * val module = FormModule().apply {
- *     register(Selector(type = "kotlin.String"), StringRenderer)
- *     register(Selector(kind = SerialKind.ENUM), EnumRenderer)
- *     // ... more registrations
+ *     defaults()
+ *     register(exactly(Rating.serializer()), Place.Line, Stars)
  * }
- *
- * // Render a form
- * viewWriter.apply(module.form(context, mutableValue))
+ * with(module) { field(task, Task.summary) }
  * ```
  */
 public class FormModule {
-
-    private val renderers = mutableListOf<Pair<Selector, LegacyRenderer<*>>>()
 
     // ===== External Service Configuration =====
 
@@ -128,23 +115,6 @@ public class FormModule {
         "com.lightningkite.services.data.AdminViewOnly" to FieldVisibility.READ
     )
 
-    // ===== Renderer Switching =====
-
-    /**
-     * Enable renderer switching UI.
-     *
-     * When true, labeled forms/views show a small dropdown to switch between
-     * compatible renderers. Useful for debugging or when multiple renderers
-     * are valid for a type.
-     */
-    public var enableRendererSwitching: Boolean = false
-
-    /**
-     * Stores user-selected renderers, keyed by [selectionKey].
-     * Only used when [enableRendererSwitching] is true.
-     */
-    internal val rendererSelections: MutableMap<String, LegacyRenderer<*>> = mutableMapOf()
-
     public var fieldOrder: FieldOrder = FieldOrder.Importance
 
     /** Checks @MaxLength, @MaxSize, @IntegerRange, @FloatRange, @ExpectedPattern. */
@@ -157,15 +127,12 @@ public class FormModule {
     public var savedIdsEditable: Boolean = false
 
     public fun copy(): FormModule = FormModule().also {
-        it.renderers.addAll(renderers)
         it.fileUpload = fileUpload
         it.types = types
         it.permissionsByType = permissionsByType
         it.signedIn = signedIn
         it.serializersModule = serializersModule
         it.visibilitySettings.putAll(visibilitySettings)
-        it.enableRendererSwitching = enableRendererSwitching
-        it.rendererSelections.putAll(rendererSelections)
         it.fieldOrder = fieldOrder
         it.validators = validators
         it.savedIdsEditable = savedIdsEditable
@@ -293,19 +260,6 @@ public class FormModule {
         if (warnedUnmatched.add("$type $field")) {
             println("WARN: No renderer matches $type${field?.let { " at $it" } ?: ""}, so it is drawn by a catch-all renderer.")
         }
-    }
-
-    /**
-     * The renderers registered by place for [context], as one legacy renderer, when they can both view and edit it.
-     * Asked quietly, as drawing warns.
-     */
-    @Suppress("UNCHECKED_CAST")
-    private fun <T> bridged(context: RenderContext<T>): LegacyRenderer<T>? {
-        val views = quietViewCandidates(context)
-        val edits = candidates(context, editRegistrations, ignoringNullability = false)
-        val viewer = chosen(context, views) as ViewRenderer<T>? ?: return null
-        val editor = chosen(context, edits) as EditRenderer<T>? ?: return null
-        return PlacesBridge(viewer, editor)
     }
 
     /** The fields of a type that annotations don't hide, in [fieldOrder]. */
@@ -478,79 +432,6 @@ public class FormModule {
             .minOrNull()
             ?: FieldVisibility.EDIT
 
-    /**
-     * Generate a unique key for storing renderer selection.
-     * Based on serializer name and field annotations.
-     */
-    public fun <T> selectionKey(context: RenderContext<T>): String {
-        val typeName = context.serializer.descriptor.serialName
-        val annotations = context.fieldAnnotations.joinToString(",") { it.fqn }
-        return if (annotations.isEmpty()) typeName else "$typeName|$annotations"
-    }
-
-    /**
-     * Get all compatible renderers for a context, sorted by priority (highest first).
-     *
-     * Only includes renderers with priority >= 0.
-     */
-    @Suppress("UNCHECKED_CAST")
-    public fun <T> selectAll(context: RenderContext<T>): List<LegacyRenderer<T>> {
-        return listOfNotNull(bridged(context)) + renderers
-            .filter { (selector, _) -> selector.matches(context) }
-            .map { (_, renderer) -> renderer as LegacyRenderer<T> }
-            .filter { it.priority(context, this) >= 0f }
-            .sortedByDescending { it.priority(context, this) }
-    }
-
-    /**
-     * Get the currently selected renderer for a context.
-     *
-     * If [enableRendererSwitching] is true and user has made a selection,
-     * returns that selection. Otherwise returns the highest priority renderer.
-     */
-    @Suppress("UNCHECKED_CAST")
-    public fun <T> selectWithOverride(context: RenderContext<T>): LegacyRenderer<T> {
-        if (!enableRendererSwitching) return select(context)
-        val key = selectionKey(context)
-        return rendererSelections[key] as? LegacyRenderer<T> ?: select(context)
-    }
-
-    /**
-     * Register a renderer with its matching selector.
-     *
-     * Renderers are evaluated in the order that produces highest priority for each context.
-     * Multiple renderers can match; the one with highest [LegacyRenderer.priority] wins.
-     */
-    public fun <T> register(selector: Selector, renderer: LegacyRenderer<T>) {
-        renderers.add(selector to renderer)
-    }
-
-    /**
-     * Get all registered renderers with their selectors.
-     *
-     * Useful for debugging/testing to see what renderers are available.
-     */
-    public val allRenderers: List<Pair<Selector, LegacyRenderer<*>>>
-        get() = renderers.toList()
-
-    /**
-     * Select the best renderer for the given context.
-     *
-     * Filters by [Selector.matches], then picks the highest [LegacyRenderer.priority].
-     *
-     * @throws IllegalStateException if no renderer matches
-     */
-    @Suppress("UNCHECKED_CAST")
-    public fun <T> select(context: RenderContext<T>): LegacyRenderer<T> {
-        return bridged(context) ?: renderers
-            .filter { (selector, _) -> selector.matches(context) }
-            .maxByOrNull { (_, renderer) ->
-                (renderer as LegacyRenderer<T>).priority(context, this)
-            }
-            ?.second as? LegacyRenderer<T>
-            ?: error("No renderer for ${context.serializer.descriptor.serialName}")
-    }
-
     // ===== Convenience Methods =====
 
     /**
@@ -584,10 +465,13 @@ public class FormModule {
      * Render a read-only view of the value, by the renderer for the value that isn't null; a null reads as that
      * renderer's [ViewRenderer.empty], or else as a dash in a line and "Not set" anywhere else.
      */
+    public fun <T> view(context: RenderContext<T>, value: Reactive<T>): ElementWriter.CanAddTheme.() -> Unit =
+        view(context, value, viewRenderer(context.notNull()) ?: error("Nothing views ${context.serializer.descriptor.serialName}; was defaults() called?"))
+
+    /** [view] by [viewer], a renderer offered for the not-null [context], such as a table column's choice. */
     @Suppress("UNCHECKED_CAST")
-    public fun <T> view(context: RenderContext<T>, value: Reactive<T>): ElementWriter.CanAddTheme.() -> Unit {
+    internal fun <T> view(context: RenderContext<T>, value: Reactive<T>, viewer: ViewRenderer<Any?>): ElementWriter.CanAddTheme.() -> Unit {
         val shown = context.notNull()
-        val viewer = viewRenderer(shown) ?: error("Nothing views ${context.serializer.descriptor.serialName}; was defaults() called?")
         val draw: ElementWriter.CanAddTheme.(Reactive<Any?>) -> Unit = { present ->
             val writer = this
             with(this@FormModule) { with(viewer) { writer.view(shown, present) } }
@@ -608,10 +492,14 @@ public class FormModule {
     }
 
     /** One spreadsheet cell per value, as [context]'s renderer at [Place.Line] writes it; a null is an empty cell. */
-    @Suppress("UNCHECKED_CAST")
-    internal suspend fun <T> exportTexts(context: RenderContext<T>, values: List<T>): List<String> {
+    public suspend fun <T> exportTexts(context: RenderContext<T>, values: List<T>): List<String> {
         val line = context.notNull().copy(place = Place.Line)
-        val viewer = viewRenderer(line) ?: error("Nothing views ${context.serializer.descriptor.serialName}; was defaults() called?")
+        return exportTexts(context, values, viewRenderer(line) ?: error("Nothing views ${context.serializer.descriptor.serialName}; was defaults() called?"))
+    }
+
+    /** [exportTexts] by [viewer], a renderer offered at [Place.Line] for the not-null [context]. */
+    internal suspend fun <T> exportTexts(context: RenderContext<T>, values: List<T>, viewer: ViewRenderer<Any?>): List<String> {
+        val line = context.notNull().copy(place = Place.Line)
         val texts = viewer.exportTexts(line, values.filterNotNull(), this).iterator()
         return values.map { if (it == null) "" else texts.next() }
     }
@@ -626,161 +514,6 @@ public class FormModule {
             (registration.within == null || registration.within.isSatisfiedBy(context.enclosing)) &&
             registration.match.accepts(context, ignoringNullability = false) &&
             (registration.renderer as Renderer<Any?>).fits(context as RenderContext<Any?>, this)
-    }
-
-    /**
-     * Render a compact editable cell.
-     */
-    public fun <T> cellForm(context: RenderContext<T>, value: MutableReactive<T>): ElementWriter.CanAddTheme.() -> Unit =
-        select(context).cellForm(context, value, this)
-
-    /**
-     * Render a compact read-only cell.
-     */
-    public fun <T> cellView(context: RenderContext<T>, value: Reactive<T>): ElementWriter.CanAddTheme.() -> Unit =
-        select(context).cellView(context, value, this)
-
-    /**
-     * Get the suggested column width for a type.
-     */
-    public fun <T> columnWidth(context: RenderContext<T>): Double? =
-        select(context).columnWidth(context, this)
-
-    // ===== Default Cell Form Implementation =====
-
-    /**
-     * Default cellForm implementation: shows cellView with edit button that opens dialog.
-     *
-     * This is used by [LegacyRenderer.cellForm] default implementation. Renderers for primitive
-     * types should override cellForm to provide inline editing instead.
-     */
-    public fun <T> defaultCellForm(
-        context: RenderContext<T>,
-        value: MutableReactive<T>,
-        renderer: LegacyRenderer<T>
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        row {
-            expanding.frame { renderer.cellView(context, value, this@FormModule)() }
-            unpadded.button {
-                icon(editIcon, "Edit")
-                onClick {
-                    this.context.dialog { _ ->
-                        renderer.form(context, value, this@FormModule)()
-                    }
-                }
-            }
-        }
-    }
-
-    // ===== Default Labeled Implementations =====
-
-    // ===== Labeled Form/View with Switcher =====
-
-    /**
-     * Render a labeled form, optionally with renderer switcher.
-     *
-     * When [enableRendererSwitching] is true and multiple renderers match,
-     * shows a small dropdown to switch between them.
-     */
-    public fun <T> labeledFormWithSwitcher(
-        context: RenderContext<T>,
-        value: MutableReactive<T>,
-        label: String,
-        description: String?
-    ): ElementWriter.CanAddTheme.() -> Unit {
-        val renderers = selectAll(context)
-        val selectedRenderer = selectWithOverride(context)
-
-        // No switching if disabled or only one renderer
-        if (!enableRendererSwitching) {
-            return selectedRenderer.labeledForm(context, value, this, label, description)
-        }
-
-        // With switcher
-        val key = selectionKey(context)
-        return {
-            val selected = Signal(selectedRenderer)
-            frame {
-                frame {
-                    reactive {
-                        clearChildren()
-                        selected().labeledForm(context, value, this@FormModule, label, description)()
-                    }
-                }
-                atTopEnd.sizeConstraints(width = 0.75.rem).themed(SubtextSemantic).select {
-                    bind(selected, Constant(renderers)) { it.name }
-                    selected.addListener {
-                        rendererSelections[key] = selected.value
-                    }
-                }
-            }
-        }
-    }
-
-    /**
-     * Render a labeled view, optionally with renderer switcher.
-     *
-     * When [enableRendererSwitching] is true and multiple renderers match,
-     * shows a small dropdown to switch between them.
-     */
-    public fun <T> labeledViewWithSwitcher(
-        context: RenderContext<T>,
-        value: Reactive<T>,
-        label: String,
-        description: String?
-    ): ElementWriter.CanAddTheme.() -> Unit {
-        val labeled = labeledViewOf(context, value, label, description)
-        // Here rather than in each renderer, so every labeled value that is absent or empty reads alike.
-        return {
-            swapView {
-                swapping(current = { value().isNotSet() }) { absent ->
-                    if (absent) fieldWithoutBorder(label, description) { subtext("Not set") } else labeled()
-                }
-            }
-        }
-    }
-
-    private fun Any?.isNotSet(): Boolean = when (this) {
-        null -> true
-        is String -> isBlank()
-        is Collection<*> -> isEmpty()
-        is Map<*, *> -> isEmpty()
-        else -> false
-    }
-
-    private fun <T> labeledViewOf(
-        context: RenderContext<T>,
-        value: Reactive<T>,
-        label: String,
-        description: String?
-    ): ElementWriter.CanAddTheme.() -> Unit {
-        val renderers = selectAll(context)
-        val selectedRenderer = selectWithOverride(context)
-
-        // No switching if disabled or only one renderer
-        if (!enableRendererSwitching || renderers.size <= 1) {
-            return selectedRenderer.labeledView(context, value, this, label, description)
-        }
-
-        // With switcher
-        val key = selectionKey(context)
-        return {
-            val selected = Signal(selectedRenderer)
-            frame {
-                frame {
-                    reactive {
-                        clearChildren()
-                        selected().labeledView(context, value, this@FormModule, label, description)()
-                    }
-                }
-                atTopEnd.sizeConstraints(width = 8.rem).themed(SubtextSemantic).select {
-                    bind(selected, Constant(renderers)) { it.name }
-                    selected.addListener {
-                        rendererSelections[key] = selected.value
-                    }
-                }
-            }
-        }
     }
 
 }

@@ -33,7 +33,7 @@ import kotlin.test.assertTrue
 class TableRenderingTest {
     private val module = FormModule().apply { defaults() }
     private val racers = listOf(FieldsTestRacer(bib = 7, name = "Ann", club = "Striders"), FieldsTestRacer(bib = 9, name = "Bob", club = "Pacers"))
-    private val columns = Signal(listOf(FieldsTestRacer.name, FieldsTestRacer.club).map { ColumnInfo(it, module) })
+    private val columns = Signal(listOf(FieldsTestRacer.name, FieldsTestRacer.club).map { ColumnInfo(it) })
 
     private fun ElementWriter.table(
         items: List<FieldsTestRacer>,
@@ -77,7 +77,7 @@ class TableRenderingTest {
             debugName = "page"
             table(
                 Constant(listOf(StatusTestRecord(stage = StatusTestStage.InReview, featured = true), StatusTestRecord(featured = false))),
-                Constant(listOf(StatusTestRecord.stage, StatusTestRecord.featured).map { ColumnInfo(it, module).tableColumn(module) }),
+                Constant(listOf(StatusTestRecord.stage, StatusTestRecord.featured).map { ColumnInfo(it).tableColumn(module) }),
             )
         }
     }) {
@@ -142,7 +142,7 @@ class TableRenderingTest {
     fun numberCellsAreFormattedAsTheirEditorIs() = uiTest(content = {
         col {
             debugName = "page"
-            table(Constant(listOf(FieldsTestRacer(bib = 1234))), Constant(listOf(ColumnInfo(FieldsTestRacer.bib, module).tableColumn(module))))
+            table(Constant(listOf(FieldsTestRacer(bib = 1234))), Constant(listOf(ColumnInfo(FieldsTestRacer.bib).tableColumn(module))))
         }
     }) {
         assertTextVisible("1,234", "page")

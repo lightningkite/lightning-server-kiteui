@@ -46,7 +46,7 @@ class SealedModelListPage : Page {
             val module = session().formModule()
             SealedModelTableContext(
                 module,
-                Signal(SealedPolymorhphicModel.serializer().defaultColumns().map { ColumnInfo(it, module) })
+                Signal(SealedPolymorhphicModel.serializer().defaultColumns().map { ColumnInfo(it) })
             )
         }
         val items = remember { session().sealedPolymorhphicModels.query(Query(Condition.Always)) }

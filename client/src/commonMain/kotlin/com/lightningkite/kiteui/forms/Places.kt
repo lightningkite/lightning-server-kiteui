@@ -10,6 +10,7 @@ import com.lightningkite.services.data.serialNameFQN
 import com.lightningkite.services.database.optics.Optic
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.SerialKind
 import kotlinx.serialization.descriptors.StructureKind
@@ -36,6 +37,7 @@ public enum class Place(public val fallback: Place?) {
 }
 
 /** A renderer's stable identity: what is remembered and what `within` refers to. Never shown. */
+@Serializable
 @JvmInline
 public value class RendererId(public val raw: String)
 

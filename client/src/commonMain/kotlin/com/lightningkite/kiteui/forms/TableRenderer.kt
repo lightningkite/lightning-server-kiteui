@@ -59,7 +59,7 @@ internal object Table : ViewRenderer<Any?> {
                     module = module,
                     innerSerializer = innerSerializer,
                     items = Constant(value.lens { (it as Collection<Any?>).toList() }),
-                    columns = Signal(innerSerializer.defaultColumns().map { ColumnInfo(it, module) }),
+                    columns = Signal(innerSerializer.defaultColumns().map { ColumnInfo(it) }),
                     linkTo = null,
                     action = null
                 )
@@ -90,24 +90,20 @@ public val AnyOptic<*>.readSerializer: KSerializer<Any?>
         return (leaf as KSerializer<Any>).nullable as KSerializer<Any?>
     }
 
+/** A table column: the field at [path], drawn in a line by [rendererSelected] if it is offered there, else by the module's choice. */
 @Serializable
 public data class ColumnInfo<T>(
     val path: AnyOptic<T>,
-    val rendererSelected: String? = null
+    val rendererSelected: RendererId? = null
 ) {
-    public constructor(path: AnyOptic<T>, renderer: LegacyRenderer<*>): this(path, renderer.name)
-    public constructor(path: AnyOptic<T>, formModule: FormModule): this(path, formModule.select(RenderContext(path.readSerializer, path.leafAnnotations())))
-    @Transient private var cached: LegacyRenderer<Any?>? = null
-    @Transient val ctx: RenderContext<Any?> = RenderContext(path.readSerializer, path.leafAnnotations())
-    public fun renderer(formModule: FormModule): LegacyRenderer<Any?> {
-        return cached ?: run {
-            val n = formModule.selectAll(ctx).find { it.name == rendererSelected }
-                ?: formModule.select(ctx)
-            cached = n
-            n
-        }
+    @Transient val ctx: RenderContext<Any?> = RenderContext(path.readSerializer, path.leafAnnotations(), place = Place.Line)
+
+    internal fun viewRenderer(module: FormModule): ViewRenderer<Any?> {
+        val line = ctx.notNull()
+        return module.options(line).firstOrNull { it.id == rendererSelected }
+            ?: module.viewRenderer(line)
+            ?: error("Nothing views ${line.serializer.descriptor.serialName}; was defaults() called?")
     }
-    public fun columnWidth(formModule: FormModule): Double = renderer(formModule).columnWidth(ctx, formModule) ?: 8.0
 }
 
 /** What the table's header and an export's header row call this column. */
@@ -125,7 +121,7 @@ public suspend fun <T> exportCsv(module: FormModule, items: List<T>, columns: Li
         // the cell is empty, as the table shows it.
         val shown = items.map { module.loadedVisibility(it, column.path) != FieldVisibility.HIDDEN }
         val shownValues = items.filterIndexed { row, _ -> shown[row] }.map { (column.path as Optic<T, Any?>).get(it) }
-        val texts = column.renderer(module).exportTexts(column.ctx, shownValues, module).iterator()
+        val texts = module.exportTexts(column.ctx, shownValues, column.viewRenderer(module)).iterator()
         val isNumber = (column.ctx.serializer.nullElement() ?: column.ctx.serializer).descriptor.kind in numberKinds
         shown.map { isShown ->
             if (!isShown) ""
@@ -146,17 +142,18 @@ private fun AnyOptic<*>.leafAnnotations(): List<SerializableAnnotation> {
 }
 
 /**
- * A table column showing [ColumnInfo.path] with its renderer's [LegacyRenderer.cellView], as wide as [ColumnInfo.columnWidth];
- * a `@Status` field shows as its status chip instead.
+ * A table column showing [ColumnInfo.path] in a line by its renderer, as wide as that renderer asks; a `@Status` field
+ * shows as its status chip instead.
  * A cell is empty where the row's permissions hide the field, as the server sends a placeholder there.
  */
 @Suppress("UNCHECKED_CAST")
 @ExperimentalKiteUi
 public fun <T> ColumnInfo<T>.tableColumn(module: FormModule): TableColumn<T> {
     val status = path.fields.lastOrNull()?.takeIf { it.isStatus }?.statusWording()
+    val viewer = viewRenderer(module)
     return TableColumn(
         name = { header },
-        sizing = TableColumn.Sizing.Fixed(columnWidth(module).rem),
+        sizing = TableColumn.Sizing.Fixed(viewer.width(ctx.notNull(), module) ?: 8.rem),
         render = { row ->
             val visibility = module.savedVisibility(row, path)
             val value = row.lens(path as Optic<Any?, Any?>)
@@ -166,7 +163,7 @@ public fun <T> ColumnInfo<T>.tableColumn(module: FormModule): TableColumn<T> {
                     ::shown { status(value()) != null }
                     ::content { status(value()) ?: "" }
                 }
-                else renderer(module).cellView(ctx, value, module)()
+                else module.view(ctx, value, viewer)()
             }
         },
     )
@@ -174,7 +171,7 @@ public fun <T> ColumnInfo<T>.tableColumn(module: FormModule): TableColumn<T> {
 
 /**
  * A windowed table of [items], one column per entry of [columns], which the viewer can reorder by dragging headers,
- * remove, add to, and (with [FormModule.enableRendererSwitching]) re-render.
+ * remove and add to.
  *
  * @param items The list to show.  When it is a [LimitReactiveList], its limit is raised as the viewer scrolls.
  * @param linkTo Makes each row a link.
@@ -230,17 +227,6 @@ public fun <T> ElementWriter.CanAddTheme.renderTable(
         }
         centered.row {
             gap = 0.px
-            if (module.enableRendererSwitching) {
-                subrendererSelector(
-                    selectedRenderer = Constant(col.renderer(module)).withWrite { v ->
-                        columns set columns().map {
-                            if (it == col) col.copy(rendererSelected = v.name)
-                            else it
-                        }
-                    },
-                    elementRenderers = module.selectAll(col.ctx)
-                )
-            }
             button {
                 centered.icon(Icon.close.copy(width = 1.rem, height = 1.rem), "Remove Column")
                 onClick { columns set (columns() - col) }
@@ -269,7 +255,7 @@ public fun <T> ElementWriter.CanAddTheme.renderTable(
                                     val name = path.fields.joinToString(" - ") { it.displayName }
                                     shownWhen { name.contains(search(), ignoreCase = true) }.toggleButton {
                                         text(name)
-                                        checked bind columns.contains(ColumnInfo(path, module))
+                                        checked bind columns.contains(ColumnInfo(path))
                                     }
                                 }
                         }

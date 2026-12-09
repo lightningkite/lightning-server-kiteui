@@ -118,8 +118,8 @@ class ExportTest {
 
     @Suppress("UNCHECKED_CAST")
     private suspend fun exportOf(path: AnyOptic<ExportTestRacer>, racer: ExportTestRacer): String {
-        val column = ColumnInfo(path, module)
-        return column.renderer(module).exportTexts(column.ctx, listOf((path as Optic<ExportTestRacer, Any?>).get(racer)), module).single()
+        val column = ColumnInfo(path)
+        return module.exportTexts(column.ctx, listOf((path as Optic<ExportTestRacer, Any?>).get(racer)), column.viewRenderer(module)).single()
     }
 
     @Test
@@ -139,7 +139,7 @@ class ExportTest {
         val csv = exportCsv(
             module,
             listOf(ExportTestRacer(club = striders._id), ExportTestRacer(club = null), ExportTestRacer(club = harriers._id)),
-            listOf(ColumnInfo(ExportTestRacer.club, module)),
+            listOf(ColumnInfo(ExportTestRacer.club)),
         )
         assertEquals("Club\n${striders._id}\n\n${harriers._id}\n", csv)
         assertEquals(1, lookups.size)
@@ -221,7 +221,7 @@ class ExportTest {
     }
 
     private val columns = listOf(ExportTestRacer.name, ExportTestRacer.club, ExportTestRacer.status, ExportTestRacer.notes)
-        .map { ColumnInfo(it, module) }
+        .map { ColumnInfo(it) }
 
     @Test
     fun csvHasTheTableHeadersAndQuotesWhatNeedsIt() = runTest2 {
@@ -249,9 +249,9 @@ class ExportTest {
             module,
             racers,
             listOf(
-                ColumnInfo(ExportTestRacer.club, module),
-                ColumnInfo(ExportTestRacer.club, module),
-                ColumnInfo(ExportTestRacer.pacers, module),
+                ColumnInfo(ExportTestRacer.club),
+                ColumnInfo(ExportTestRacer.club, RendererId("reference-title")),
+                ColumnInfo(ExportTestRacer.pacers),
             ),
         )
         assertEquals(3, lookups.size, "one request per reference column")
@@ -268,7 +268,7 @@ class ExportTest {
         val counting = CountingRenderer()
         val module = module.copy().apply { register(exactly(String.serializer()), Place.Line, counting) }
         val racers = List(1000) { ExportTestRacer(name = "R$it", notes = "N$it") }
-        val csv = exportCsv(module, racers, listOf(ExportTestRacer.name, ExportTestRacer.notes).map { ColumnInfo(it, module) })
+        val csv = exportCsv(module, racers, listOf(ExportTestRacer.name, ExportTestRacer.notes).map { ColumnInfo(it) })
         assertEquals<List<List<Any?>>>(listOf(racers.map { it.name }, racers.map { it.notes }), counting.calls)
         assertEquals("Name,Notes\n" + racers.joinToString("") { "${it.name},${it.notes}\n" }, csv)
     }
@@ -293,7 +293,7 @@ class ExportTest {
         )
         val counting = CountingRenderer()
         val module = module.copy().apply { register(exactly(String.serializer()), Place.Line, counting) }
-        exportCsv(module, listOf(ExportTestRacer(name = "Ann", notes = "visible"), ExportTestRacer(name = "Cy", notes = "placeholder")), listOf(ColumnInfo(ExportTestRacer.notes, module)))
+        exportCsv(module, listOf(ExportTestRacer(name = "Ann", notes = "visible"), ExportTestRacer(name = "Cy", notes = "placeholder")), listOf(ColumnInfo(ExportTestRacer.notes)))
         assertEquals(listOf(listOf<Any?>("visible")), counting.calls)
         assertFalse(counting.calls.flatten().any { it == "placeholder" })
     }
@@ -303,14 +303,14 @@ class ExportTest {
         val csv = exportCsv(
             module,
             listOf(ExportTestRacer(name = "=1+2", notes = "-1 lap"), ExportTestRacer(name = "@me", notes = "+1")),
-            listOf(ExportTestRacer.name, ExportTestRacer.notes).map { ColumnInfo(it, module) },
+            listOf(ExportTestRacer.name, ExportTestRacer.notes).map { ColumnInfo(it) },
         )
         assertEquals("Name,Notes\n'=1+2,'-1 lap\n'@me,'+1\n", csv)
     }
 
     @Test
     fun csvLeavesANegativeNumberAsANumber() = runTest2 {
-        val csv = exportCsv(module, listOf(ExportTestRacer(bib = -5)), listOf(ColumnInfo(ExportTestRacer.bib, module)))
+        val csv = exportCsv(module, listOf(ExportTestRacer(bib = -5)), listOf(ColumnInfo(ExportTestRacer.bib)))
         assertEquals("Bib\n-5\n", csv)
     }
 }

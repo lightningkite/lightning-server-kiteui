@@ -1,20 +1,12 @@
-@file:OptIn(ExperimentalUnsignedTypes::class)
-
 package com.lightningkite.lightningserver.admin.tests
 
 import com.lightningkite.kiteui.QueryParameter
-import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.kiteui.Routable
 import com.lightningkite.kiteui.fileName
 import com.lightningkite.kiteui.forms.FormModule
+import com.lightningkite.kiteui.forms.Place
 import com.lightningkite.kiteui.forms.RenderContext
-import com.lightningkite.kiteui.forms.cellForm
-import com.lightningkite.kiteui.forms.cellView
 import com.lightningkite.kiteui.forms.defaults
-import com.lightningkite.kiteui.forms.displayName
-import com.lightningkite.kiteui.forms.form
-import com.lightningkite.kiteui.forms.view
-import com.lightningkite.kiteui.models.Align
 import com.lightningkite.kiteui.models.SelectedSemantic
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.navigation.Page
@@ -23,25 +15,25 @@ import com.lightningkite.kiteui.views.card
 import com.lightningkite.kiteui.views.compact
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.dynamicThemed
-import com.lightningkite.kiteui.views.direct.align
-import com.lightningkite.kiteui.views.direct.scrolling
 import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.kiteui.views.fieldTheme
 import com.lightningkite.kiteui.views.forEach
-import com.lightningkite.kiteui.views.l2.lazyColumn
 import com.lightningkite.lightningserver.admin.HomePage
+import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.context.reactive
-import com.lightningkite.reactive.core.Constant
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Signal
 import com.lightningkite.reactive.core.remember
+import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.services.data.Description
+import com.lightningkite.services.data.EmailAddress
 import com.lightningkite.services.data.Group
 import com.lightningkite.services.data.Multiline
 import com.lightningkite.services.database.SerializableAnnotation
-import com.lightningkite.services.database.SerializationRegistry
 import com.lightningkite.services.database.default
+import com.lightningkite.services.database.nullElement
 import com.lightningkite.services.files.ServerFile
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -49,6 +41,8 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
+import kotlin.time.Instant
+import kotlin.uuid.Uuid
 
 @Serializable
 private data class GalleryNested(
@@ -70,130 +64,53 @@ private data class GalleryDemo(
 @Serializable
 private enum class GalleryEnum { OPTION_A, OPTION_B, OPTION_C }
 
-private data class TestCase(
+private class TestCase(
     val label: String,
-    val typeDescription: String,
     val context: RenderContext<Any?>,
     val value: MutableReactive<Any?>,
 )
 
 @Suppress("UNCHECKED_CAST")
-private fun resolveSerializer(typeName: String): KSerializer<Any?>? = try {
-    if (typeName.endsWith("?")) {
-        val inner = SerializationRegistry.master.get(typeName.removeSuffix("?"), arrayOf())
-            ?: return null
-        (inner as KSerializer<Any>).nullable
-    } else {
-        SerializationRegistry.master.get(typeName, arrayOf())
-    }
-} catch (e: Throwable) {
-    null
-}
-
-@Suppress("UNCHECKED_CAST")
-private fun makeCase(
-    serializer: KSerializer<*>,
-    label: String,
-    typeDescription: String,
-    annotationFqns: List<String> = emptyList(),
-    initial: Any? = null,
-): TestCase? = try {
+private fun case(label: String, serializer: KSerializer<*>, initial: Any? = null, annotationFqns: List<String> = emptyList()): TestCase {
     val s = serializer as KSerializer<Any?>
-    val annotations = annotationFqns.map { SerializableAnnotation(fqn = it, values = emptyMap()) }
-    val v: Any? = initial ?: s.default()
-    TestCase(
+    return TestCase(
         label = label,
-        typeDescription = typeDescription,
-        context = RenderContext(s, annotations),
-        value = Signal(v),
+        context = RenderContext(s, annotationFqns.map { SerializableAnnotation(fqn = it, values = emptyMap()) }),
+        value = Signal(initial ?: s.default()),
     )
-} catch (e: Throwable) {
-    null
 }
 
-private fun autoDiscoveredCases(module: FormModule): List<TestCase> =
-    module.allRenderers.mapNotNull { (selector, renderer) ->
-        val typeName = selector.type ?: return@mapNotNull null
-        val s = resolveSerializer(typeName) ?: return@mapNotNull null
-        val annotationSuffix = selector.annotation?.let { " @${it.substringAfterLast('.')}" } ?: ""
-        makeCase(
-            serializer = s,
-            label = "${renderer.name} — ${s.displayName}",
-            typeDescription = "$typeName$annotationSuffix",
-            annotationFqns = listOfNotNull(selector.annotation),
-        )
-    }
-
-// Cases the auto-discovery can't synthesize (parametric types, kind-only renderers,
-// nested data classes, etc.). These exercise the structural renderers (List, Set,
-// Map, Table, DataClass, Enum) and annotation-driven variants like @Multiline.
-private fun manualCases(): List<TestCase> = listOfNotNull(
-    makeCase(
-        serializer = String.serializer(),
-        label = "Multiline String — String",
-        typeDescription = "kotlin.String @Multiline",
-        annotationFqns = listOf("com.lightningkite.services.data.Multiline"),
-        initial = "First line\nSecond line\nThird line",
-    ),
-    makeCase(
-        serializer = ListSerializer(String.serializer()),
-        label = "List — List<String>",
-        typeDescription = "kotlin.collections.List<kotlin.String>",
-        initial = listOf("apple", "banana", "cherry"),
-    ),
-    makeCase(
-        serializer = ListSerializer(Int.serializer()),
-        label = "List — List<Int>",
-        typeDescription = "kotlin.collections.List<kotlin.Int>",
-        initial = listOf(1, 2, 3, 5, 8),
-    ),
-    makeCase(
-        serializer = SetSerializer(String.serializer()),
-        label = "Set — Set<String>",
-        typeDescription = "kotlin.collections.Set<kotlin.String>",
-        initial = setOf("red", "green", "blue"),
-    ),
-    makeCase(
-        serializer = SetSerializer(GalleryEnum.serializer()),
-        label = "Enum Set — Set<GalleryEnum>",
-        typeDescription = "kotlin.collections.Set<GalleryEnum>",
-        initial = setOf(GalleryEnum.OPTION_A, GalleryEnum.OPTION_C),
-    ),
-    makeCase(
-        serializer = MapSerializer(String.serializer(), Int.serializer()),
-        label = "Map — Map<String, Int>",
-        typeDescription = "kotlin.collections.Map<String, Int>",
-        initial = mapOf("one" to 1, "two" to 2, "three" to 3),
-    ),
-    makeCase(
-        serializer = GalleryEnum.serializer(),
-        label = "Enum — GalleryEnum",
-        typeDescription = "GalleryEnum",
-        initial = GalleryEnum.OPTION_B,
-    ),
-    makeCase(
-        serializer = GalleryNested.serializer(),
-        label = "Object — GalleryNested",
-        typeDescription = "GalleryNested",
-    ),
-    makeCase(
-        serializer = GalleryDemo.serializer(),
-        label = "Object — GalleryDemo",
-        typeDescription = "GalleryDemo (data class with various field types)",
-    ),
-    makeCase(
-        serializer = ListSerializer(GalleryNested.serializer()),
-        label = "Table — List<GalleryNested>",
-        typeDescription = "kotlin.collections.List<GalleryNested>",
-        initial = listOf(
-            GalleryNested("Alpha", 1),
-            GalleryNested("Beta", 2),
-            GalleryNested("Gamma", 3),
-            GalleryNested("Delta", 4),
-        ),
+private fun cases(): List<TestCase> = listOf(
+    case("Boolean", Boolean.serializer()),
+    case("Boolean?", Boolean.serializer().nullable),
+    case("String", String.serializer(), "Hello"),
+    case("String @Multiline", String.serializer(), "First line\nSecond line", listOf("com.lightningkite.services.data.Multiline")),
+    case("String?", String.serializer().nullable),
+    case("Int", Int.serializer(), 42),
+    case("Long", Long.serializer(), 9876543210L),
+    case("Double", Double.serializer(), 3.14),
+    case("Instant", Instant.serializer(), Instant.fromEpochSeconds(1_800_000_000)),
+    case("LocalDate", LocalDate.serializer(), LocalDate(2026, 12, 9)),
+    case("Uuid", Uuid.serializer(), Uuid.random()),
+    case("EmailAddress", EmailAddress.serializer(), EmailAddress("someone@example.com")),
+    case("ServerFile?", ServerFile.serializer().nullable),
+    case("GalleryEnum", GalleryEnum.serializer(), GalleryEnum.OPTION_B),
+    case("List<String>", ListSerializer(String.serializer()), listOf("apple", "banana", "cherry")),
+    case("List<Int>", ListSerializer(Int.serializer()), listOf(1, 2, 3, 5, 8)),
+    case("Set<String>", SetSerializer(String.serializer()), setOf("red", "green", "blue")),
+    case("Set<GalleryEnum>", SetSerializer(GalleryEnum.serializer()), setOf(GalleryEnum.OPTION_A, GalleryEnum.OPTION_C)),
+    case("Map<String, Int>", MapSerializer(String.serializer(), Int.serializer()), mapOf("one" to 1, "two" to 2)),
+    case("GalleryNested", GalleryNested.serializer()),
+    case("GalleryNested?", GalleryNested.serializer().nullable),
+    case("GalleryDemo", GalleryDemo.serializer()),
+    case(
+        "List<GalleryNested>",
+        ListSerializer(GalleryNested.serializer()),
+        listOf(GalleryNested("Alpha", 1), GalleryNested("Beta", 2), GalleryNested("Gamma", 3)),
     ),
 )
 
+/** Each type with every renderer offered for it, developer ones included: its editors, then its views at each place. */
 @Routable("renderer-gallery")
 class RendererGalleryScreen : Page {
     @QueryParameter
@@ -202,40 +119,29 @@ class RendererGalleryScreen : Page {
     override fun ElementWriter.CanAddTheme.render() {
         val module = FormModule().apply {
             defaults()
-            enableRendererSwitching = true
+            offerDeveloperRenderers = true
             fileUpload = { ServerFile("https://example.com/uploads/${it.fileName()}") }
         }
 
-        val cases = (autoDiscoveredCases(module) + manualCases())
-            .sortedBy { it.label.lowercase() }
+        val cases = cases()
         val selected = Signal<TestCase?>(cases.firstOrNull())
         val visibleCases = remember {
             val q = filter().trim().lowercase()
-            if (q.isEmpty()) cases
-            else cases.filter { it.label.lowercase().contains(q) || it.typeDescription.lowercase().contains(q) }
+            if (q.isEmpty()) cases else cases.filter { it.label.lowercase().contains(q) }
         }
 
         row {
             sizeConstraints(width = 22.rem).card.col {
-                h2("Renderers")
+                h2("Types")
                 fieldTheme.textInput {
-                    hint = "Filter by name or type…"
+                    hint = "Filter by type…"
                     content bind filter
                 }
-                subtext { ::content { "${visibleCases().size} of ${cases.size} test cases" } }
+                subtext { ::content { "${visibleCases().size} of ${cases.size} types" } }
                 expanding.scrolling.column {
                     forEach(visibleCases) { case ->
                         dynamicThemed { if (selected() === case) SelectedSemantic else null }.compact.card.button {
-                            col {
-                                text {
-                                    content = case.label
-                                    wraps = true
-                                }
-                                subtext {
-                                    content = case.typeDescription
-                                    wraps = true
-                                }
-                            }
+                            text(case.label)
                             onClick { selected.value = case }
                         }
                     }
@@ -247,43 +153,31 @@ class RendererGalleryScreen : Page {
                     clearChildren()
                     val case = selected() ?: return@reactive
                     h1(case.label)
-                    subtext(case.typeDescription)
 
                     card.col {
-                        h2("Form")
-                        subtext("Editable form")
-                        try {
-                            module.form(case.context, case.value.validated())(this)
-                        } catch (e: Throwable) {
-                            text("Form rendering failed: ${e::class.simpleName}: ${e.message}")
+                        h2("Edit")
+                        for (editor in module.editOptions(case.context)) {
+                            h3(editor.name)
+                            subtext(editor.intent)
+                            with(module) { with(editor) { edit(case.context, case.value.validated()) } }
                         }
                     }
-                    card.col {
-                        h2("View")
-                        subtext("Read-only view")
-                        try {
-                            module.view(case.context, case.value)(this)
-                        } catch (e: Throwable) {
-                            text("View rendering failed: ${e::class.simpleName}: ${e.message}")
-                        }
-                    }
-                    card.col {
-                        h2("Cell")
-                        subtext("Compact form/view used in tables")
-                        align(Align.Start, Align.Center).sizeConstraints(width = 14.rem).card.col {
-                            subtext("Cell Form")
-                            try {
-                                module.cellForm(case.context, case.value)(this)
-                            } catch (e: Throwable) {
-                                text("Cell form failed: ${e::class.simpleName}: ${e.message}")
-                            }
-                        }
-                        align(Align.Start, Align.Center).sizeConstraints(width = 14.rem).card.col {
-                            subtext("Cell View")
-                            try {
-                                module.cellView(case.context, case.value)(this)
-                            } catch (e: Throwable) {
-                                text("Cell view failed: ${e::class.simpleName}: ${e.message}")
+                    // A view renderer for T draws a T?, never given a null.
+                    @Suppress("UNCHECKED_CAST")
+                    val shown = case.context.copy(serializer = (case.context.serializer.nullElement() ?: case.context.serializer) as KSerializer<Any?>)
+                    for (place in Place.entries) {
+                        val context = shown.copy(place = place)
+                        card.col {
+                            h2(place.name)
+                            for (viewer in module.options(context)) {
+                                h3(viewer.name)
+                                subtext(viewer.intent)
+                                swapView {
+                                    swapping(current = { case.value() == null }) { absent ->
+                                        if (absent) subtext("null")
+                                        else with(module) { with(viewer) { view(context, case.value) } }
+                                    }
+                                }
                             }
                         }
                     }

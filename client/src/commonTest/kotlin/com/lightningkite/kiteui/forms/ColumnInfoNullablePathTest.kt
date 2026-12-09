@@ -47,14 +47,14 @@ class ColumnInfoNullablePathTest {
     @Test
     fun columnThroughNullableUsesNullTolerantRenderer() = runTest2 {
         // The module draws a null itself when the column's type says it may be one, so a cell never hands it on.
-        val column = ColumnInfo(paths.fromString("voided.at"), module)
+        val column = ColumnInfo(paths.fromString("voided.at"))
         assertTrue(column.ctx.serializer.descriptor.isNullable)
-        assertEquals(listOf(""), column.renderer(module).exportTexts(column.ctx, listOf(null), module))
+        assertEquals(listOf(""), module.exportTexts(column.ctx, listOf(null), column.viewRenderer(module)))
     }
 
     @Test
     fun directColumnStillUsesPlainRenderer() {
-        val column = ColumnInfo(paths.fromString("createdAt"), module)
+        val column = ColumnInfo(paths.fromString("createdAt"))
         assertTrue(!column.ctx.serializer.descriptor.isNullable)
         assertEquals(InstantText.id, module.viewRenderer(column.ctx.copy(place = Place.Line))?.id)
     }

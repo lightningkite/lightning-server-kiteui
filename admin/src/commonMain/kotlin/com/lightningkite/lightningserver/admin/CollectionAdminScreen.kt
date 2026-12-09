@@ -236,7 +236,7 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
         @Suppress("UNCHECKED_CAST")
         val columns: MutableReactiveValue<List<ColumnInfo<UnknownModel>>> =
             columnsString.lensJson(ListSerializer(ColumnInfo.serializer(mc.serializer))) {
-                mc.serializer.defaultColumns().map { ColumnInfo(it, forms) }
+                mc.serializer.defaultColumns().map { ColumnInfo(it) }
             } as MutableReactiveValue<List<ColumnInfo<UnknownModel>>>
 
         private val conditionD = condition.debounce(DEBOUNCE_MS, scope)

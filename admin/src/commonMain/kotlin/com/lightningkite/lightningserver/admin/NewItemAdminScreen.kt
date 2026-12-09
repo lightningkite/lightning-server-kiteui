@@ -4,7 +4,7 @@ import com.lightningkite.services.database.optics.*
 import com.lightningkite.kiteui.QueryParameter
 import com.lightningkite.kiteui.Routable
 import com.lightningkite.kiteui.forms.displayName
-import com.lightningkite.kiteui.forms.labeledForm
+import com.lightningkite.kiteui.forms.RenderContext
 import com.lightningkite.kiteui.views.card
 import com.lightningkite.kiteui.views.l2.toast
 import com.lightningkite.kiteui.views.l2.submitAttempted
@@ -85,7 +85,7 @@ class NewItemAdminPage(val collectionName: String) : Page {
                     clearChildren()
                     val forms = adminFormModuleCreate()
                     val mc = mc()
-                    labeledForm(forms, mc.serializer, item, "New ${mc.serializer.displayName}")
+                    forms.form(RenderContext(mc.serializer, label = "New ${mc.serializer.displayName}"), item)()
                     shownWhen { submitAttempted() && item.issues().isNotEmpty() }.themed(ErrorSemantic).text {
                         ::content { item.issues().joinToString("\n") { it.description } }
                     }

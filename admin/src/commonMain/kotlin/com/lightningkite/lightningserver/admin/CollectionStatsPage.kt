@@ -249,7 +249,7 @@ class CollectionStatsPage(val collectionName: String) : Page {
     private suspend fun <V> labelled(forms: FormModule, groupBy: Optic<UnknownModel, Any?>, byKey: Map<String, V>): List<Group<V>> {
         val context = RenderContext(groupBy.readSerializer, groupBy.properties.last().serializableAnnotations)
         val keys = byKey.keys.map { parseKey(it, groupBy.readSerializer) }
-        val labels = forms.select(context).exportTexts(context, keys, forms)
+        val labels = forms.exportTexts(context, keys)
         return byKey.values.mapIndexed { index, value -> Group(keys[index], labels[index].ifBlank { "Not set" }, value) }
     }
 

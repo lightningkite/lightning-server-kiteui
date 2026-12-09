@@ -46,7 +46,7 @@ class DocumentListPage : Page {
         val session = currentSessionNotNull
         val ctx = rememberSuspending {
             val module = session().formModule()
-            DocumentTableContext(module, Signal(Document.serializer().defaultColumns().map { ColumnInfo(it, module) }))
+            DocumentTableContext(module, Signal(Document.serializer().defaultColumns().map { ColumnInfo(it) }))
         }
         val documents = remember { session().documents.query(Query(Condition.Always)) }
 

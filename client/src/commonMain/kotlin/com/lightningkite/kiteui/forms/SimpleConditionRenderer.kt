@@ -235,7 +235,7 @@ internal suspend fun FormModule.chipText(part: Condition<*>): String {
     val context = RenderContext(valueType, field.serializableAnnotations)
     val me = signedIn()?.takeIf { it.typeName == referencedTypeName(context) }
     suspend fun texts(values: Collection<Any?>): String =
-        values.zip(select(context).exportTexts(context, values.toList(), this)) { value, text -> if (me != null && value == me.id) "me" else text }
+        values.zip(exportTexts(context, values.toList())) { value, text -> if (me != null && value == me.id) "me" else text }
             .joinToString(" or ")
     val name = path.joinToString(" ") { it.displayName.lowercase() }
     return when (rest) {
