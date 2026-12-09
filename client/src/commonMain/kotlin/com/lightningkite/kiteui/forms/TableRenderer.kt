@@ -229,9 +229,15 @@ public fun <T> ElementWriter.CanAddTheme.renderTable(
             gap = 0.px
             val line = col.ctx.notNull()
             val options = module.options(line)
-            if (module.offersChoice(line, options)) {
-                centered.rendererMenu(options, chosen = { col.rendererSelected }) { id ->
-                    columns set columns().map { if (it == col) it.copy(rendererSelected = id) else it }
+            // Only the chevron: the column's name needs the room.
+            if (module.offersChoice(line, options)) centered.menuButton {
+                requireClick = true
+                centered.icon(Icon.chevronDown.resize(1.rem), "Show as")
+                val current = Constant(options.firstOrNull { it.id == col.rendererSelected } ?: options.first())
+                opensMenu {
+                    rendererChoices(options, current) { id ->
+                        columns set columns().map { if (it == col) it.copy(rendererSelected = id) else it }
+                    }
                 }
             }
             button {

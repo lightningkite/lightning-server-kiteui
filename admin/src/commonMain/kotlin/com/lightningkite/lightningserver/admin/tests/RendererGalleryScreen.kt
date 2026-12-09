@@ -174,8 +174,10 @@ class RendererGalleryScreen : Page {
                                 subtext(viewer.intent)
                                 swapView {
                                     swapping(current = { case.value() == null }) { absent ->
+                                        // An explicit receiver, or `view` is FormModule's, which only returns a drawing.
+                                        val writer = this
                                         if (absent) subtext("null")
-                                        else with(module) { with(viewer) { view(context, case.value) } }
+                                        else with(module) { with(viewer) { writer.view(context, case.value) } }
                                     }
                                 }
                             }

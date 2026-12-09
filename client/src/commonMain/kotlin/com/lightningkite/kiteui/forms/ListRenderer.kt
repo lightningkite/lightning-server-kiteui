@@ -56,7 +56,7 @@ internal object ItemCount : ViewRenderer<Any?> {
 internal object ListCards : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("list")
     override val name = "List"
-    override val intent = "Shows each item in turn, and adds, removes and reorders them."
+    override val intent = "Shows each item in a card of its own, one under another."
     override val drawsLabel = true
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 10.rem
     // A set is edited as a set; see SetCards.

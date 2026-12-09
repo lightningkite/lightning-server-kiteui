@@ -12,9 +12,9 @@ import com.lightningkite.kiteui.views.enclosingPopover
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.kiteui.views.themed
-import com.lightningkite.reactive.context.ReactiveContext
 import com.lightningkite.reactive.context.awaitOnce
 import com.lightningkite.reactive.context.invoke
+import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.remember
 
 /**
@@ -26,21 +26,7 @@ context(module: FormModule)
 public fun ElementWriter.CanAddTheme.rendererMenu(context: RenderContext<*>, options: List<Renderer<*>>) {
     if (!module.offersChoice(context, options)) return
     val key = module.choiceKey(context)
-    rendererMenu(options, chosen = { module.remembered()[key] }) { id ->
-        module.remembered set (module.remembered.awaitOnce() + (key to id))
-    }
-}
-
-internal fun FormModule.offersChoice(context: RenderContext<*>, options: List<Renderer<*>>): Boolean =
-    options.size >= 2 && (offerDeveloperRenderers || context.place == Place.Page || context.place == Place.Section || context.place == Place.Card)
-
-/** A menu of [options], marking the one [chosen] names (the first when it names none of them), that calls [choose]. */
-internal fun ElementWriter.CanAddTheme.rendererMenu(
-    options: List<Renderer<*>>,
-    chosen: ReactiveContext.() -> RendererId?,
-    choose: suspend (RendererId) -> Unit,
-) {
-    val current = remember { chosen().let { id -> options.firstOrNull { it.id == id } } ?: options.first() }
+    val current = remember { options.firstOrNull { it.id == module.remembered()[key] } ?: options.first() }
     themed(SubtextSemantic).menuButton {
         requireClick = true
         preferredDirection = PopoverPreferredDirection.belowLeft
@@ -50,21 +36,33 @@ internal fun ElementWriter.CanAddTheme.rendererMenu(
             centered.icon(Icon.chevronDown.resize(1.rem), "Show as")
         }
         opensMenu {
-            col {
-                for (option in options) button {
-                    row {
-                        centered.icon(Icon.done.resize(1.rem), "Chosen") { ::opacity { if (current() == option) 1.0 else 0.0 } }
-                        expanding.col {
-                            gap = 0.rem
-                            text(if (option.developer) "${option.name} (developer)" else option.name)
-                            subtext(option.intent)
-                        }
-                    }
-                    onClick {
-                        choose(option.id)
-                        context.enclosingPopover?.close()
-                    }
+            rendererChoices(options, current) { id -> module.remembered set (module.remembered.awaitOnce() + (key to id)) }
+        }
+    }
+}
+
+internal fun FormModule.offersChoice(context: RenderContext<*>, options: List<Renderer<*>>): Boolean =
+    options.size >= 2 && (offerDeveloperRenderers || context.place == Place.Page || context.place == Place.Section || context.place == Place.Card)
+
+/** Each of [options] by name over its intent, a tick on [current], developer ones marked; choosing one calls [choose]. */
+internal fun ElementWriter.CanAddTheme.rendererChoices(
+    options: List<Renderer<*>>,
+    current: Reactive<Renderer<*>>,
+    choose: suspend (RendererId) -> Unit,
+) {
+    col {
+        for (option in options) button {
+            row {
+                centered.icon(Icon.done.resize(1.rem), "Chosen") { ::opacity { if (current() == option) 1.0 else 0.0 } }
+                expanding.col {
+                    gap = 0.rem
+                    text(if (option.developer) "${option.name} (developer)" else option.name)
+                    subtext(option.intent)
                 }
+            }
+            onClick {
+                choose(option.id)
+                context.enclosingPopover?.close()
             }
         }
     }
