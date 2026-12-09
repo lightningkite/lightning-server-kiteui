@@ -23,7 +23,7 @@ internal class Hex<T>(
     override val name = "Hex"
     override val intent = "Shows and types the number in hexadecimal, for bit flags and codes."
     override val developer = true
-    override fun width(context: RenderContext<T>): Dimension = width
+    override fun width(context: RenderContext<T>, module: FormModule): Dimension = width
 
     private fun format(value: T) = "0x${unsigned(value).uppercase().padStart(digits, '0')}"
 

@@ -3,6 +3,7 @@
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.kiteui.FileReference
+import com.lightningkite.kiteui.models.Dimension
 import com.lightningkite.kiteui.models.Icon
 import com.lightningkite.kiteui.models.SubtextSemantic
 import com.lightningkite.kiteui.models.rem
@@ -227,6 +228,10 @@ public class FormModule {
     @Suppress("UNCHECKED_CAST")
     internal fun <T> editRenderer(context: RenderContext<T>): EditRenderer<T>? =
         chosen(context, editCandidates(context)) as EditRenderer<T>?
+
+    /** The width [context]'s editor wants, or else its view's. */
+    internal fun <T> width(context: RenderContext<T>): Dimension? =
+        editRenderer(context)?.width(context, this) ?: viewRenderer(context)?.width(context, this)
 
     private fun chosen(context: RenderContext<*>, candidates: List<Registration>): Renderer<*>? {
         val choice = remembered.state.get()[choiceKey(context)]

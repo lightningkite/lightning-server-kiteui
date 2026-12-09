@@ -25,7 +25,7 @@ internal object YesNo : ViewRenderer<Boolean> {
     override val id = RendererId("yes-no")
     override val name = "Yes or no"
     override val intent = "Shows a tick or a cross."
-    override fun width(context: RenderContext<Boolean>): Dimension = 3.rem
+    override fun width(context: RenderContext<Boolean>, module: FormModule): Dimension = 3.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Boolean>, value: Reactive<Boolean>) {
@@ -41,7 +41,7 @@ internal object Checkbox : EditRenderer<Boolean> {
     override val name = "Checkbox"
     override val intent = "Ticks a yes-or-no answer, with its label beside the box."
     override val drawsLabel = true
-    override fun width(context: RenderContext<Boolean>): Dimension = 3.rem
+    override fun width(context: RenderContext<Boolean>, module: FormModule): Dimension = 3.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Boolean>, value: MutableValidated<Boolean>) {
@@ -57,7 +57,7 @@ internal object YesNoNotApplicable : EditRenderer<Boolean?> {
     override val id = RendererId("yes-no-na")
     override val name = "Yes, no or N/A"
     override val intent = "Picks yes, no, or not applicable when the answer may be left out."
-    override fun width(context: RenderContext<Boolean?>): Dimension = 5.rem
+    override fun width(context: RenderContext<Boolean?>, module: FormModule): Dimension = 5.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Boolean?>, value: MutableValidated<Boolean?>) {
@@ -79,7 +79,7 @@ internal object Text : ViewRenderer<String>, EditRenderer<String> {
     override val id = RendererId("text")
     override val name = "Text"
     override val intent = "Shows and types a line of text."
-    override fun width(context: RenderContext<String>): Dimension =
+    override fun width(context: RenderContext<String>, module: FormModule): Dimension =
         ((context.averageLength ?: 20).coerceAtMost(50) * 0.6).coerceAtLeast(8.0).rem
 
     context(module: FormModule)
@@ -100,7 +100,7 @@ internal object MultilineText : ViewRenderer<String>, EditRenderer<String> {
     override val id = RendererId("multiline")
     override val name = "Multiline text"
     override val intent = "Shows and types text that runs over several lines."
-    override fun width(context: RenderContext<String>): Dimension = 30.rem
+    override fun width(context: RenderContext<String>, module: FormModule): Dimension = 30.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<String>, value: Reactive<String>) {
@@ -123,7 +123,7 @@ internal object FirstLine : ViewRenderer<String> {
     override val id = RendererId("first-line")
     override val name = "First line"
     override val intent = "Shows the first line of long text, cut short to fit a cell."
-    override fun width(context: RenderContext<String>): Dimension = 30.rem
+    override fun width(context: RenderContext<String>, module: FormModule): Dimension = 30.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<String>, value: Reactive<String>) {
@@ -144,7 +144,7 @@ internal class NumberView<T : Any>(
     private val format: (T) -> String,
 ) : ViewRenderer<T> {
     override val intent = "Shows a number with thousands separators."
-    override fun width(context: RenderContext<T>): Dimension = width
+    override fun width(context: RenderContext<T>, module: FormModule): Dimension = width
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<T>, value: Reactive<T>) {
@@ -161,7 +161,7 @@ internal class NumberInput<T>(
     private val build: (Double?) -> T,
 ) : EditRenderer<T> {
     override val intent = "Types a number."
-    override fun width(context: RenderContext<T>): Dimension = width
+    override fun width(context: RenderContext<T>, module: FormModule): Dimension = width
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<T>, value: MutableValidated<T>) {

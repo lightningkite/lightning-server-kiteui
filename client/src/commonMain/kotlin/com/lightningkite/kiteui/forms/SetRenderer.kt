@@ -37,7 +37,7 @@ internal object SetCards : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val name = "Set"
     override val intent = "Shows each item in turn, and adds and removes them."
     override val drawsLabel = true
-    override fun width(context: RenderContext<Any?>): Dimension = 10.rem
+    override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 10.rem
     override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean = !context.serializer.descriptor.isNullable
 
     context(module: FormModule)

@@ -43,7 +43,7 @@ internal object Table : ViewRenderer<Any?> {
     override val name = "Table"
     override val intent = "Shows the records as rows of a table, a column per field."
     override val drawsLabel = true
-    override fun width(context: RenderContext<Any?>): Dimension = 10.rem
+    override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 10.rem
     override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean =
         !context.serializer.descriptor.isNullable && context.serializer.listElement()?.fields != null
 
@@ -311,4 +311,6 @@ public fun <T> ElementWriter.CanAddTheme.renderTable(
 // Pulled forward from step 8 so a list of records keeps its table beside the list editor; Section and Page come then.
 internal fun FormModule.registerTable() {
     register(kind(StructureKind.LIST), Place.Block, Table)
+    // Beside the set's own cards, so a set of records is a table too.
+    register(shape("set") { it.isSet }, Place.Block, Table)
 }

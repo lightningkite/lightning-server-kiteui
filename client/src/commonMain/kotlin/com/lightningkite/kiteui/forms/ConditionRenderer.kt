@@ -30,7 +30,7 @@ internal object ConditionSentence : ViewRenderer<Condition<Any?>> {
     override val id = RendererId("sentence")
     override val name = "Sentence"
     override val intent = "Reads the condition as a sentence."
-    override fun width(context: RenderContext<Condition<Any?>>): Dimension = 20.rem
+    override fun width(context: RenderContext<Condition<Any?>>, module: FormModule): Dimension = 20.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Condition<Any?>>, value: Reactive<Condition<Any?>>) {
@@ -43,7 +43,7 @@ internal object ConditionFillIn : ViewRenderer<Condition<Any?>>, EditRenderer<Co
     override val id = RendererId("fill-in-the-blank")
     override val name = "Fill in the blank"
     override val intent = "Builds any condition, nested ones included, a part at a time."
-    override fun width(context: RenderContext<Condition<Any?>>): Dimension = 20.rem
+    override fun width(context: RenderContext<Condition<Any?>>, module: FormModule): Dimension = 20.rem
     override fun fits(context: RenderContext<Condition<Any?>>, module: FormModule): Boolean = context.serializer is ConditionSerializer<*>
 
     private val wording: Map<String, String> = mapOf(

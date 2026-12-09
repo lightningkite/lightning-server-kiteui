@@ -50,9 +50,6 @@ public object Annotations {
     public const val NaturalSort: String = "com.lightningkite.services.data.NaturalSort"
     public const val AdminTableColumns: String = "com.lightningkite.services.data.AdminTableColumns"
     public const val AdminTitleFields: String = "com.lightningkite.services.data.AdminTitleFields"
-
-    // Layout Control - by Claude
-    public const val HorizontalLayout: String = "com.lightningkite.services.data.HorizontalLayout"
 }
 
 // ===== RenderContext Annotation Helpers =====

@@ -85,6 +85,8 @@ class PlacesDefaultsTest {
         val equal = RenderContext(Condition.Equal.serializer(String.serializer()))
         assertSame<Any?>(Wrapped, module.editRenderer(equal))
         assertSame<Any?>(Wrapped, module.viewRenderer(equal.copy(place = Place.Line)))
+        val textWidth = module.width(RenderContext(String.serializer()))
+        assertTrue(textWidth != null && module.width(equal) == textWidth, "a wrapper is as wide as what it wraps")
         val code = virtual(PlacesCode.serializer())
         assertEquals(false, code.descriptor.isInline)
         assertEquals("text", module.editRenderer(RenderContext(code))?.id?.raw)
@@ -124,9 +126,22 @@ class PlacesDefaultsTest {
         assertSame<Any?>(ItemCount, tags.viewedAt(Place.Line))
         assertSame<Any?>(ListCards, tags.viewedAt(Place.Block))
         assertEquals(listOf("list", "chips"), module.editOptions(tags).map { it.id.raw })
-        val horizontal = tags.copy(fieldAnnotations = listOf(SerializableAnnotation(Annotations.HorizontalLayout, mapOf())))
-        assertEquals(listOf("chips", "list"), module.editOptions(horizontal).map { it.id.raw })
-        assertSame<Any?>(HorizontalChips, horizontal.viewedAt(Place.Block))
+    }
+
+    // The admin's sort menu.
+    @Test
+    fun aListOfSortPartsIsChipsByDefault() {
+        val sort = RenderContext(ListSerializer(com.lightningkite.services.database.SortPartSerializer(FieldsTestRacer.serializer())))
+        assertEquals(listOf("chips", "list"), module.editOptions(sort).map { it.id.raw })
+        assertEquals("chips", sort.viewedAt(Place.Block)?.id?.raw)
+    }
+
+    @Test
+    fun aSetOfRecordsIsATableEditedAsASet() {
+        val racers = RenderContext(SetSerializer(FieldsTestRacer.serializer()))
+        assertSame<Any?>(Table, racers.viewedAt(Place.Block))
+        assertSame<Any?>(SetCards, module.editRenderer(racers))
+        assertSame<Any?>(SetCards, RenderContext(SetSerializer(String.serializer())).viewedAt(Place.Block))
     }
 
     @Test

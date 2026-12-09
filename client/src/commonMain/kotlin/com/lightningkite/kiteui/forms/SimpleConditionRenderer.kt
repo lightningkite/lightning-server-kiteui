@@ -48,7 +48,7 @@ internal object SimpleFilter : EditRenderer<Condition<Any?>> {
     override val id = RendererId("simple-filter")
     override val name = "Simple"
     override val intent = "Filters a record a field at a time, each row a field, a comparison and a value."
-    override fun width(context: RenderContext<Condition<Any?>>): Dimension = 20.rem
+    override fun width(context: RenderContext<Condition<Any?>>, module: FormModule): Dimension = 20.rem
 
     override fun fits(context: RenderContext<Condition<Any?>>, module: FormModule): Boolean {
         val type = (context.serializer as? ConditionSerializer<*>)?.inner ?: return false

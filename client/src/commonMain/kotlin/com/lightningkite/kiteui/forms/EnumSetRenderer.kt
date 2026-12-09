@@ -21,7 +21,7 @@ internal object EnumCheckboxes : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("checkboxes")
     override val name = "Checkboxes"
     override val intent = "Ticks any number of the options."
-    override fun width(context: RenderContext<Any?>): Dimension = 15.rem
+    override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 15.rem
     override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean = !context.serializer.descriptor.isNullable
 
     @Suppress("UNCHECKED_CAST")

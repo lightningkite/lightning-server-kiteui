@@ -30,7 +30,7 @@ internal object ModificationFillIn : ViewRenderer<Modification<Any?>>, EditRende
     override val id = RendererId("fill-in-the-blank")
     override val name = "Fill in the blank"
     override val intent = "Builds a change a part at a time: what to do, then the value to do it with."
-    override fun width(context: RenderContext<Modification<Any?>>): Dimension = 20.rem
+    override fun width(context: RenderContext<Modification<Any?>>, module: FormModule): Dimension = 20.rem
     override fun fits(context: RenderContext<Modification<Any?>>, module: FormModule): Boolean = context.serializer is ModificationSerializer<*>
 
     private val wording: Map<String, String> = mapOf(

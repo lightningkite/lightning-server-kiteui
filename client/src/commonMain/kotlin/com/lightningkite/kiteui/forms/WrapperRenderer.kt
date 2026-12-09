@@ -2,6 +2,7 @@
 
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.kiteui.models.Dimension
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
@@ -23,6 +24,7 @@ internal object Wrapped : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val intent = "Shows and edits the value it wraps, as that value's own renderer does."
 
     override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean = context.serializer is WrappingSerializer<*, *>
+    override fun width(context: RenderContext<Any?>, module: FormModule): Dimension? = module.width(inner(context).second)
 
     @Suppress("UNCHECKED_CAST")
     private fun inner(context: RenderContext<Any?>): Pair<WrappingSerializer<Any?, Any?>, RenderContext<Any?>> {

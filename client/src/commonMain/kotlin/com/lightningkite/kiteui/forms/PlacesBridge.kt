@@ -24,7 +24,7 @@ internal data class PlacesBridge<T>(val viewer: ViewRenderer<T>, val editor: Edi
     override val name: String get() = editor.name
 
     override fun columnWidth(context: RenderContext<T>, module: FormModule): Double? =
-        (editor.width(context) ?: viewer.width(context))?.let { it.px / 1.rem.px }
+        (editor.width(context, module) ?: viewer.width(context, module))?.let { it.px / 1.rem.px }
 
     override fun form(context: RenderContext<T>, value: MutableReactive<T>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
         val writer = this

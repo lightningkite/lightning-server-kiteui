@@ -57,7 +57,7 @@ public interface Renderer<T> {
     /** Draws its own label, like a checkbox or an "Add…" section, so the parent adds none. */
     public val drawsLabel: Boolean get() = false
     /** The width this wants when packed into a table column or a row of fields. Used only to arrange, never to pick a renderer. */
-    public fun width(context: RenderContext<T>): Dimension? = null
+    public fun width(context: RenderContext<T>, module: FormModule): Dimension? = null
     public fun fits(context: RenderContext<T>, module: FormModule): Boolean = true
 }
 

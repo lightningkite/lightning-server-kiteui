@@ -32,7 +32,7 @@ internal object Csv : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val name = "CSV"
     override val intent = "Shows and types the records as comma-separated text."
     override val developer = true
-    override fun width(context: RenderContext<Any?>): Dimension = 15.rem
+    override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 15.rem
     override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean {
         val element = context.serializer.listElement() ?: return false
         return !context.serializer.descriptor.isNullable && element.descriptor.kind == StructureKind.CLASS && !element.fields.isNullOrEmpty()

@@ -43,7 +43,7 @@ internal object Dropdown : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("dropdown")
     override val name = "Dropdown"
     override val intent = "Shows the option's name and picks one from a list."
-    override fun width(context: RenderContext<Any?>): Dimension = 15.rem
+    override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 15.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {

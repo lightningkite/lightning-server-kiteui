@@ -32,7 +32,7 @@ internal object EntryCount : ViewRenderer<Any?> {
     override val id = RendererId("count")
     override val name = "Count"
     override val intent = "Shows how many entries there are."
-    override fun width(context: RenderContext<Any?>): Dimension = 10.rem
+    override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 10.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
@@ -46,7 +46,7 @@ internal object MapEntries : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val name = "Key-value pairs"
     override val intent = "Shows each key beside its value, and adds and removes entries."
     override val drawsLabel = true
-    override fun width(context: RenderContext<Any?>): Dimension = 10.rem
+    override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 10.rem
     override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean = !context.serializer.descriptor.isNullable
 
     @Suppress("UNCHECKED_CAST")

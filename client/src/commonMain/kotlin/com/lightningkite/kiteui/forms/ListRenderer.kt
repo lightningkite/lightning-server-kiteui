@@ -24,11 +24,14 @@ import com.lightningkite.reactive.extensions.flatten
 import com.lightningkite.reactive.lensing.lens
 import com.lightningkite.reactive.lensing.lensByElementAssumingSetNeverManipulates
 import com.lightningkite.reactive.lensing.validation.MutableValidated
+import com.lightningkite.services.data.serialNameFQN
+import com.lightningkite.services.database.SortPartSerializer
 import com.lightningkite.services.database.default
 import com.lightningkite.services.database.listElement
 import kotlinx.coroutines.launch
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.NothingSerializer
 import kotlinx.serialization.descriptors.StructureKind
 
 /** A list or set as how many items it holds. */
@@ -36,7 +39,7 @@ internal object ItemCount : ViewRenderer<Any?> {
     override val id = RendererId("count")
     override val name = "Count"
     override val intent = "Shows how many items there are."
-    override fun width(context: RenderContext<Any?>): Dimension = 10.rem
+    override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 10.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
@@ -54,7 +57,7 @@ internal object ListCards : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val name = "List"
     override val intent = "Shows each item in turn, and adds, removes and reorders them."
     override val drawsLabel = true
-    override fun width(context: RenderContext<Any?>): Dimension = 10.rem
+    override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 10.rem
     // A set is edited as a set; see SetCards.
     override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean =
         !context.serializer.descriptor.isNullable && !context.serializer.descriptor.isSet
@@ -137,12 +140,14 @@ internal object ListCards : ViewRenderer<Any?>, EditRenderer<Any?> {
 internal fun FormModule.registerCollections() {
     val list = kind(StructureKind.LIST)
     register(list, Place.Line, ItemCount)
-    // Before the vertical list, so it is offered beside it but is the default only where asked for.
+    // Before the vertical list, so it is offered beside it but is the default only for sort parts.
     register(list, Place.Block, HorizontalChips)
     register(list, HorizontalChips)
     register(list, Place.Block, ListCards)
     register(list, ListCards)
-    // No annotation class exists for @HorizontalLayout, only its name, so it is matched by name.
-    register(annotated(Annotations.HorizontalLayout, list), Place.Block, HorizontalChips)
-    register(annotated(Annotations.HorizontalLayout, list), HorizontalChips)
+    val sortParts = shape("sort parts") {
+        it.kind == StructureKind.LIST && it.getElementDescriptor(0).serialNameFQN() == SortPartSerializer(NothingSerializer()).descriptor.serialNameFQN()
+    }
+    register(sortParts, Place.Block, HorizontalChips)
+    register(sortParts, HorizontalChips)
 }

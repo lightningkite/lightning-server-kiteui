@@ -34,7 +34,7 @@ internal object HorizontalChips : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val name = "Side by side"
     override val intent = "Shows the items side by side as chips, each edited in a dialog."
     override val drawsLabel = true
-    override fun width(context: RenderContext<Any?>): Dimension = 15.rem
+    override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 15.rem
     override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean =
         !context.serializer.descriptor.isNullable && !context.serializer.descriptor.isSet
 

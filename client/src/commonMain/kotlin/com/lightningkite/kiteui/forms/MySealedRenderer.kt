@@ -27,7 +27,7 @@ internal object MySealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("options")
     override val name = "Options"
     override val intent = "Picks which kind it is from a list, then shows or edits that kind's fields."
-    override fun width(context: RenderContext<Any?>): Dimension = 20.rem
+    override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 20.rem
     override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean = context.serializer is MySealedClassSerializerInterface<*>
 
     @Suppress("UNCHECKED_CAST")
