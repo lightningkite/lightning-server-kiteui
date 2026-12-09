@@ -2,6 +2,41 @@
 
 ## Unreleased
 
+### Forms: renderer places (breaking)
+
+A renderer now says where it draws. See "Form Generation System" in `.claude/CLAUDE.md`.
+
+Removed, with what replaces each:
+
+- `Renderer` with `view`/`form`/`cellView`/`cellForm`/`labeledForm`/`labeledView`/`columnWidth`/`priority` →
+  `ViewRenderer<T>` (`view` at one `Place`, `empty`, `exportTexts`) and `EditRenderer<T>` (`edit`), both `Renderer<T>`
+  (`id`, `name`, `intent`, `alternative`, `developer`, `drawsLabel`, `width`, `fits`).
+- `Selector` and `priority` → `TypeMatch` builders, most specific first: `field`, `annotated`, `exactly`, `shape`,
+  `kind`, `anything`; among equals the later registration wins.
+- `register(selector, renderer)` → `register(match, place, viewRenderer, within?)` and `register(match, editRenderer, within?)`.
+- `FormModule.select`, `selectAll`, `selectionKey`, `rendererSelections`, `enableRendererSwitching` → `options`,
+  `editOptions`, `remembered` (choices by `ChoiceKey`, persisted by the app) and `offerDeveloperRenderers`.
+- `labeledFormWithSwitcher`/`labeledViewWithSwitcher`, `subrendererSelector` and the `labeledForm`/`labeledView`/
+  `cellForm`/`cellView` helpers → `field`/`fields` and the new `rendererMenu(context, options)`.
+- Cell views → views registered at `Place.Line`; in-cell editing is gone.
+- `extraWidth`/`columnWidth` → `Renderer.width(context, module)`.
+- `Renderer.exportTexts` → `ViewRenderer.exportTexts`, taken from the renderer chosen at `Line`;
+  `FormModule.exportTexts(context, values)` is public.
+- `ColumnInfo(path, module)`, `ColumnInfo(path, renderer)`, `renderer()` and `columnWidth()` →
+  `ColumnInfo(path, rendererSelected: RendererId?)`; a saved view's old renderer name is ignored.
+- The nullable view renderers → `ViewRenderer.empty`; a view for `T` draws a `T?`.
+- `DataClassRenderer`/`TableRenderer` as special cases → registrations for `kind(CLASS)` and `kind(LIST)`.
+
+Added: `Place`, `RendererId`, `ChoiceKey` (both serializable), `Enclosure`, `RenderContext.place`/`enclosing`/`route`/
+`label`/`description`, `FormModule.chosen(context)` and `rendererMenu(context, options)`: a small menu naming the current
+choice, shown for a collection or card with two or more options, and for a single value only with
+`offerDeveloperRenderers`; labelled fields and table column headers carry it. Sections offer the list of cards beside
+the table, and CSV to developers.
+
+Admin: "Show View Type Switcher" is now "Developer Views" (`AdminSettings.developerRenderers`); choices persist in
+`AdminSettings.rendererChoices`. The list page offers its collection's options beside Sort, a record's heading is its
+`Title` view and its reading its `Detail` view, and each related-records section offers its options.
+
 ### Forms
 
 - **Added `field(on, path, label)` and `fields(on, paths)`**, context functions on `FormModule` for arranging a form by hand: `with(module) { field(racer, Racer.name); fields(racer, defaultFields(Racer.serializer()) - setOf(Racer.name)) }`. Passing a `MutableValidated<T>` renders editors, a `Reactive<T>` views; a field that annotations hide renders nothing. Paths may be nested (`Racer.address.notNull.city`).

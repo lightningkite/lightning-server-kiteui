@@ -62,22 +62,54 @@ Three main modules:
 
 ## Architecture
 
-### Form Generation System (Renderer Pattern)
+### Form Generation System (Renderer Places)
 
-The core of the library is a pluggable **form rendering system** in `client/.../kiteui/forms/`, controlled by `FormModule`:
+The core of the library is a pluggable **form rendering system** in `client/.../kiteui/forms/`, controlled by
+`FormModule` (the core types are in `Places.kt`; `defaults()` registers the built-ins).
 
-- **`Renderer<T>`**: `form`/`view`/`cellForm`/`cellView` for one kind of value. `FormModule.register(Selector, renderer)` adds one; the highest `priority` among matching selectors wins. `defaults()` registers the built-ins (primitives, dates, collections, enums, sealed types, nested data classes, foreign keys, files, ...).
-- **`RenderContext`**: the serializer, the field's annotations, and `location` (the record and path being edited, null for a standalone value).
+- **Places** (`Place`): where a value is drawn. `Line` (a cell, a chip), `Block` (a value in full), `Title`, `Card`,
+  `Detail` (a record as a page), `Section` (a collection inside a page), `Page` (a collection filling a page). A place
+  with nothing registered falls back (`Title`/`Card` → `Line`, `Detail` → `Block`, `Page` → `Section`).
+- **Two interfaces**: a `ViewRenderer<T>` draws at one place (`view`, plus `empty` for an absent value and
+  `exportTexts` for spreadsheets); an `EditRenderer<T>` edits (`edit`), wherever. Both are `Renderer<T>`: a stable `id`,
+  a `name` and one-sentence `intent` for the switcher, `alternative`/`developer` (offered, never the default),
+  `drawsLabel`, `width` (arranges columns and rows, never picks) and `fits`. A view for `T` draws a `T?` too (the
+  module draws "Not set", or "—" in a line); an editor for `T?` is registered for `T?` itself.
+- **Matches**, most specific first, which is also their priority: `field(Model.path)`, `annotated(Annotation::class,
+  match)`, `exactly(serializer)`, `shape(name) { descriptor -> … }`, `kind(StructureKind.LIST, …)`, `anything`. Among
+  equals the later registration wins, so an app's beats the library's; `within = Enclosure(place, rendererId)` limits a
+  registration to drawings inside that enclosure and outranks unscoped ones.
+- **Registering**: `register(match, place, viewRenderer)` and `register(match, editRenderer)`. A new type usually needs
+  a view at `Line` (which every other place falls back to) and an editor. From `SpecialTypeRenderers.kt`:
+  ```kotlin
+  register(exactly(Cents.serializer()), Place.Line, Dollars)   // Dollars: ViewRenderer<Cents>, EditRenderer<Cents>
+  register(exactly(Cents.serializer()), Dollars)
+  ```
+- **Overriding one place or one field**: register only there. The admin draws every record's page without its `_id`
+  by registering at `Detail` alone (`credentials.kt`, `RecordPage` in `DetailAdminScreen.kt`):
+  `register(kind(StructureKind.CLASS), Place.Detail, RecordPage)`. One field of one model, from `PlacesSelectionTest`:
+  `register(field(PlacesTask.notes), Place.Line, TestView("field"))`.
+- **Drawing**: `module.view(context, value)()` and `module.form(context, validated)()` draw with the renderer chosen
+  for `context.place`; `RenderContext` carries the serializer, the field's annotations, `location` (the record and path
+  being edited), `place`, `enclosing`, `route`, and the `label` a `drawsLabel` renderer draws itself.
+- **Options and choices**: `options(context)` / `editOptions(context)` list the default, other renderers of the same
+  match level and the library's less specific defaults, alternatives, then developer ones when
+  `offerDeveloperRenderers` is on. A choice is kept in `remembered` (a `MutableReactive<Map<ChoiceKey, RendererId>>`
+  the app persists, keyed by place and model and field, or route for a collection), and ignored once no longer
+  offered. `rendererMenu(context, options)` is the switcher: a small menu naming the current choice, each option by
+  name and intent. It shows for a collection or card with two or more options, and for a single value only with
+  `offerDeveloperRenderers`; labelled fields and table column headers carry it themselves. `chosen(context)` says
+  reactively which view is chosen, for a page that draws one option itself (the admin's linked table).
 - **Fields** (`fields.kt`): `field(on, path, label)` renders one field of a record, `fields(on, paths)` several with `@Group` members sharing a row. They are context functions on `FormModule` (`with(module) { ... }`). Pass a `MutableValidated<T>` (`Draft(ref).validated()`) to edit, a `Reactive<T>` to view. Paths may be nested (`Model.address.notNull.city`).
 - **Visibility**: `FormModule.visibility(record, path)` says whether a field is hidden, read-only or editable: `visibilitySettings` over the annotations on every field the path passes through and, for a record held in a `Draft`, the type's permissions (`TypeInfo.permissions`); a saved record's `_id` is read-only unless `savedIdsEditable`. Fields are read-only while permissions load and when they can't be loaded (never more permissive than loading); `fields` then says so once. Each type's permissions are requested once per module and shared with its `copy()`s. Rules are judged on the record as the server sent it, already masked. `defaultFields(serializer)` is the fields annotations don't hide, ordered by `fieldOrder` (importance or declaration).
 - **Validation**: each edited field reports issues on its own `MutableValidated` node: `FormModule.validators` (annotation rules), the permissions' `limitedTo`, and text an editor can't read. They show under the field once KiteUI's `context.submitAttempted` is `true`. A screen sets `context.submitAttempted = Signal(false)` at its top; on Save it sets it to `true` and sends nothing while `record.issues()` isn't empty. A plain `MutableReactive` shows no issues.
-- **`DataClassRenderer`** renders a data class as its `defaultFields`, so `form(module, serializer, value)` gives the whole generated form.
+- **Records** (`DataClassRenderer.kt`): a data class is its title fields at `Line` and its `defaultFields` ("Fields") at `Block` and as its editor, so `form(module, serializer, value)` gives the whole generated form. A list of records is a table at `Block` and `Section`, with the list of cards offered beside it.
 - **Types**: `FormModule.types = listOf(TypeInfo(...), ...)` is the one registry of model types; `module.typeInfo(serialName)` looks one up. Foreign keys, permissions and reverse relations all read it.
 - **Tables**: `renderTable` and `ColumnInfo.tableColumn` sit on KiteUI's `@ExperimentalKiteUi` `tableWindowed`, so they are experimental too; opt in with `@OptIn(ExperimentalKiteUi::class)` on the function that uses them.
 - **Reverse relations** (`ReverseRelation.kt`): `module.reverseRelations(typeName)` finds every field, on the types in `FormModule.types`, that references `typeName` (field or typed-ID `@References`, nullable, or list/set elements), named by `@Reverse` or derived; `relation.condition(id)` matches the records pointing at `id`. Set `types` alongside `typeInfo`.
 - **Status chips** (`StatusChips.kt`): `statusChips(on, serializer)` shows a chip per `@Status` field with something to say (an enum's value; Upcoming / Active / Past for a date range; the field's name for a true Boolean or a set nullable, without a trailing "At" for a timestamp); table cells of `@Status` columns show the same chip.
-- **Absent values**: a nullable data class edits as "Add …" / a section with "Remove" (`OptionalSectionRenderer`; `NullableRenderer`'s checkbox is the alternative). Add/Remove assign the whole value, which every rule below the field applies to, so they are offered only when `ModelPermissions.mayAssign` (beside `fieldVisibility`, built on `allowed(Modification)`) says the server would accept it; the fields inside keep their own rules. Read-only labeled values that are null or empty read "Not set", in `labeledViewWithSwitcher`, so renderers needn't handle it.
-- **Export** (`Renderer.exportTexts`, `exportCsv(module, items, columns)` in `TableRenderer.kt`): each renderer says how a whole column of values reads in a spreadsheet (titles for references, display names, ISO dates), in one call per column so a reference column costs one query (`ForeignKeyRenderer` fetches all its IDs through `cache().uncached`, 500 per request, and titles them with `titleOf`). `exportCsv` uses each column's chosen renderer, never passes it a value the row's permissions hide (that cell is empty), and prefixes `'` to a non-number cell starting with `= + - @`, tab or CR (formula injection). A new renderer whose `toString()` isn't what a person would type should override `exportTexts`; one wrapping another renderer must hand it the whole column in one call, never one call per value.
+- **Absent values**: a nullable data class edits as "Add …" / a section with "Remove" (`OptionalSectionRenderer`; `NullableRenderer`'s checkbox is the alternative). Add/Remove assign the whole value, which every rule below the field applies to, so they are offered only when `ModelPermissions.mayAssign` (beside `fieldVisibility`, built on `allowed(Modification)`) says the server would accept it; the fields inside keep their own rules. Read-only labeled values that are null or empty read "Not set" (in `fields.kt`), so renderers needn't handle it.
+- **Export** (`ViewRenderer.exportTexts`, taken from the renderer chosen at `Line`; `exportCsv(module, items, columns)` in `TableRenderer.kt`): each renderer says how a whole column of values reads in a spreadsheet (titles for references, display names, ISO dates), in one call per column so a reference column costs one query (`ForeignKeyRenderer` fetches all its IDs through `cache().uncached`, 500 per request, and titles them with `titleOf`). `exportCsv` uses each column's chosen renderer, never passes it a value the row's permissions hide (that cell is empty), and prefixes `'` to a non-number cell starting with `= + - @`, tab or CR (formula injection). A new renderer whose `toString()` isn't what a person would type should override `exportTexts`; one wrapping another renderer must hand it the whole column in one call, never one call per value.
 - **Editors that can't always build a value** (dates, IDs, `OngoingLocalDateRange` with its end before its start) edit a buffer through `lensWithBuffer` and report an issue rather than writing or throwing.
 
 ### ModelCache - Live Data Management
