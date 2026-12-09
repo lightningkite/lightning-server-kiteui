@@ -4,12 +4,17 @@ package com.lightningkite.kiteui.forms
 
 import com.lightningkite.services.database.optics.*
 import com.lightningkite.kiteui.components.CodeBlockSemantic
+import com.lightningkite.kiteui.models.Dimension
+import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.themed
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.Signal
+import com.lightningkite.reactive.context.invoke
+import com.lightningkite.reactive.lensing.lens
+import com.lightningkite.reactive.lensing.validation.MutableValidated
 import com.lightningkite.services.database.optics.Field
 import com.lightningkite.services.database.optics.fields
 import com.lightningkite.services.database.listElement
@@ -19,77 +24,57 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.StructureKind
 
 /**
- * Renderer for List<DataClass> as CSV text.
- *
- * Each row is a data class instance, columns are fields.
- * Supports editing via CSV text input.
+ * A list of records as CSV text, for copying in and out.  For developers: its parser reads only text, numbers and
+ * yes/no, and puts any other column's text into the field as it is, so an ID, a date or an enum would be corrupted.
  */
-public object CsvRenderer : LegacyRenderer<List<Any?>> {
-    override val name: String = "CSV"
-
-    override fun priority(context: RenderContext<List<Any?>>, module: FormModule): Float {
-        // Only match lists of data classes (objects with properties)
-        if (context.serializer.descriptor.kind != StructureKind.LIST) return -1f
-        val elementSerializer = context.serializer.listElement() ?: return -1f
-        if (elementSerializer.descriptor.kind != StructureKind.CLASS) return -1f
-        if (elementSerializer.fields.isNullOrEmpty()) return -1f
-
-        // Low priority - should be selected via switcher
-        return 0.2f
+internal object Csv : ViewRenderer<Any?>, EditRenderer<Any?> {
+    override val id = RendererId("csv")
+    override val name = "CSV"
+    override val intent = "Shows and types the records as comma-separated text."
+    override val developer = true
+    override fun width(context: RenderContext<Any?>): Dimension = 15.rem
+    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean {
+        val element = context.serializer.listElement() ?: return false
+        return !context.serializer.descriptor.isNullable && element.descriptor.kind == StructureKind.CLASS && !element.fields.isNullOrEmpty()
     }
 
     @Suppress("UNCHECKED_CAST")
-    override fun form(context: RenderContext<List<Any?>>, value: MutableReactive<List<Any?>>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
-        val elementSerializer = context.serializer.listElement() as? KSerializer<Any?> ?: return { text("Not a valid list") }
-        val properties = elementSerializer.fields?.toList() ?: return { text("Not a data class") }
-
-        return {
-            val errorMessage = Signal<String?>(null)
-
-            col {
-                themed(CodeBlockSemantic).textArea {
-                    content bind value.lens(
-                        get = { list -> toCsv(list, properties) },
-                        modify = { original, csv ->
-                            try {
-                                errorMessage.value = null
-                                fromCsv(csv, properties, elementSerializer)
-                            } catch (e: Exception) {
-                                errorMessage.value = "CSV parse error: ${e.message}"
-                                original
-                            }
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Any?>, value: MutableValidated<Any?>) {
+        val elementSerializer = context.serializer.listElement() as KSerializer<Any?>
+        val properties = elementSerializer.fields!!.toList()
+        val errorMessage = Signal<String?>(null)
+        col {
+            themed(CodeBlockSemantic).textArea {
+                content bind (value as MutableReactive<List<Any?>>).lens(
+                    get = { list -> toCsv(list, properties) },
+                    modify = { original, csv ->
+                        try {
+                            errorMessage.value = null
+                            fromCsv(csv, properties, elementSerializer)
+                        } catch (e: Exception) {
+                            errorMessage.value = "CSV parse error: ${e.message}"
+                            original
                         }
-                    )
-                }
-                text {
-                    ::shown { errorMessage() != null }
-                    ::content { errorMessage() ?: "" }
-                }
+                    }
+                )
+            }
+            text {
+                ::shown { errorMessage() != null }
+                ::content { errorMessage() ?: "" }
             }
         }
     }
 
     @Suppress("UNCHECKED_CAST")
-    override fun view(context: RenderContext<List<Any?>>, value: Reactive<List<Any?>>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
-        val elementSerializer = context.serializer.listElement() as? KSerializer<Any?> ?: return { text("Not a valid list") }
-        val properties = elementSerializer.fields?.toList() ?: return { text("Not a data class") }
-
-        return {
-            themed(CodeBlockSemantic).text {
-                wraps = true
-                ::content { toCsv(value(), properties) }
-            }
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
+        val properties = context.serializer.listElement()!!.fields!!.toList()
+        themed(CodeBlockSemantic).text {
+            wraps = true
+            ::content { toCsv(value() as List<Any?>, properties) }
         }
     }
-
-    override fun cellView(context: RenderContext<List<Any?>>, value: Reactive<List<Any?>>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { "${value().size} rows" } }
-    }
-
-    override fun columnWidth(context: RenderContext<List<Any?>>, module: FormModule): Double = 15.0
-
-    override suspend fun exportTexts(context: RenderContext<List<Any?>>, values: List<List<Any?>>, module: FormModule): List<String> =
-        context.exportElements(values, module)
 
     // ===== CSV Helpers =====
 
@@ -212,6 +197,7 @@ public object CsvRenderer : LegacyRenderer<List<Any?>> {
     }
 }
 
-public fun FormModule.registerCsv() {
-    register(Selector(kind = StructureKind.LIST), CsvRenderer)
+internal fun FormModule.registerCsv() {
+    register(kind(StructureKind.LIST), Place.Block, Csv)
+    register(kind(StructureKind.LIST), Csv)
 }

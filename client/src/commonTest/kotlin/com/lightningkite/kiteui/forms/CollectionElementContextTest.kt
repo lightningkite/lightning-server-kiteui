@@ -39,7 +39,7 @@ class CollectionElementContextTest {
     fun isOneOfOnAReferenceIsASetOfReferencePickers() {
         // The simple filter's "is one of" puts the field's annotations on a Set of its type.
         val set = RenderContext(SetSerializer(Uuid.serializer()) as KSerializer<Any?>, RefTestTeam.captain.serializableAnnotations)
-        assertEquals<LegacyRenderer<*>>(SetRenderer, module.select(set))
+        assertEquals(SetCards.id, module.editRenderer(set)?.id)
         assertEquals(Reference.id, module.editRenderer(set.elementContext(uuid))?.id)
     }
 

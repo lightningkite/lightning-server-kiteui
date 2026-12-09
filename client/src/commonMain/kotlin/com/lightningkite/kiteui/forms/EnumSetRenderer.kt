@@ -2,125 +2,68 @@
 
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.kiteui.models.Dimension
+import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.direct.*
+import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
-import com.lightningkite.services.database.SerializableAnnotationValue
-import com.lightningkite.services.database.VirtualEnumValue
-import com.lightningkite.services.database.getElementSerializableAnnotations
+import com.lightningkite.reactive.lensing.lens
+import com.lightningkite.reactive.lensing.validation.MutableValidated
 import com.lightningkite.services.database.listElement
-import com.lightningkite.services.data.titleCase
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.SerialKind
-import kotlinx.serialization.descriptors.StructureKind
 
-/**
- * Renderer for Set<EnumType> as a list of checkboxes.
- *
- * Each enum value is shown as a checkbox. Checked items are in the set.
- * Higher priority than SetRenderer for enum sets.
- *
- * Uses same display name logic as EnumRenderer:
- * 1. @DisplayName annotation if present
- * 2. VirtualEnumValue name if present
- * 3. Title-cased enum name as fallback
- */
-public object EnumSetRenderer : LegacyRenderer<Set<Any?>> {
-    override val name: String = "Checkboxes"
+/** A set of enum values as one checkbox per option, read as the chosen options' names. */
+internal object EnumCheckboxes : ViewRenderer<Any?>, EditRenderer<Any?> {
+    override val id = RendererId("checkboxes")
+    override val name = "Checkboxes"
+    override val intent = "Ticks any number of the options."
+    override fun width(context: RenderContext<Any?>): Dimension = 15.rem
+    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean = !context.serializer.descriptor.isNullable
 
-    override fun priority(context: RenderContext<Set<Any?>>, module: FormModule): Float {
-        val descriptor = context.serializer.descriptor
-        // Must be a Set
-        if (descriptor.kind != StructureKind.LIST || !descriptor.serialName.contains("Set")) return -1f
-
-        // Inner element must be an enum
-        val elementSerializer = context.serializer.listElement() ?: return -1f
-        if (elementSerializer.descriptor.kind != SerialKind.ENUM) return -1f
-
-        // Higher priority than SetRenderer (0.85f)
-        return 0.95f
+    @Suppress("UNCHECKED_CAST")
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
+        val element = context.serializer.listElement()!!
+        text {
+            ::content {
+                val set = value() as Set<Any>
+                if (set.isEmpty()) "None" else set.joinToString(", ") { enumDisplayName(element, it) }
+            }
+        }
     }
 
     @Suppress("UNCHECKED_CAST")
-    override fun form(context: RenderContext<Set<Any?>>, value: MutableReactive<Set<Any?>>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
-        val elementSerializer = context.serializer.listElement() as KSerializer<Any?>
-        val enumValues = elementSerializer.enumValues()
+    override suspend fun exportTexts(context: RenderContext<Any?>, values: List<Any?>, module: FormModule): List<String> =
+        context.exportElements(values as List<Collection<Any?>>, module)
 
-        return {
-            col {
-                for (enumValue in enumValues) {
-                    row {
-                        checkbox {
-                            checked bind value.lens(
-                                get = { enumValue in it },
-                                modify = { original, checked ->
-                                    if (checked) original + enumValue else original - enumValue
-                                }
-                            )
-                        }
-                        text(toDisplayName(enumValue, elementSerializer))
+    @Suppress("UNCHECKED_CAST")
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Any?>, value: MutableValidated<Any?>) {
+        val element = context.serializer.listElement() as KSerializer<Any?>
+        val set = value as MutableReactive<Set<Any?>>
+        col {
+            for (option in element.enumValues()) {
+                row {
+                    checkbox {
+                        checked bind set.lens(
+                            get = { option in it },
+                            modify = { original, checked -> if (checked) original + option else original - option },
+                        )
                     }
+                    text(enumDisplayName(element, option!!))
                 }
             }
         }
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    override fun view(context: RenderContext<Set<Any?>>, value: Reactive<Set<Any?>>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
-        val elementSerializer = context.serializer.listElement() as KSerializer<Any?>
-
-        return {
-            text {
-                ::content {
-                    val set = value()
-                    if (set.isEmpty()) "None"
-                    else set.joinToString(", ") { toDisplayName(it, elementSerializer) }
-                }
-            }
-        }
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    override fun cellView(context: RenderContext<Set<Any?>>, value: Reactive<Set<Any?>>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
-        val elementSerializer = context.serializer.listElement() as KSerializer<Any?>
-
-        return {
-            text {
-                ::content {
-                    val set = value()
-                    if (set.isEmpty()) "None"
-                    else set.joinToString(", ") { toDisplayName(it, elementSerializer) }
-                }
-            }
-        }
-    }
-
-    override fun columnWidth(context: RenderContext<Set<Any?>>, module: FormModule): Double = 15.0
-
-    override suspend fun exportTexts(context: RenderContext<Set<Any?>>, values: List<Set<Any?>>, module: FormModule): List<String> =
-        context.exportElements(values, module)
-
-    private fun toDisplayName(value: Any?, serializer: KSerializer<*>): String {
-        return if (value == null) "N/A"
-        else (value as? VirtualEnumValue)?.let {
-            it.enum.options[it.index].let { option ->
-                option.annotations.find { it.fqn == Annotations.DisplayName }?.values?.get("text")
-                    ?.let { it as? SerializableAnnotationValue.StringValue }?.value
-                    ?: option.name.titleCase()
-            }
-        }
-        ?: (value as? Enum<*>)?.let {
-            serializer.getElementSerializableAnnotations(it.ordinal)
-                .find { it.fqn == Annotations.DisplayName }?.values?.get("text")
-                ?.let { it as? SerializableAnnotationValue.StringValue }?.value
-                ?: it.name.titleCase()
-        }
-        ?: value.toString().titleCase()
     }
 }
 
-public fun FormModule.registerEnumSet() {
-    register(Selector(kind = StructureKind.LIST), EnumSetRenderer)
+internal fun FormModule.registerEnumSet() {
+    val enumSet = shape("enum set") { it.isSet && it.getElementDescriptor(0).kind == SerialKind.ENUM }
+    register(enumSet, Place.Line, EnumCheckboxes)
+    register(enumSet, Place.Block, EnumCheckboxes)
+    register(enumSet, EnumCheckboxes)
 }

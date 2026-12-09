@@ -18,6 +18,8 @@ import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.context.reactive
 import com.lightningkite.reactive.core.*
 import com.lightningkite.optics.lens
+import com.lightningkite.reactive.lensing.lens
+import com.lightningkite.reactive.lensing.validation.MutableValidated
 import com.lightningkite.kiteui.navigation.DefaultJson
 import com.lightningkite.kiteui.views.l2.dialog
 import com.lightningkite.lightningserver.admin.walkDataClassPathsLimitedRecursion
@@ -35,50 +37,28 @@ import kotlinx.serialization.Transient
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.descriptors.StructureKind
 
-/**
- * Renderer for List<T> as a table with columns.
- *
- * Only matches when inner element is a data class (has fields).
- * Primitive collections like List<String> will use the default ListRenderer.
- *
- * Features:
- * - Dynamic column selection
- * - Header row with column names
- * - RecyclerView for efficient rendering
- * - LimitReadable support for pagination
- * - Optional row click actions or navigation
- */
-public object TableRenderer : LegacyRenderer<List<Any?>> {
-    override val name: String = "Table"
-
-    override fun priority(context: RenderContext<List<Any?>>, module: FormModule): Float {
-        // Only match lists where inner type has fields
-        if (context.serializer.descriptor.kind != StructureKind.LIST) return -1f
-
-        val innerSerializer = context.serializer.listElement() ?: return -1f
-        val properties = innerSerializer.fields ?: return -1f
-
-        // Higher priority than ListRenderer (0.8f) for data classes - tables are better for structured data
-        return 0.9f
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    override fun form(context: RenderContext<List<Any?>>, value: MutableReactive<List<Any?>>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
-        // For now, table form just delegates to ListRenderer form
-        // TODO: Implement editable table with inline editing
-        return ListRenderer.form(context, value, module)
-    }
+/** A list of records as a table, a column per field. */
+internal object Table : ViewRenderer<Any?> {
+    override val id = RendererId("table")
+    override val name = "Table"
+    override val intent = "Shows the records as rows of a table, a column per field."
+    override val drawsLabel = true
+    override fun width(context: RenderContext<Any?>): Dimension = 10.rem
+    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean =
+        !context.serializer.descriptor.isNullable && context.serializer.listElement()?.fields != null
 
     @Suppress("UNCHECKED_CAST")
     @OptIn(ExperimentalKiteUi::class)
-    override fun view(context: RenderContext<List<Any?>>, value: Reactive<List<Any?>>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit {
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
         val innerSerializer = context.serializer.listElement() as KSerializer<Any?>
-        return {
+        col {
+            sectionHeading(context)
             frame {
                 sizeConstraints(height = 30.rem).renderTable(
                     module = module,
                     innerSerializer = innerSerializer,
-                    items = Constant(value),
+                    items = Constant(value.lens { (it as Collection<Any?>).toList() }),
                     columns = Signal(innerSerializer.defaultColumns().map { ColumnInfo(it, module) }),
                     linkTo = null,
                     action = null
@@ -87,50 +67,9 @@ public object TableRenderer : LegacyRenderer<List<Any?>> {
         }
     }
 
-    override fun cellView(context: RenderContext<List<Any?>>, value: Reactive<List<Any?>>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { "${value().size} items" } }
-    }
-
-    override fun columnWidth(context: RenderContext<List<Any?>>, module: FormModule): Double = 10.0
-
-    override suspend fun exportTexts(context: RenderContext<List<Any?>>, values: List<List<Any?>>, module: FormModule): List<String> =
-        context.exportElements(values, module)
-
-    override fun labeledForm(
-        context: RenderContext<List<Any?>>,
-        value: MutableReactive<List<Any?>>,
-        module: FormModule,
-        label: String,
-        description: String?
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        col {
-            row {
-                h4(label)
-                description?.let { desc ->
-                    textPopover(desc).icon(Icon.info.copy(width = 1.rem, height = 1.rem), "Info")
-                }
-            }
-            form(context, value, module)()
-        }
-    }
-
-    override fun labeledView(
-        context: RenderContext<List<Any?>>,
-        value: Reactive<List<Any?>>,
-        module: FormModule,
-        label: String,
-        description: String?
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        col {
-            row {
-                h4(label)
-                description?.let { desc ->
-                    textPopover(desc).icon(Icon.info.copy(width = 1.rem, height = 1.rem), "Info")
-                }
-            }
-            view(context, value, module)()
-        }
-    }
+    @Suppress("UNCHECKED_CAST")
+    override suspend fun exportTexts(context: RenderContext<Any?>, values: List<Any?>, module: FormModule): List<String> =
+        context.exportElements(values as List<Collection<Any?>>, module)
 }
 
 /**
@@ -369,6 +308,7 @@ public fun <T> ElementWriter.CanAddTheme.renderTable(
     )
 }
 
-public fun FormModule.registerTable() {
-    register(Selector(kind = StructureKind.LIST), TableRenderer)
+// Pulled forward from step 8 so a list of records keeps its table beside the list editor; Section and Page come then.
+internal fun FormModule.registerTable() {
+    register(kind(StructureKind.LIST), Place.Block, Table)
 }

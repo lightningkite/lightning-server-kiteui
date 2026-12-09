@@ -56,6 +56,15 @@ internal inline fun ElementWriter.fieldWithoutBorder(label: String, description:
     }
 }
 
+/** The heading a section-like renderer, one that [Renderer.drawsLabel], draws over itself: [RenderContext.label], if any. */
+internal fun ElementWriter.sectionHeading(context: RenderContext<*>) {
+    val label = context.label ?: return
+    row {
+        h4(label)
+        context.description?.let { centered.textPopover(it).icon(Icon.info.resize(1.rem), "Info") }
+    }
+}
+
 public fun ElementWriter.CanAddTheme.subrendererSelector(
     selectedRenderer: MutableReactive<LegacyRenderer<Any?>>,
     elementRenderers: List<LegacyRenderer<Any?>>

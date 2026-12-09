@@ -1,12 +1,16 @@
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.services.database.Condition
+import com.lightningkite.services.database.SerializableAnnotation
 import com.lightningkite.services.database.SerializationRegistry
 import com.lightningkite.services.database.VirtualTypeReference
 import com.lightningkite.services.files.ServerFile
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.modules.EmptySerializersModule
 import kotlin.test.Test
@@ -110,5 +114,47 @@ class PlacesDefaultsTest {
             assertSame<Any?>(ConditionSentence, module.viewRenderer(onText.copy(place = place)))
         }
         assertEquals(listOf("sentence", "fill-in-the-blank"), module.options(onText).map { it.id.raw })
+    }
+
+    private fun <T> RenderContext<T>.viewedAt(place: Place) = module.viewRenderer(copy(place = place))
+
+    @Test
+    fun aListIsCountedInALineAndListedElsewhereWithChipsOffered() {
+        val tags = RenderContext(ListSerializer(String.serializer()))
+        assertSame<Any?>(ItemCount, tags.viewedAt(Place.Line))
+        assertSame<Any?>(ListCards, tags.viewedAt(Place.Block))
+        assertEquals(listOf("list", "chips"), module.editOptions(tags).map { it.id.raw })
+        val horizontal = tags.copy(fieldAnnotations = listOf(SerializableAnnotation(Annotations.HorizontalLayout, mapOf())))
+        assertEquals(listOf("chips", "list"), module.editOptions(horizontal).map { it.id.raw })
+        assertSame<Any?>(HorizontalChips, horizontal.viewedAt(Place.Block))
+    }
+
+    @Test
+    fun aSetOfEnumsIsTickedAndAnyOtherSetIsASetNotAList() {
+        val levels = RenderContext(SetSerializer(FilterTestLevel.serializer()))
+        assertSame<Any?>(EnumCheckboxes, module.editRenderer(levels))
+        assertSame<Any?>(EnumCheckboxes, levels.viewedAt(Place.Line))
+        assertSame<Any?>(EnumCheckboxes, levels.viewedAt(Place.Block))
+        val names = RenderContext(SetSerializer(String.serializer()))
+        assertSame<Any?>(SetCards, module.editRenderer(names))
+        assertTrue(module.editOptions(names).none { it == ListCards || it == HorizontalChips }, "a list editor would turn the set into a list")
+    }
+
+    @Test
+    fun aMapListsItsEntries() {
+        val map = RenderContext(MapSerializer(String.serializer(), Int.serializer()))
+        assertSame<Any?>(EntryCount, map.viewedAt(Place.Line))
+        assertSame<Any?>(MapEntries, map.viewedAt(Place.Block))
+        assertSame<Any?>(MapEntries, module.editRenderer(map))
+    }
+
+    @Test
+    fun aListOfRecordsIsATableEditedAsAListWithCsvForDevelopers() {
+        val racers = RenderContext(ListSerializer(FieldsTestRacer.serializer()))
+        assertSame<Any?>(Table, racers.viewedAt(Place.Block))
+        assertSame<Any?>(ListCards, module.editRenderer(racers))
+        assertTrue(module.options(racers).none { it == Csv } && module.editOptions(racers).none { it == Csv })
+        val developer = module.copy().apply { offerDeveloperRenderers = true }
+        assertTrue(developer.options(racers).any { it == Csv } && developer.editOptions(racers).any { it == Csv })
     }
 }

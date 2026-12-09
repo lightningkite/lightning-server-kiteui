@@ -2,6 +2,7 @@
 
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.kiteui.models.Dimension
 import com.lightningkite.kiteui.models.Icon
 import com.lightningkite.kiteui.models.ListSemantic
 import com.lightningkite.kiteui.models.px
@@ -12,185 +13,73 @@ import com.lightningkite.kiteui.views.centered
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.kiteui.views.forEachUpdating
-import com.lightningkite.kiteui.views.direct.icon
 import com.lightningkite.kiteui.views.themed
 import com.lightningkite.reactive.context.invoke
-import com.lightningkite.reactive.context.reactive
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
-import com.lightningkite.reactive.core.Signal
 import com.lightningkite.reactive.extensions.flatten
 import com.lightningkite.reactive.lensing.lens
 import com.lightningkite.reactive.lensing.lensByElementAssumingSetNeverManipulates
+import com.lightningkite.reactive.lensing.validation.MutableValidated
 import com.lightningkite.services.database.default
 import com.lightningkite.services.database.listElement
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.StructureKind
 
-/**
- * Renderer for Set<T> types.
- *
- * Shows items vertically with add/remove buttons.
- * Each item is rendered using the element type's renderer.
- * Internally converts Set to List for UI rendering since Sets lack stable ordering.
- */
-public object SetRenderer : LegacyRenderer<Set<Any?>> {
-    override val name: String = "Set"
+/** A set's descriptor is a LIST; only its serial name ("kotlin.collections.LinkedHashSet") says it is a set. */
+internal val SerialDescriptor.isSet: Boolean get() = kind == StructureKind.LIST && "Set" in serialName
 
-    override fun priority(context: RenderContext<Set<Any?>>, module: FormModule): Float {
-        val descriptor = context.serializer.descriptor
-        // Match sets specifically - they have StructureKind.LIST but serialName contains "Set"
-        return if (descriptor.kind == StructureKind.LIST && !descriptor.isNullable && descriptor.serialName.contains("Set")) 0.85f else -1f
+/** Each item in a card, as a list shows them; editing adds and removes them, with no order to keep. */
+internal object SetCards : ViewRenderer<Any?>, EditRenderer<Any?> {
+    override val id = RendererId("set")
+    override val name = "Set"
+    override val intent = "Shows each item in turn, and adds and removes them."
+    override val drawsLabel = true
+    override fun width(context: RenderContext<Any?>): Dimension = 10.rem
+    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean = !context.serializer.descriptor.isNullable
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
+        val writer = this
+        with(ListCards) { writer.view(context, value) }
     }
 
     @Suppress("UNCHECKED_CAST")
-    override fun form(context: RenderContext<Set<Any?>>, value: MutableReactive<Set<Any?>>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        val elementSerializer = context.serializer.listElement() as KSerializer<Any?>
-        val elementContext = context.elementContext(elementSerializer)
-
-        // Get all compatible renderers for element type - by Claude
-        val elementRenderers = module.selectAll(elementContext)
-        val selectedRenderer = Signal(module.selectWithOverride(elementContext))
-
-        // Lens to convert Set<T> to List<T> for UI
-        val listValue = value.lens(
-            get = { it.toList() },
-            set = { it.toSet() }
-        )
-
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Any?>, value: MutableValidated<Any?>) {
+        val elementContext = context.elementContext(context.serializer.listElement() as KSerializer<Any?>)
+            .copy(enclosing = context.enclosing + Enclosure(context.place, id))
+        val set = value as MutableReactive<Set<Any?>>
         col {
             gap = 0.px
-            // Element renderer switcher (if enabled and multiple options) - by Claude
-            if (module.enableRendererSwitching) {
-                subrendererSelector(selectedRenderer, elementRenderers)
-            }
-
-            // Show empty text
+            sectionHeading(context)
             text {
-                ::shown { value().isEmpty() }
+                ::shown { set().isEmpty() }
                 content = "Empty"
             }
-
-            // Set items using lensByElement for proper reactive tracking
             themed(ListSemantic).col {
-                forEachUpdating(listValue.lensByElementAssumingSetNeverManipulates()) { itemLens ->
+                forEachUpdating(set.lens(get = { it.toList() }, set = { it.toSet() }).lensByElementAssumingSetNeverManipulates()) { itemLens ->
                     card.row {
-                        // Item content - uses selected renderer for all items - by Claude
-                        expanding.frame {
-                            reactive {
-                                clearChildren()
-                                selectedRenderer().form(elementContext, itemLens.flatten(), module)()
-                            }
-                        }
-                        // Remove button - uses item equality for removal
+                        expanding.frame { module.form(elementContext, itemLens.flatten())() }
                         button {
                             icon(Icon.close.copy(width = 1.rem, height = 1.rem), "Remove")
-                            onClick {
-                                val item = itemLens()
-                                value set (value() - item)
-                            }
+                            onClick { set set (set() - itemLens()) }
                         }
                     }
                 }
             }
-
-            // Add button
             button {
                 centered.icon(Icon.add.copy(width = 1.rem, height = 1.rem), "Add")
-                onClick {
-                    value set (value() + elementSerializer.default())
-                }
+                onClick { set set (set() + elementContext.serializer.default()) }
             }
-        }
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    override fun view(context: RenderContext<Set<Any?>>, value: Reactive<Set<Any?>>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        val elementSerializer = context.serializer.listElement() as KSerializer<Any?>
-        val elementContext = context.elementContext(elementSerializer)
-
-        // Get all compatible renderers for element type - by Claude
-        val elementRenderers = module.selectAll(elementContext)
-        val selectedRenderer = Signal(module.selectWithOverride(elementContext))
-
-        // Lens to convert Set<T> to List<T> for UI
-        val listValue = value.lens { it.toList() }
-
-        col {
-            gap = 0.px
-            // Element renderer switcher (if enabled and multiple options) - by Claude
-            if (module.enableRendererSwitching) {
-                subrendererSelector(selectedRenderer, elementRenderers)
-            }
-
-            text {
-                ::shown { value().isEmpty() }
-                content = "Empty"
-            }
-            themed(ListSemantic).col {
-                forEachUpdating(listValue) { itemValue ->
-                    card.frame {
-                        reactive {
-                            clearChildren()
-                            selectedRenderer().view(elementContext, itemValue, module)()
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    override fun cellView(context: RenderContext<Set<Any?>>, value: Reactive<Set<Any?>>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        // Show count in cell view
-        text { ::content { "${value().size} items" } }
-    }
-
-    // cellForm uses default dialog behavior
-
-    override fun columnWidth(context: RenderContext<Set<Any?>>, module: FormModule): Double = 10.0
-
-    override suspend fun exportTexts(context: RenderContext<Set<Any?>>, values: List<Set<Any?>>, module: FormModule): List<String> =
-        context.exportElements(values, module)
-
-    override fun labeledForm(
-        context: RenderContext<Set<Any?>>,
-        value: MutableReactive<Set<Any?>>,
-        module: FormModule,
-        label: String,
-        description: String?
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        col {
-            row {
-                h4(label)
-                description?.let { desc ->
-                    centered.textPopover(desc).icon(Icon.info.copy(width = 1.rem, height = 1.rem), "Info")
-                }
-            }
-            form(context, value, module)()
-        }
-    }
-
-    override fun labeledView(
-        context: RenderContext<Set<Any?>>,
-        value: Reactive<Set<Any?>>,
-        module: FormModule,
-        label: String,
-        description: String?
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        col {
-            row {
-                h4(label)
-                description?.let { desc ->
-                    centered.textPopover(desc).icon(Icon.info.copy(width = 1.rem, height = 1.rem), "Info")
-                }
-            }
-            view(context, value, module)()
         }
     }
 }
 
-
-public fun FormModule.registerSet() {
-    register(Selector(kind = StructureKind.LIST), SetRenderer)
+internal fun FormModule.registerSet() {
+    val set = shape("set") { it.isSet }
+    register(set, Place.Block, SetCards)
+    register(set, SetCards)
 }

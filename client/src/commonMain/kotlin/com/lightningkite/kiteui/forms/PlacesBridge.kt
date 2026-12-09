@@ -61,6 +61,16 @@ internal data class PlacesBridge<T>(val viewer: ViewRenderer<T>, val editor: Edi
         if (editor.drawsLabel) form(context.copy(label = label, description = description), value, module)
         else { { fieldWithoutBorder(label, description, validate = value as? IssueTracking) { form(context, value, module)() } } }
 
+    override fun labeledView(
+        context: RenderContext<T>,
+        value: Reactive<T>,
+        module: FormModule,
+        label: String,
+        description: String?,
+    ): ElementWriter.CanAddTheme.() -> Unit =
+        if (viewer.drawsLabel) view(context.copy(label = label, description = description), value, module)
+        else { { fieldWithoutBorder(label, description) { view(context, value, module)() } } }
+
     @Suppress("UNCHECKED_CAST")
     override suspend fun exportTexts(context: RenderContext<T>, values: List<T>, module: FormModule): List<String> {
         val line = context.copy(place = Place.Line)

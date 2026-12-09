@@ -2,251 +2,146 @@
 
 package com.lightningkite.kiteui.forms
 
-import com.lightningkite.kiteui.models.*
-import com.lightningkite.kiteui.views.*
+import com.lightningkite.kiteui.models.Dimension
+import com.lightningkite.kiteui.models.Icon
+import com.lightningkite.kiteui.models.ListSemantic
+import com.lightningkite.kiteui.models.px
+import com.lightningkite.kiteui.models.rem
+import com.lightningkite.kiteui.views.ElementWriter
+import com.lightningkite.kiteui.views.card
+import com.lightningkite.kiteui.views.centered
 import com.lightningkite.kiteui.views.direct.*
-import com.lightningkite.kiteui.views.direct.icon
+import com.lightningkite.kiteui.views.expanding
+import com.lightningkite.kiteui.views.themed
 import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.context.reactive
-import com.lightningkite.reactive.core.*
-import com.lightningkite.services.database.*
+import com.lightningkite.reactive.core.Constant
+import com.lightningkite.reactive.core.MutableReactive
+import com.lightningkite.reactive.core.Reactive
+import com.lightningkite.reactive.lensing.lens
+import com.lightningkite.reactive.lensing.validation.MutableValidated
+import com.lightningkite.services.database.default
+import com.lightningkite.services.database.mapKeyElement
+import com.lightningkite.services.database.mapValueElement
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.StructureKind
 
-/**
- * Renderer for Map<K, V> types.
- *
- * Shows key-value pairs with add/remove buttons.
- * Each entry is rendered in a row with key and value side by side.
- *
- * by Claude
- */
-public object MapRenderer : LegacyRenderer<Map<Any?, Any?>> {
-    override val name: String = "Key-Value Pairs"  // by Claude
+/** A map as how many entries it holds. */
+internal object EntryCount : ViewRenderer<Any?> {
+    override val id = RendererId("count")
+    override val name = "Count"
+    override val intent = "Shows how many entries there are."
+    override fun width(context: RenderContext<Any?>): Dimension = 10.rem
 
-    override fun priority(context: RenderContext<Map<Any?, Any?>>, module: FormModule): Float {
-        return if (context.serializer.descriptor.kind == StructureKind.MAP && !context.serializer.descriptor.isNullable) 0.8f else -1f
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
+        text { ::content { "${(value() as Map<*, *>).size} entries" } }
+    }
+}
+
+/** Each entry in a card, its key beside its value; editing adds and removes entries. */
+internal object MapEntries : ViewRenderer<Any?>, EditRenderer<Any?> {
+    override val id = RendererId("entries")
+    override val name = "Key-value pairs"
+    override val intent = "Shows each key beside its value, and adds and removes entries."
+    override val drawsLabel = true
+    override fun width(context: RenderContext<Any?>): Dimension = 10.rem
+    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean = !context.serializer.descriptor.isNullable
+
+    @Suppress("UNCHECKED_CAST")
+    private fun partContexts(context: RenderContext<Any?>): Pair<RenderContext<Any?>, RenderContext<Any?>> {
+        val enclosing = context.enclosing + Enclosure(context.place, id)
+        return RenderContext(context.serializer.mapKeyElement() as KSerializer<Any?>, enclosing = enclosing) to
+            RenderContext(context.serializer.mapValueElement() as KSerializer<Any?>, enclosing = enclosing)
     }
 
     @Suppress("UNCHECKED_CAST")
-    override fun form(
-        context: RenderContext<Map<Any?, Any?>>,
-        value: MutableReactive<Map<Any?, Any?>>,
-        module: FormModule,
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        // by Claude
-        val keySerializer = context.serializer.mapKeyElement() as KSerializer<Any?>
-        val valueSerializer = context.serializer.mapValueElement() as KSerializer<Any?>
-        val keyContext = RenderContext(keySerializer)
-        val valueContext = RenderContext(valueSerializer)
-
-        // Get all compatible renderers for key and value types - by Claude
-        val keyRenderers = module.selectAll(keyContext)
-        val valueRenderers = module.selectAll(valueContext)
-        val selectedKeyRenderer = Signal(module.selectWithOverride(keyContext))
-        val selectedValueRenderer = Signal(module.selectWithOverride(valueContext))
-
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
+        val (keyContext, valueContext) = partContexts(context)
+        val map = value as Reactive<Map<Any?, Any?>>
         col {
             gap = 0.px
-            // Renderer switchers (if enabled and multiple options) - by Claude
-            if (module.enableRendererSwitching) {
-                row {
-                    expanding.subrendererSelector(selectedKeyRenderer, keyRenderers)
-                    expanding.subrendererSelector(selectedValueRenderer, valueRenderers)
-                }
-            }
-
-            // Show empty text
+            sectionHeading(context)
             text {
-                ::shown { value.invoke().isEmpty() }
+                ::shown { map().isEmpty() }
                 content = "Empty"
             }
-
-            // Map entries - using reactive for dynamic rendering
             themed(ListSemantic).col {
                 reactive {
                     clearChildren()
-                    for ((entryKey, entryValue) in value.invoke()) {
-                        // Lens for this entry's key
-                        val keyLens = value.lens(
+                    for ((key, entryValue) in map()) {
+                        card.row {
+                            expanding.col {
+                                subtext("Key")
+                                module.view(keyContext, Constant(key))()
+                            }
+                            expanding.col {
+                                subtext("Value")
+                                module.view(valueContext, Constant(entryValue))()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Any?>, value: MutableValidated<Any?>) {
+        val (keyContext, valueContext) = partContexts(context)
+        val map = value as MutableReactive<Map<Any?, Any?>>
+        col {
+            gap = 0.px
+            sectionHeading(context)
+            text {
+                ::shown { map().isEmpty() }
+                content = "Empty"
+            }
+            themed(ListSemantic).col {
+                reactive {
+                    clearChildren()
+                    for ((entryKey, entryValue) in map()) {
+                        val keyLens = map.lens(
                             get = { entryKey },
                             modify = { original, newKey ->
-                                if (newKey != entryKey) {
-                                    val result = original.toMutableMap()
-                                    result.remove(entryKey)
-                                    result[newKey] = original[entryKey] ?: entryValue
-                                    result
-                                } else original
-                            }
+                                if (newKey == entryKey) original
+                                else (original - entryKey) + (newKey to (original[entryKey] ?: entryValue))
+                            },
                         )
-
-                        // Lens for this entry's value
-                        val valueLens = value.lens(
+                        val valueLens = map.lens(
                             get = { entryValue },
-                            modify = { original, newValue ->
-                                val result = original.toMutableMap()
-                                result[entryKey] = newValue
-                                result
-                            }
+                            modify = { original, newValue -> original + (entryKey to newValue) },
                         )
-
                         card.row {
-                            // Key field - uses selected key renderer - by Claude
                             expanding.col {
                                 subtext("Key")
-                                reactive {
-                                    clearChildren()
-                                    selectedKeyRenderer().form(keyContext, keyLens, module)()
-                                }
+                                module.form(keyContext, keyLens)()
                             }
-
-                            // Value field - uses selected value renderer - by Claude
                             expanding.col {
                                 subtext("Value")
-                                reactive {
-                                    clearChildren()
-                                    selectedValueRenderer().form(valueContext, valueLens, module)()
-                                }
+                                module.form(valueContext, valueLens)()
                             }
-
-                            // Remove button - capture entryKey for closure
-                            val keyToRemove = entryKey
                             centered.button {
                                 icon(Icon.close.copy(width = 1.rem, height = 1.rem), "Remove")
-                                onClick {
-                                    val result = value.invoke().toMutableMap()
-                                    result.remove(keyToRemove)
-                                    value.set(result)
-                                }
+                                onClick { map set (map() - entryKey) }
                             }
                         }
                     }
                 }
             }
-
-            // Add button
             button {
                 centered.icon(Icon.add.copy(width = 1.rem, height = 1.rem), "Add")
-                onClick {
-                    val defaultKey = keySerializer.default()
-                    val defaultValue = valueSerializer.default()
-                    val newMap = value.invoke().toMutableMap()
-                    newMap[defaultKey] = defaultValue
-                    value.set(newMap)
-                }
+                onClick { map set (map() + (keyContext.serializer.default() to valueContext.serializer.default())) }
             }
-        }
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    override fun view(
-        context: RenderContext<Map<Any?, Any?>>,
-        value: Reactive<Map<Any?, Any?>>,
-        module: FormModule,
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        val keySerializer = context.serializer.mapKeyElement() as KSerializer<Any?>
-        val valueSerializer = context.serializer.mapValueElement() as KSerializer<Any?>
-        val keyContext = RenderContext(keySerializer)
-        val valueContext = RenderContext(valueSerializer)
-
-        // Get all compatible renderers for key and value types - by Claude
-        val keyRenderers = module.selectAll(keyContext)
-        val valueRenderers = module.selectAll(valueContext)
-        val selectedKeyRenderer = Signal(module.selectWithOverride(keyContext))
-        val selectedValueRenderer = Signal(module.selectWithOverride(valueContext))
-
-        col {
-            gap = 0.px
-            // Renderer switchers (if enabled and multiple options) - by Claude
-            if (module.enableRendererSwitching) {
-                row {
-                    expanding.subrendererSelector(selectedKeyRenderer, keyRenderers)
-                    expanding.subrendererSelector(selectedValueRenderer, valueRenderers)
-                }
-            }
-
-            text {
-                ::shown { value().isEmpty() }
-                content = "Empty"
-            }
-
-            themed(ListSemantic).col {
-                reactive {
-                    clearChildren()
-                    for ((key, entryValue) in value()) {
-                        card.row {
-                            // Uses selected renderers - by Claude
-                            expanding.col {
-                                subtext("Key")
-                                reactive {
-                                    clearChildren()
-                                    selectedKeyRenderer().view(keyContext, Constant(key), module)()
-                                }
-                            }
-                            expanding.col {
-                                subtext("Value")
-                                reactive {
-                                    clearChildren()
-                                    selectedValueRenderer().view(valueContext, Constant(entryValue), module)()
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    override fun cellView(
-        context: RenderContext<Map<Any?, Any?>>,
-        value: Reactive<Map<Any?, Any?>>,
-        module: FormModule,
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        // Show count in cell view
-        text { ::content { "${value().size} entries" } }
-    }
-
-    override fun columnWidth(context: RenderContext<Map<Any?, Any?>>, module: FormModule): Double = 10.0
-
-    // by Claude - Maps use section header instead of field() wrapper to avoid nesting
-    override fun labeledForm(
-        context: RenderContext<Map<Any?, Any?>>,
-        value: MutableReactive<Map<Any?, Any?>>,
-        module: FormModule,
-        label: String,
-        description: String?,
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        col {
-            row {
-                h4(label)
-                description?.let { desc ->
-                    centered.textPopover(desc).icon(Icon.info.copy(width = 1.rem, height = 1.rem), "Info")
-                }
-            }
-            form(context, value, module)()
-        }
-    }
-
-    override fun labeledView(
-        context: RenderContext<Map<Any?, Any?>>,
-        value: Reactive<Map<Any?, Any?>>,
-        module: FormModule,
-        label: String,
-        description: String?,
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        col {
-            row {
-                h4(label)
-                description?.let { desc ->
-                    centered.textPopover(desc).icon(Icon.info.copy(width = 1.rem, height = 1.rem), "Info")
-                }
-            }
-            view(context, value, module)()
         }
     }
 }
 
-public fun FormModule.registerMap() {
-    register(Selector(kind = StructureKind.MAP), MapRenderer)
+internal fun FormModule.registerMap() {
+    register(kind(StructureKind.MAP), Place.Line, EntryCount)
+    register(kind(StructureKind.MAP), Place.Block, MapEntries)
+    register(kind(StructureKind.MAP), MapEntries)
 }
