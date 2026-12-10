@@ -30,6 +30,25 @@ data class RowsTestEntry(
     val contact: RowsTestContact = RowsTestContact(),
 )
 
+@Queryable
+data class RowsTestPrefixes(
+    val mailingStreet: String = "",
+    val mailingInstructions: String = "",
+    @MaxLength(40) val mailingCity: String = "",
+    @MaxLength(10) val mailingZip: String = "",
+    @Group("note") val mailingNote: String = "",
+    @Group("note") val postNote: String = "",
+    val createdAt: Long = 0,
+    @MaxLength(40) val createdBy: String = "",
+    val name: String = "",
+    val nameless: String = "",
+    val nameTag: String = "",
+    val isActive: Boolean = false,
+    val isAdmin: Boolean = false,
+    val hasPhoto: Boolean = false,
+    val hasBadge: Boolean = false,
+)
+
 class FieldRowsTest {
     private val module = FormModule().apply { defaults() }
 
@@ -39,10 +58,49 @@ class FieldRowsTest {
     private fun <T> List<List<FormField<T>>>.names() = map { row -> row.map { it.leaf.name } }
 
     @Test
-    fun twoUnrelatedFieldsThatEachReportAWidthNeverShareARow() {
+    fun twoFieldsWithNoSharedPrefixWordAndNoGroupNeverShareALine() {
         val fields = fieldsOf(RowsTestEntry(), listOf(RowsTestEntry.city, RowsTestEntry.count))
         fields.forEach { assertNotNull(it.width(module), "${it.label} reports a width") }
         assertEquals(listOf(listOf("city"), listOf("count")), groupedRows(module, fields).names())
+    }
+
+    @Test
+    fun fieldsSideBySideStartingWithTheSameWordShareALine() {
+        val fields = fieldsOf(
+            RowsTestPrefixes(),
+            listOf(RowsTestPrefixes.mailingStreet, RowsTestPrefixes.mailingCity, RowsTestPrefixes.mailingZip, RowsTestPrefixes.createdAt, RowsTestPrefixes.createdBy),
+        )
+        assertEquals(
+            listOf(listOf("mailingStreet", "mailingCity", "mailingZip"), listOf("createdAt", "createdBy")),
+            groupedRows(module, fields).names(),
+        )
+    }
+
+    @Test
+    fun aPrefixIsAWholeWordOfANameWithMoreThanOne() {
+        val fields = fieldsOf(RowsTestPrefixes(), listOf(RowsTestPrefixes.name, RowsTestPrefixes.nameless, RowsTestPrefixes.nameTag))
+        assertEquals(listOf(listOf("name"), listOf("nameless"), listOf("nameTag")), groupedRows(module, fields).names())
+    }
+
+    @Test
+    fun onlyFieldsSideBySideGroupByPrefixAndTheFormIsNotReordered() {
+        val fields = fieldsOf(RowsTestPrefixes(), listOf(RowsTestPrefixes.mailingStreet, RowsTestPrefixes.name, RowsTestPrefixes.mailingCity))
+        assertEquals(listOf(listOf("mailingStreet"), listOf("name"), listOf("mailingCity")), groupedRows(module, fields).names())
+    }
+
+    @Test
+    fun isAndHasAreNotAPrefix() {
+        val fields = fieldsOf(RowsTestPrefixes(), listOf(RowsTestPrefixes.isActive, RowsTestPrefixes.isAdmin, RowsTestPrefixes.hasPhoto, RowsTestPrefixes.hasBadge))
+        assertEquals(listOf(listOf("isActive"), listOf("isAdmin"), listOf("hasPhoto"), listOf("hasBadge")), groupedRows(module, fields).names())
+    }
+
+    @Test
+    fun anExplicitGroupWinsOverAPrefix() {
+        val fields = fieldsOf(
+            RowsTestPrefixes(),
+            listOf(RowsTestPrefixes.mailingStreet, RowsTestPrefixes.mailingNote, RowsTestPrefixes.mailingZip, RowsTestPrefixes.postNote),
+        )
+        assertEquals(listOf(listOf("mailingStreet"), listOf("mailingNote", "postNote"), listOf("mailingZip")), groupedRows(module, fields).names())
     }
 
     @Test

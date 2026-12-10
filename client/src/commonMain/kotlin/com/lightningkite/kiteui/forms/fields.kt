@@ -226,22 +226,53 @@ private const val ROW_SCREEN_MARGIN_REM = 10.0
 
 private fun FormField<*>.widthRem(form: FormModule) = width(form)?.let { it.px / 1.rem.px } ?: UNKNOWN_FIELD_WIDTH_REM
 
-/** Each field on a line of its own, except that the members of a `@Group` share one when they fit. */
+/**
+ * The first word of a camel-case name that has more than one (`mailing` of `mailingCity`), which fields side by side
+ * share when they are probably about one thing.  `is` and `has` only say a yes-or-no follows, so they say nothing.
+ */
+private fun FormField<*>.prefixWord(): String? {
+    val name = leaf.name
+    val word = name.takeWhile { !it.isUpperCase() }
+    return word.takeIf { it.isNotEmpty() && it.length < name.length && it != "is" && it != "has" }
+}
+
+/** A group's members share a line only when there are few enough of them and they fit at their widths. */
+private fun <T> splitUnlessItFits(form: FormModule, members: List<FormField<T>>): List<List<FormField<T>>> =
+    if (members.size <= MAX_ROW_FIELDS && members.sumOf { it.widthRem(form) } <= MAX_ROW_WIDTH_REM) listOf(members)
+    else members.map { listOf(it) }
+
+/**
+ * Each field on a line of its own, except that a group shares one when it fits: the members of a `@Group` wherever they
+ * are, and fields side by side whose names start with the same [prefixWord] (an explicit `@Group` wins).
+ */
 internal fun <T> groupedRows(form: FormModule, fields: List<FormField<T>>): List<List<FormField<T>>> {
-    val rows = mutableListOf<List<FormField<T>>>()
+    val groups = mutableListOf<MutableList<FormField<T>>>()
     val emittedGroups = mutableSetOf<String>()
+    var previousPrefix: String? = null
     for (field in fields) {
         val groupName = field.leaf.group
-        if (groupName == null) {
-            rows.add(listOf(field))
+        if (groupName != null) {
+            previousPrefix = null
+            if (emittedGroups.add(groupName)) groups.add(fields.filter { it.leaf.group == groupName }.toMutableList())
             continue
         }
-        if (!emittedGroups.add(groupName)) continue  // already emitted alongside the rest of its group
-        val members = fields.filter { it.leaf.group == groupName }
-        if (members.size <= MAX_ROW_FIELDS && members.sumOf { it.widthRem(form) } <= MAX_ROW_WIDTH_REM) rows.add(members)
-        else members.forEach { rows.add(listOf(it)) }
+        val prefix = field.prefixWord()
+        if (prefix != null && prefix == previousPrefix) groups.last().add(field)
+        else groups.add(mutableListOf(field))
+        previousPrefix = prefix
     }
-    return rows
+    return groups.flatMap { splitUnlessItFits(form, it) }
+}
+
+// Fields grouped on one line, stacked once the screen can no longer hold them at their desired widths.
+private fun <T> ElementWriter.CanAddTheme.groupRow(
+    form: FormModule,
+    row: List<FormField<T>>,
+    renderField: ElementWriter.CanAddTheme.(FormField<T>) -> Unit,
+) {
+    rowCollapsingToColumn((row.sumOf { it.widthRem(form) } + ROW_SCREEN_MARGIN_REM).rem) {
+        for (field in row) expanding.renderField(field)
+    }
 }
 
 internal fun <T> ElementWriter.CanAddTheme.fieldRows(
@@ -254,10 +285,7 @@ internal fun <T> ElementWriter.CanAddTheme.fieldRows(
             if (row.size == 1) {
                 renderField(row.single())
             } else {
-                // Stack vertically once the screen can no longer hold the fields at their desired widths
-                rowCollapsingToColumn((row.sumOf { it.widthRem(form) } + ROW_SCREEN_MARGIN_REM).rem) {
-                    for (field in row) expanding.renderField(field)
-                }
+                groupRow(form, row, renderField)
             }
         }
     }
