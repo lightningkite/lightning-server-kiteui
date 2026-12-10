@@ -177,7 +177,7 @@ private fun ViewWriter.fieldEditor(form: FormModule, field: FormField<*>, value:
         when {
             field.leaf.doesNotNeedLabel -> form.form(field.context, value)()
             sentence != null -> withSentence(sentence) { form.form(field.context, value)() }
-            form.editRenderer(field.context)?.drawsLabel == true -> form.form(field.context.copy(label = field.label, description = description), value)()
+            form.editRenderer(field.context).drawsLabel -> form.form(field.context.copy(label = field.label, description = description), value)()
             else -> fieldWithoutBorder(field.label, description, validate = value) { form.form(field.context, value)() }
         }
     }
@@ -193,7 +193,7 @@ private fun ViewWriter.fieldView(form: FormModule, field: FormField<*>, value: R
             sentence != null -> withSentence(sentence) { form.view(field.context, value)() }
             // Every labelled value that is absent or empty reads alike, under its label.
             else -> swapView {
-                val viewer = form.viewRenderer(shown) ?: error("Nothing views ${shown.serializer.descriptor.serialName}; was defaults() called?")
+                val viewer = form.viewRenderer(shown)
                 swapping(current = { value().isNotSet() }) { absent ->
                     when {
                         absent -> fieldWithoutBorder(field.label, description) { subtext(viewer.absentText(shown)) }

@@ -107,9 +107,7 @@ public data class ColumnInfo<T>(
 
     internal fun viewRenderer(module: FormModule, column: RenderContext<Any?> = ctx): ViewRenderer<Any?> {
         val line = column.notNull()
-        return module.options(line).firstOrNull { it.id == rendererSelected }
-            ?: module.viewRenderer(line)
-            ?: error("Nothing views ${line.serializer.descriptor.serialName}; was defaults() called?")
+        return module.options(line).firstOrNull { it.id == rendererSelected } ?: module.viewRenderer(line)
     }
 }
 

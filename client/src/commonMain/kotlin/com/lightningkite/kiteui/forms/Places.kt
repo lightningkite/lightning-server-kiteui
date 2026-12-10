@@ -30,8 +30,8 @@ public enum class Place(public val fallback: Place?) {
     Card(Line),
     /** A record as a page. */
     Detail(Block),
-    /** A collection inside a detail page. */
-    Section(null),
+    /** A collection inside a detail page.  Anything else asked for here, such as a set of words, reads as a Block. */
+    Section(Block),
     /** A collection filling a page. */
     Page(Section),
 }

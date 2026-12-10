@@ -195,24 +195,39 @@ public class FormModule {
     public fun <T> chosen(context: RenderContext<T>): Reactive<ViewRenderer<T>> = remember {
         remembered()
         @Suppress("UNCHECKED_CAST")
-        viewRenderer(context.notNull()) as ViewRenderer<T>? ?: error("Nothing views ${context.serializer.descriptor.serialName}; was defaults() called?")
+        viewRenderer(context.notNull()) as ViewRenderer<T>
     }
 
-    @Suppress("UNCHECKED_CAST")
-    internal fun <T> viewRenderer(context: RenderContext<T>): ViewRenderer<T>? =
-        chosen(context, viewCandidates(context).registrations) as ViewRenderer<T>?
+    internal fun <T> viewRenderer(context: RenderContext<T>): ViewRenderer<T> = viewRenderer(context, viewCandidates(context))
 
     @Suppress("UNCHECKED_CAST")
-    internal fun <T> editRenderer(context: RenderContext<T>): EditRenderer<T>? =
-        chosen(context, editCandidates(context)) as EditRenderer<T>?
+    private fun <T> viewRenderer(context: RenderContext<T>, candidates: ViewCandidates): ViewRenderer<T> =
+        (chosen(context, candidates.registrations) ?: deadEnd(context, "view", if (context.place == Place.Line) JsonLine else JsonText)) as ViewRenderer<T>
+
+    @Suppress("UNCHECKED_CAST")
+    internal fun <T> editRenderer(context: RenderContext<T>): EditRenderer<T> =
+        (chosen(context, editCandidates(context)) ?: deadEnd(context, "edit", JsonText)) as EditRenderer<T>
 
     /** The width [context]'s editor wants, or else its view's. */
     internal fun <T> width(context: RenderContext<T>): Dimension? =
-        editRenderer(context)?.width(context, this) ?: viewRenderer(context)?.width(context, this)
+        editRenderer(context).width(context, this) ?: viewRenderer(context).width(context, this)
 
+    // The default; or where only alternatives apply, the first of them.
     private fun chosen(context: RenderContext<*>, candidates: List<Registration>): Renderer<*>? {
         val choice = remembered.state.get()[choiceKey(context)]
-        return offered(candidates).firstOrNull { it.id == choice } ?: defaultOf(candidates)?.renderer
+        val offered = offered(candidates)
+        return offered.firstOrNull { it.id == choice } ?: defaultOf(candidates)?.renderer ?: offered.firstOrNull()
+    }
+
+    // Nothing is registered for this at all (defaults() wasn't called, or a place it never reaches): JSON shows what is
+    // there rather than nothing, and the warning says so.
+    private fun deadEnd(context: RenderContext<*>, verb: String, json: Renderer<*>): Renderer<*> {
+        val type = context.serializer.descriptor.serialName
+        if (warnedUnmatched.add("$verb $type ${context.place}")) {
+            val where = if (verb == "view") " at ${context.place} or the places it falls back to" else ""
+            println("WARN: Nothing is registered to $verb $type$where, so it is drawn as JSON. Was defaults() called?")
+        }
+        return json
     }
 
     // A developer renderer is the default only when nothing plain applies, since `anything` (JSON) is always beside it.
@@ -236,7 +251,7 @@ public class FormModule {
      * else where anything but `anything` applies, or else (warning once) where `anything` does.
      */
     private fun viewCandidates(context: RenderContext<*>): ViewCandidates =
-        quietViewCandidates(context).also { if (it.registrations.all { it.match == AnythingMatch }) warnUnmatched(context) }
+        quietViewCandidates(context).also { found -> warnIfOnlyAnything(context, found.registrations) }
 
     private fun quietViewCandidates(context: RenderContext<*>): ViewCandidates {
         val chain = generateSequence(context.place) { it.fallback }.toList()
@@ -250,7 +265,7 @@ public class FormModule {
 
     private fun editCandidates(context: RenderContext<*>): List<Registration> {
         val candidates = candidates(context, editRegistrations, ignoringNullability = false)
-        if (candidates.all { it.match == AnythingMatch }) warnUnmatched(context)
+        warnIfOnlyAnything(context, candidates)
         return candidates
     }
 
@@ -265,7 +280,8 @@ public class FormModule {
             }
             .sortedWith(compareBy({ it.within == null }, { it.match.specificity }))
 
-    private fun warnUnmatched(context: RenderContext<*>) {
+    private fun warnIfOnlyAnything(context: RenderContext<*>, candidates: List<Registration>) {
+        if (candidates.isEmpty() || candidates.any { it.match != AnythingMatch }) return
         val type = context.serializer.descriptor.serialName
         val field = context.location?.path?.fields?.joinToString(".") { it.name }
         if (warnedUnmatched.add("$type $field")) {
@@ -465,7 +481,7 @@ public class FormModule {
      * Render an editable form for the value.
      */
     public fun <T> form(context: RenderContext<T>, value: MutableValidated<T>): ElementWriter.CanAddTheme.() -> Unit {
-        val editor = editRenderer(context) ?: error("Nothing edits ${context.serializer.descriptor.serialName}; was defaults() called?")
+        val editor = editRenderer(context)
         val inside = context.copy(enclosing = context.enclosing + Enclosure(context.place, editor.id))
         return {
             val writer = this
@@ -481,9 +497,7 @@ public class FormModule {
     public fun <T> view(context: RenderContext<T>, value: Reactive<T>): ElementWriter.CanAddTheme.() -> Unit {
         val shown = context.notNull()
         val candidates = viewCandidates(shown)
-        val viewer = chosen(shown, candidates.registrations) as ViewRenderer<Any?>?
-            ?: error("Nothing views ${context.serializer.descriptor.serialName}; was defaults() called?")
-        return view(context, value, viewer, candidates.place)
+        return view(context, value, viewRenderer(shown, candidates), candidates.place)
     }
 
     /** Where [options] for [context] are registered, which may be a fallback of its place. */
@@ -516,7 +530,7 @@ public class FormModule {
     /** One spreadsheet cell per value, as [context]'s renderer at [Place.Line] writes it; a null is an empty cell. */
     public suspend fun <T> exportTexts(context: RenderContext<T>, values: List<T>): List<String> {
         val line = context.notNull().copy(place = Place.Line)
-        return exportTexts(context, values, viewRenderer(line) ?: error("Nothing views ${context.serializer.descriptor.serialName}; was defaults() called?"))
+        return exportTexts(context, values, viewRenderer(line))
     }
 
     /** [exportTexts] by [viewer], a renderer offered at [Place.Line] for the not-null [context]. */

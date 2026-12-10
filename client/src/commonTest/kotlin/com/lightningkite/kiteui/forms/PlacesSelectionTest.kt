@@ -19,7 +19,6 @@ import kotlinx.serialization.descriptors.elementNames
 import kotlinx.serialization.modules.EmptySerializersModule
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 class PlacesSelectionTest {
     private val module = FormModule()
@@ -173,9 +172,31 @@ class PlacesSelectionTest {
     }
 
     @Test
-    fun withNothingRegisteredSelectionReturnsNullAndWarns() {
-        assertNull(string().chosen())
-        assertEquals(1, module.warnedUnmatched.size)
+    fun withNothingRegisteredAValueIsJsonWithOneWarningThatSaysSo() {
+        assertEquals(JsonLine.id.raw, string().chosen())
+        assertEquals(JsonText.id.raw, string(Place.Section).chosen())
+        assertEquals(JsonText.id.raw, module.editRenderer(string()).id.raw)
+        assertEquals(JsonLine.id.raw, string().chosen())
+        assertEquals(setOf("view kotlin.String Line", "view kotlin.String Section", "edit kotlin.String Line"), module.warnedUnmatched)
+    }
+
+    @Test
+    fun whereOnlyAlternativesApplyTheFirstOfThemIsDrawn() {
+        module.register(exactly(String.serializer()), Place.Line, TestView("calendar", alternative = true))
+        module.register(exactly(String.serializer()), Place.Line, TestView("board", alternative = true))
+        module.register(exactly(String.serializer()), TestView("picker", alternative = true))
+        assertEquals("board", string().chosen())
+        assertEquals(listOf("board", "calendar"), string().offered())
+        assertEquals("picker", module.editRenderer(string()).id.raw)
+        assertEquals(emptySet(), module.warnedUnmatched)
+    }
+
+    @Test
+    fun aSectionWithNothingOfItsOwnReadsAsABlock() {
+        module.register(exactly(String.serializer()), Place.Line, TestView("line"))
+        module.register(exactly(String.serializer()), Place.Block, TestView("block"))
+        assertEquals("block", string(Place.Section).chosen())
+        assertEquals("block", string(Place.Page).chosen())
     }
 
     @Test

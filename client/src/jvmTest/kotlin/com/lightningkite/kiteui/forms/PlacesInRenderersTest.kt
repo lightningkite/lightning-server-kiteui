@@ -13,6 +13,8 @@ import com.lightningkite.reactive.core.Constant
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.Signal
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -87,6 +89,30 @@ class PlacesInRenderersTest {
         uiTest(content = { module.view(RenderContext(PlacesTask.serializer(), place = Place.Block), task)() }) {
             waitForText("walk dog")
             assertFalse("WALK DOG" in snapshot(), snapshot())
+        }
+    }
+
+    @Test
+    fun valuesThatAreNotCollectionsReadAsABlockAtASectionOrPage() {
+        val module = FormModule().apply { defaults() }
+        uiTest(content = {
+            col {
+                module.view(RenderContext(SetSerializer(String.serializer()), place = Place.Section), Constant(setOf("red", "blue")))()
+                module.view(RenderContext(Boolean.serializer(), place = Place.Page), Constant(true))()
+                module.view(RenderContext(MapSerializer(String.serializer(), Int.serializer()), place = Place.Section), Constant(mapOf("laps" to 3)))()
+            }
+        }) {
+            for (shown in listOf("red", "blue", "✓", "laps", "3")) waitForText(shown)
+            assertEquals(emptySet(), module.warnedUnmatched)
+        }
+    }
+
+    @Test
+    fun withNothingRegisteredAValueIsDrawnAsJson() {
+        val module = FormModule()
+        uiTest(content = { module.view(RenderContext(PlacesTask.serializer(), place = Place.Section), task)() }) {
+            waitForText("walk dog")
+            assertEquals(setOf("view Task Section"), module.warnedUnmatched)
         }
     }
 
