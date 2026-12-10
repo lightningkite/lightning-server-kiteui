@@ -608,7 +608,7 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
             val items = remember { mc.query(query(), if (live()) RefreshPolicy.LIVE else RefreshPolicy(Duration.ZERO, 5.minutes)) }
             val chosen = forms.chosen(page)
             expanding.swapView {
-                swapping(current = { chosen().id == RendererId("table") }) { isTable ->
+                swapping(current = { chosen().id == Table.id }) { isTable ->
                     if (isTable) renderTable(
                         module = forms,
                         innerSerializer = mc.serializer,

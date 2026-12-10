@@ -28,7 +28,7 @@ import kotlinx.serialization.builtins.NothingSerializer
 
 /** A modification built by picking each part's kind ("set to", "add"), then filling in what that kind needs. */
 internal object ModificationFillIn : ViewRenderer<Modification<Any?>>, EditRenderer<Modification<Any?>> {
-    override val id = RendererId("fill-in-the-blank")
+    override val id = RendererId("modification-fill-in")
     override val name = "Fill in the blank"
     override val intent = "Builds a change a part at a time: what to do, then the value to do it with."
     override fun width(context: RenderContext<Modification<Any?>>, module: FormModule): Dimension = 20.rem

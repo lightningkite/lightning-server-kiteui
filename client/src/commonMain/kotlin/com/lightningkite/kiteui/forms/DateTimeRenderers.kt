@@ -29,7 +29,7 @@ internal val exportTimeFormat = LocalTime.Format { hour(); char(':'); minute() }
 
 /** A timestamp as a date and time; a table compares rows, which relative wording would make harder. */
 internal object InstantText : ViewRenderer<Instant> {
-    override val id = RendererId("date-time")
+    override val id = RendererId("instant")
     override val name = "Date and time"
     override val intent = "Shows the date and time in full, for comparing rows."
     override fun width(context: RenderContext<Instant>, module: FormModule): Dimension = 17.rem
@@ -178,7 +178,7 @@ internal object TimeZoneSelect : ViewRenderer<TimeZone>, EditRenderer<TimeZone> 
 }
 
 internal object OptionalTimeZoneSelect : EditRenderer<TimeZone?> {
-    override val id = RendererId("time-zone")
+    override val id = RendererId("optional-time-zone")
     override val name = "Time zone"
     override val intent = "Picks a time zone from the list, or none."
     override fun width(context: RenderContext<TimeZone?>, module: FormModule): Dimension = 20.rem

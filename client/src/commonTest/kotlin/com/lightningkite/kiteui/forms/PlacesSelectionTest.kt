@@ -173,11 +173,11 @@ class PlacesSelectionTest {
 
     @Test
     fun withNothingRegisteredAValueIsJsonWithOneWarningThatSaysSo() {
-        assertEquals(JsonLine.id.raw, string().chosen())
+        assertEquals(JsonText.id.raw, string().chosen())
         assertEquals(JsonText.id.raw, string(Place.Section).chosen())
         assertEquals(JsonText.id.raw, module.editRenderer(string()).id.raw)
-        assertEquals(JsonLine.id.raw, string().chosen())
-        assertEquals(setOf("view kotlin.String Line", "view kotlin.String Section", "edit kotlin.String Line"), module.warnedUnmatched)
+        assertEquals(JsonText.id.raw, string().chosen())
+        assertEquals(setOf("view kotlin.String Line", "view kotlin.String Section", "edit kotlin.String"), module.warnedUnmatched)
     }
 
     @Test

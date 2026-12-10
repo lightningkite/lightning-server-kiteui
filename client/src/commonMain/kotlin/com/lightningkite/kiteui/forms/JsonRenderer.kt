@@ -18,30 +18,10 @@ private val prettyJson = Json {
     encodeDefaults = true
 }
 
-/** Any value as one line of JSON, for developers. */
-internal object JsonLine : ViewRenderer<Any?> {
-    override val id = RendererId("json")
-    override val name = "JSON"
-    override val intent = "Shows the value as JSON."
-    override val developer = true
-    override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 20.rem
-
-    context(module: FormModule)
-    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
-        text {
-            ellipsis = true
-            ::content {
-                try {
-                    Json.encodeToString(context.serializer, value())
-                } catch (e: Exception) {
-                    "Error: ${e.message}"
-                }
-            }
-        }
-    }
-}
-
-/** Any value as JSON text, shown and typed, for developers. */
+/**
+ * Any value as JSON text, shown and typed, for developers: one line in a line, pretty elsewhere.  One renderer, so
+ * choosing JSON for a field while editing it reads as JSON too (they share a remembered choice).
+ */
 internal object JsonText : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("json")
     override val name = "JSON"
@@ -51,7 +31,17 @@ internal object JsonText : ViewRenderer<Any?>, EditRenderer<Any?> {
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
-        themed(CodeBlockSemantic).text {
+        if (context.place == Place.Line) text {
+            ellipsis = true
+            ::content {
+                try {
+                    Json.encodeToString(context.serializer, value())
+                } catch (e: Exception) {
+                    "Error: ${e.message}"
+                }
+            }
+        }
+        else themed(CodeBlockSemantic).text {
             wraps = true
             ::content {
                 try {
@@ -96,7 +86,7 @@ internal object JsonText : ViewRenderer<Any?>, EditRenderer<Any?> {
 }
 
 internal fun FormModule.registerJson() {
-    register(anything, Place.Line, JsonLine)
+    register(anything, Place.Line, JsonText)
     register(anything, Place.Block, JsonText)
     register(anything, JsonText)
 }

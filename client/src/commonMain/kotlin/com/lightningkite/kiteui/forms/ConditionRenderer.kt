@@ -41,7 +41,7 @@ internal object ConditionSentence : ViewRenderer<Condition<Any?>> {
 
 /** A condition built by picking each part's kind ("is", "and", "contains"), then filling in what that kind needs. */
 internal object ConditionFillIn : ViewRenderer<Condition<Any?>>, EditRenderer<Condition<Any?>> {
-    override val id = RendererId("fill-in-the-blank")
+    override val id = RendererId("condition-fill-in")
     override val name = "Fill in the blank"
     override val intent = "Builds any condition, nested ones included, a part at a time."
     override fun width(context: RenderContext<Condition<Any?>>, module: FormModule): Dimension = 20.rem

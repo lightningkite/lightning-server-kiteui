@@ -153,8 +153,8 @@ public class FormModule {
         val plain: Boolean get() = !renderer.alternative && !renderer.developer
     }
 
-    private val viewRegistrations = mutableMapOf<Place, MutableList<Registration>>()
-    private val editRegistrations = mutableListOf<Registration>()
+    internal val viewRegistrations = mutableMapOf<Place, MutableList<Registration>>()
+    internal val editRegistrations = mutableListOf<Registration>()
 
     /** True while [defaults] registers the library's renderers. */
     internal var registeringLibrary: Boolean = false
@@ -200,13 +200,23 @@ public class FormModule {
 
     internal fun <T> viewRenderer(context: RenderContext<T>): ViewRenderer<T> = viewRenderer(context, viewCandidates(context))
 
+    // Where nothing is registered at all (defaults() wasn't called, or a place it never reaches), JSON shows what is
+    // there rather than nothing, and the warning says so.
     @Suppress("UNCHECKED_CAST")
-    private fun <T> viewRenderer(context: RenderContext<T>, candidates: ViewCandidates): ViewRenderer<T> =
-        (chosen(context, candidates.registrations) ?: deadEnd(context, "view", if (context.place == Place.Line) JsonLine else JsonText)) as ViewRenderer<T>
+    private fun <T> viewRenderer(context: RenderContext<T>, candidates: ViewCandidates): ViewRenderer<T> {
+        chosen(context, candidates.registrations)?.let { return it as ViewRenderer<T> }
+        val type = context.serializer.descriptor.serialName
+        warnOnce("view $type ${context.place}", "Nothing is registered to view $type at ${context.place} or the places it falls back to, so it is drawn as JSON. Was defaults() called?")
+        return JsonText as ViewRenderer<T>
+    }
 
     @Suppress("UNCHECKED_CAST")
-    internal fun <T> editRenderer(context: RenderContext<T>): EditRenderer<T> =
-        (chosen(context, editCandidates(context)) ?: deadEnd(context, "edit", JsonText)) as EditRenderer<T>
+    internal fun <T> editRenderer(context: RenderContext<T>): EditRenderer<T> {
+        chosen(context, editCandidates(context))?.let { return it as EditRenderer<T> }
+        val type = context.serializer.descriptor.serialName
+        warnOnce("edit $type", "Nothing is registered to edit $type, so it is edited as JSON. Was defaults() called?")
+        return JsonText as EditRenderer<T>
+    }
 
     /** The width [context]'s editor wants, or else its view's. */
     internal fun <T> width(context: RenderContext<T>): Dimension? =
@@ -217,17 +227,6 @@ public class FormModule {
         val choice = remembered.state.get()[choiceKey(context)]
         val offered = offered(candidates)
         return offered.firstOrNull { it.id == choice } ?: defaultOf(candidates)?.renderer ?: offered.firstOrNull()
-    }
-
-    // Nothing is registered for this at all (defaults() wasn't called, or a place it never reaches): JSON shows what is
-    // there rather than nothing, and the warning says so.
-    private fun deadEnd(context: RenderContext<*>, verb: String, json: Renderer<*>): Renderer<*> {
-        val type = context.serializer.descriptor.serialName
-        if (warnedUnmatched.add("$verb $type ${context.place}")) {
-            val where = if (verb == "view") " at ${context.place} or the places it falls back to" else ""
-            println("WARN: Nothing is registered to $verb $type$where, so it is drawn as JSON. Was defaults() called?")
-        }
-        return json
     }
 
     // A developer renderer is the default only when nothing plain applies, since `anything` (JSON) is always beside it.
@@ -284,9 +283,11 @@ public class FormModule {
         if (candidates.isEmpty() || candidates.any { it.match != AnythingMatch }) return
         val type = context.serializer.descriptor.serialName
         val field = context.location?.path?.fields?.joinToString(".") { it.name }
-        if (warnedUnmatched.add("$type $field")) {
-            println("WARN: No renderer matches $type${field?.let { " at $it" } ?: ""}, so it is drawn by a catch-all renderer.")
-        }
+        warnOnce("$type $field", "No renderer matches $type${field?.let { " at $it" } ?: ""}, so it is drawn by a catch-all renderer.")
+    }
+
+    private fun warnOnce(key: String, message: String) {
+        if (warnedUnmatched.add(key)) println("WARN: $message")
     }
 
     /** The fields of a type that annotations don't hide, in [fieldOrder]. */

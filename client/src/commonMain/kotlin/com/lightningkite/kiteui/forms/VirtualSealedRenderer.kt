@@ -28,7 +28,7 @@ import kotlinx.serialization.descriptors.PolymorphicKind
 
 /** A server's sealed class, known from its schema: which option it is, then that option's own fields. */
 internal object VirtualSealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
-    override val id = RendererId("options")
+    override val id = RendererId("server-sealed-options")
     override val name = "Options"
     override val intent = "Picks which kind it is from a list, then shows or edits that kind's fields."
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 20.rem

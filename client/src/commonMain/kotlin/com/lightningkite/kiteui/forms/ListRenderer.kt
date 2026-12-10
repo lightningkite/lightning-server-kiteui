@@ -37,7 +37,7 @@ import kotlinx.serialization.descriptors.StructureKind
 
 /** A list or set as how many items it holds. */
 internal object ItemCount : ViewRenderer<Any?> {
-    override val id = RendererId("count")
+    override val id = RendererId("item-count")
     override val name = "Count"
     override val intent = "Shows how many items there are."
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 10.rem

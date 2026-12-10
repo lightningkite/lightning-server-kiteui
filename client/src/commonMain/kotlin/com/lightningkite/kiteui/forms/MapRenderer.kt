@@ -30,7 +30,7 @@ import kotlinx.serialization.descriptors.StructureKind
 
 /** A map as how many entries it holds. */
 internal object EntryCount : ViewRenderer<Any?> {
-    override val id = RendererId("count")
+    override val id = RendererId("entry-count")
     override val name = "Count"
     override val intent = "Shows how many entries there are."
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 10.rem

@@ -52,8 +52,8 @@ class PlacesDefaultsTest {
             "kotlin.uuid.Uuid" to "uuid",
             "kotlin.time.Instant" to "date-time",
             "kotlinx.datetime.LocalDate" to "date",
-            "com.lightningkite.services.data.Length" to "units",
-            "com.lightningkite.Length" to "units",
+            "com.lightningkite.services.data.Length" to "length",
+            "com.lightningkite.Length" to "length",
             "com.lightningkite.services.data.EmailAddress" to "email",
             "com.lightningkite.EmailAddress" to "email",
             "com.lightningkite.services.files.ServerFile" to "upload",
@@ -116,7 +116,7 @@ class PlacesDefaultsTest {
             assertSame<Any?>(ConditionSentence, module.viewRenderer(onRecord.copy(place = place)))
             assertSame<Any?>(ConditionSentence, module.viewRenderer(onText.copy(place = place)))
         }
-        assertEquals(listOf("sentence", "fill-in-the-blank"), module.options(onText).map { it.id.raw })
+        assertEquals(listOf("sentence", "condition-fill-in"), module.options(onText).map { it.id.raw })
     }
 
     private fun <T> RenderContext<T>.viewedAt(place: Place) = module.viewRenderer(copy(place = place))
@@ -175,7 +175,7 @@ class PlacesDefaultsTest {
     fun aTypeNothingElseMatchesIsJsonWithAWarning() {
         val unknown = RenderContext(kotlinx.serialization.ContextualSerializer(Any::class))
         assertSame<Any?>(JsonText, module.editRenderer(unknown))
-        assertSame<Any?>(JsonLine, unknown.viewedAt(Place.Line))
+        assertSame<Any?>(JsonText, unknown.viewedAt(Place.Line))
         assertTrue(module.warnedUnmatched.isNotEmpty())
     }
 

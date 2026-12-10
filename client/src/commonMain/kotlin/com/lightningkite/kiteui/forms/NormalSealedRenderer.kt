@@ -28,7 +28,7 @@ import kotlinx.serialization.internal.AbstractPolymorphicSerializer
 
 /** A plain Kotlin sealed class: which subclass it is, then that subclass's own fields. */
 internal object SealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
-    override val id = RendererId("options")
+    override val id = RendererId("kotlin-sealed-options")
     override val name = "Options"
     override val intent = "Picks which kind it is from a list, then shows or edits that kind's fields."
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 20.rem

@@ -32,7 +32,7 @@ private fun exportRange(start: LocalDate, endInclusive: LocalDate?): String =
 
 /** An [OngoingLocalDateRange] as a start and an end date, with "No end date" for a range still running. */
 internal object OngoingDateRange : ViewRenderer<OngoingLocalDateRange>, EditRenderer<OngoingLocalDateRange> {
-    override val id = RendererId("date-range")
+    override val id = RendererId("ongoing-date-range")
     override val name = "Date range"
     override val intent = "Shows a span of days, and picks its start and its end, which may be left open."
     override fun width(context: RenderContext<OngoingLocalDateRange>, module: FormModule): Dimension = 22.rem

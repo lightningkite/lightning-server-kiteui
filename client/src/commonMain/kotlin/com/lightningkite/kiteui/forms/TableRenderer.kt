@@ -37,12 +37,12 @@ import kotlinx.serialization.Transient
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.descriptors.StructureKind
 
-/** A list of records as a table, a column per field. */
-internal object Table : ViewRenderer<Any?> {
-    override val id = RendererId("table")
-    override val name = "Table"
-    override val intent = "Shows the records as rows of a table, a column per field."
-    override val drawsLabel = true
+/** A list of records as a table, a column per field.  Public so an app drawing its own table can tell it is chosen. */
+public object Table : ViewRenderer<Any?> {
+    override val id: RendererId = RendererId("table")
+    override val name: String = "Table"
+    override val intent: String = "Shows the records as rows of a table, a column per field."
+    override val drawsLabel: Boolean = true
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 10.rem
     override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean =
         !context.serializer.descriptor.isNullable && context.serializer.listElement()?.fields != null

@@ -86,7 +86,7 @@ internal object UuidText : ViewRenderer<Uuid>, EditRenderer<Uuid> {
 
 /** An email address or phone number as text cut to fit, for a cell, where a link would compete with the row's. */
 internal class RawText<T : IsRawString> : ViewRenderer<T> {
-    override val id = RendererId("text")
+    override val id = RendererId("raw-text")
     override val name = "Text"
     override val intent = "Shows the address or number as plain text."
     override fun width(context: RenderContext<T>, module: FormModule): Dimension = 20.rem
@@ -231,11 +231,11 @@ public fun <T> pickByMagnitude(value: T, units: List<ValueUnit<T>>): ValueUnit<T
 }
 
 internal abstract class NumericValueClassRenderer<T : Any>(
+    override val id: RendererId,
     override val name: String,
     val units: List<ValueUnit<T>>,
     val preferredUnits: List<ValueUnit<T>> = units,
 ) : ViewRenderer<T>, EditRenderer<T> {
-    override val id = RendererId("units")
     override val intent = "Shows the amount in a fitting unit, and types it in a unit picked from a list."
     override fun width(context: RenderContext<T>, module: FormModule): Dimension = 16.rem
 
@@ -311,6 +311,7 @@ private val dataSizeDecimalUnits: List<ValueUnit<DataSize>> = listOf(
     ValueUnit("TB", { it.decimalTerabytes }, { DataSize((it * 1_000_000_000_000.0).toLong()) }),
 )
 internal object DataSizeRenderer : NumericValueClassRenderer<DataSize>(
+    id = RendererId("data-size"),
     name = "Data Size",
     units = dataSizeBinaryUnits + dataSizeDecimalUnits,
     preferredUnits = dataSizeBinaryUnits,
@@ -347,6 +348,7 @@ private val lengthMetricPreferred: List<ValueUnit<Length>> = listOf(
     ValueUnit("km", { it.kilometers }, { Length(it * 1e3) }),
 )
 internal object LengthRenderer : NumericValueClassRenderer<Length>(
+    id = RendererId("length"),
     name = "Length",
     units = lengthMetricUnits + lengthImperialUnits,
     preferredUnits = lengthMetricPreferred,
@@ -367,6 +369,7 @@ private val areaMetricPreferred: List<ValueUnit<Area>> = listOf(
     ValueUnit("km²", { it.squareKilometers }, { Area(it * 1e6) }),
 )
 internal object AreaRenderer : NumericValueClassRenderer<Area>(
+    id = RendererId("area"),
     name = "Area",
     units = areaMetricUnits + listOf(
         ValueUnit("acres", { it.acres }, { Area(it * 4046.8564224) }),
@@ -385,6 +388,7 @@ private val volumeMetricPreferred: List<ValueUnit<Volume>> = listOf(
     ValueUnit("mL", { it.milliliters }, { Volume(it * 1e-6) }),
 )
 internal object VolumeRenderer : NumericValueClassRenderer<Volume>(
+    id = RendererId("volume"),
     name = "Volume",
     units = volumeMetricUnits + listOf(
         ValueUnit("fl oz", { it.liquidOunces }, { Volume(it * 2.957352956250001E-5) }),
@@ -410,6 +414,7 @@ private val massMetricPreferred: List<ValueUnit<Mass>> = listOf(
     ValueUnit("t", { it.tonnes }, { Mass(it * 1000.0) }),
 )
 internal object MassRenderer : NumericValueClassRenderer<Mass>(
+    id = RendererId("mass"),
     name = "Mass",
     units = massMetricUnits + listOf(
         ValueUnit("oz", { it.weightOunces }, { Mass(it * 0.028349523125) }),
@@ -424,6 +429,7 @@ private val speedMetricUnits: List<ValueUnit<Speed>> = listOf(
     ValueUnit("km/h", { it.kilometersPerHour }, { Speed(it * 0.2777777777777778) }),
 )
 internal object SpeedRenderer : NumericValueClassRenderer<Speed>(
+    id = RendererId("speed"),
     name = "Speed",
     units = speedMetricUnits + listOf(
         ValueUnit("ft/s", { it.feetPerSecond }, { Speed(it * 0.3048) }),
@@ -437,6 +443,7 @@ private val accelerationMetricUnits: List<ValueUnit<Acceleration>> = listOf(
     ValueUnit("km/h/s", { it.kilometersPerHourPerSecond }, { Acceleration(it * 0.2777777777777778) }),
 )
 internal object AccelerationRenderer : NumericValueClassRenderer<Acceleration>(
+    id = RendererId("acceleration"),
     name = "Acceleration",
     units = accelerationMetricUnits + listOf(
         ValueUnit("ft/s²", { it.feetPerSecondPerSecond }, { Acceleration(it * 0.3048) }),
@@ -446,6 +453,7 @@ internal object AccelerationRenderer : NumericValueClassRenderer<Acceleration>(
 )
 
 internal object ForceRenderer : NumericValueClassRenderer<Force>(
+    id = RendererId("force"),
     name = "Force",
     units = listOf(
         ValueUnit("N", { it.newtons }, { Force(it) }),
@@ -463,6 +471,7 @@ private val pressureMetricUnits: List<ValueUnit<Pressure>> = listOf(
     ValueUnit("bar", { it.bars }, { Pressure(it * 100_000.0) }),
 )
 internal object PressureRenderer : NumericValueClassRenderer<Pressure>(
+    id = RendererId("pressure"),
     name = "Pressure",
     units = pressureMetricUnits + listOf(
         ValueUnit("atm", { it.atmospheres }, { Pressure(it * 101325.0) }),
@@ -485,6 +494,7 @@ private val energyMetricUnits: List<ValueUnit<Energy>> = listOf(
 private const val JOULES_PER_KCAL: Double = 4184.0           // 1 kcal = 4184 J
 private const val JOULES_PER_BTU: Double = 1055.05585262     // 1 BTU = 1055.06 J
 internal object EnergyRenderer : NumericValueClassRenderer<Energy>(
+    id = RendererId("energy"),
     name = "Energy",
     units = energyMetricUnits + listOf(
         ValueUnit("kcal", { it.joules / JOULES_PER_KCAL }, { Energy(it * JOULES_PER_KCAL) }),
@@ -494,6 +504,7 @@ internal object EnergyRenderer : NumericValueClassRenderer<Energy>(
 )
 
 internal object PowerRenderer : NumericValueClassRenderer<Power>(
+    id = RendererId("power"),
     name = "Power",
     units = listOf(
         ValueUnit("W", { it.watts }, { Power(it) }),
@@ -505,6 +516,7 @@ internal object PowerRenderer : NumericValueClassRenderer<Power>(
 // Temperature: magnitude-based picking is misleading (273.15 K vs 0 °C is the
 // same temperature), so always default to °C.
 internal object TemperatureRenderer : NumericValueClassRenderer<Temperature>(
+    id = RendererId("temperature"),
     name = "Temperature",
     units = listOf(
         ValueUnit("°C", { it.celsius }, { Temperature(it) }),
@@ -517,6 +529,7 @@ internal object TemperatureRenderer : NumericValueClassRenderer<Temperature>(
 )
 
 internal object RelativeTemperatureRenderer : NumericValueClassRenderer<RelativeTemperature>(
+    id = RendererId("temperature-difference"),
     name = "Temperature Difference",
     units = listOf(
         ValueUnit("Δ°C", { it.celsius }, { RelativeTemperature(it) }),

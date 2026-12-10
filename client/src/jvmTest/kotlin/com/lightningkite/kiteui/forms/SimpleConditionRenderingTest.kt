@@ -34,10 +34,10 @@ class SimpleConditionRenderingTest {
     @Test
     fun simpleIsTheDefaultForDataClassesOnly() {
         assertEquals(
-            listOf("simple-filter", "fill-in-the-blank", "options"),
+            listOf("simple-filter", "condition-fill-in", "options"),
             module.editOptions(RenderContext(Condition.serializer(FilterTestRecord.serializer()))).map { it.id.raw },
         )
-        assertEquals(listOf("fill-in-the-blank", "options"), module.editOptions(RenderContext(Condition.serializer(String.serializer()))).map { it.id.raw })
+        assertEquals(listOf("condition-fill-in", "options"), module.editOptions(RenderContext(Condition.serializer(String.serializer()))).map { it.id.raw })
     }
 
     @Test
