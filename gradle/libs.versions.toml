@@ -1,10 +1,10 @@
 [versions]
 agp = "9.1.1"
 androidDesugaring = "2.1.5"
-dokka = "2.3.0"
+dokka = "2.3.1"
 firebaseMessagingKtx = "24.1.2"
-graalVmNative = "1.1.14"
-kfc = "19.16.0"
+graalVmNative = "1.1.20"
+kfc = "19.20.0"
 kotlin = "2.4.21"
 kotlinxCoroutinesTest = "1.11.0"
 ksp = "2.3.13"
