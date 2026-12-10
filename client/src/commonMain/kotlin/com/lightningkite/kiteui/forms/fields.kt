@@ -191,27 +191,16 @@ private fun ViewWriter.fieldView(form: FormModule, field: FormField<*>, value: R
         when {
             field.leaf.doesNotNeedLabel -> form.view(field.context, value)()
             sentence != null -> withSentence(sentence) { form.view(field.context, value)() }
-            // Every labelled value that is absent or empty reads alike, under its label.
+            // The view draws an absent value as absent, but without the label its renderer would have drawn.
             else -> swapView {
                 val viewer = form.viewRenderer(shown)
-                swapping(current = { value().isNotSet() }) { absent ->
-                    when {
-                        absent -> fieldWithoutBorder(field.label, description) { subtext(viewer.absentText(shown)) }
-                        viewer.drawsLabel -> form.view(field.context.copy(label = field.label, description = description), value)()
-                        else -> fieldWithoutBorder(field.label, description) { form.view(field.context, value)() }
-                    }
+                swapping(current = { viewer.drawsLabel && !isAbsent(value()) }) { drawsItsLabel ->
+                    if (drawsItsLabel) form.view(field.context.copy(label = field.label, description = description), value)()
+                    else fieldWithoutBorder(field.label, description) { form.view(field.context, value)() }
                 }
             }
         }
     }
-}
-
-private fun Any?.isNotSet(): Boolean = when (this) {
-    null -> true
-    is String -> isBlank()
-    is Collection<*> -> isEmpty()
-    is Map<*, *> -> isEmpty()
-    else -> false
 }
 
 private fun ViewWriter.withSentence(sentence: String, control: ViewWriter.() -> Unit) {

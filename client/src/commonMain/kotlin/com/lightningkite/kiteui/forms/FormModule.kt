@@ -40,6 +40,7 @@ import com.lightningkite.services.files.ServerFile
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.InternalSerializationApi
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.modules.EmptySerializersModule
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.coroutines.currentCoroutineContext
@@ -491,8 +492,8 @@ public class FormModule {
     }
 
     /**
-     * Render a read-only view of the value, by the renderer for the value that isn't null; a null reads as that
-     * renderer's [ViewRenderer.empty], or else as a dash in a line and "Not set" anywhere else.
+     * Render a read-only view of the value, by the renderer for the value that isn't null; an absent value (see
+     * [isAbsent]) reads as that renderer's [ViewRenderer.empty], or else as a dash in a line and "Not set" anywhere else.
      */
     @Suppress("UNCHECKED_CAST")
     public fun <T> view(context: RenderContext<T>, value: Reactive<T>): ElementWriter.CanAddTheme.() -> Unit {
@@ -513,11 +514,11 @@ public class FormModule {
             val writer = this
             with(this@FormModule) { with(viewer) { writer.view(inside, present) } }
         }
-        if (!context.serializer.descriptor.isNullable) return { draw(value) }
+        if (!context.serializer.descriptor.isNullable && shown.serializer.descriptor.kind != PrimitiveKind.STRING) return { draw(value) }
         return {
             swapView {
-                swapping(current = { value() == null }) { absent ->
-                    if (absent) text(viewer.absentText(shown))
+                swapping(current = { isAbsent(value()) }) { absent ->
+                    if (absent) subtext(viewer.absentText(shown))
                     else {
                         // The view may read a null once more before the swap replaces it.
                         var last: Any? = null
@@ -557,3 +558,13 @@ public class FormModule {
 }
 
 public enum class FieldOrder { Importance, Declared }
+
+/**
+ * Whether a value reads as absent: nothing, or text with nothing in it.  An empty collection isn't absent: it is drawn,
+ * and says it is empty.
+ */
+internal fun isAbsent(value: Any?): Boolean = value == null || (value is String && value.isBlank())
+
+/** What an absent value reads as: the renderer's own word, or else a dash in a line and "Not set" anywhere else. */
+internal fun <T> ViewRenderer<T>.absentText(context: RenderContext<T>): String =
+    empty(context) ?: if (context.place == Place.Line) "—" else "Not set"

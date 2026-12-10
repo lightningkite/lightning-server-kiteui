@@ -84,10 +84,6 @@ public interface EditRenderer<T> : Renderer<T> {
     public fun ElementWriter.CanAddTheme.edit(context: RenderContext<T>, value: MutableValidated<T>)
 }
 
-/** What an absent value reads as: the renderer's own word, or else a dash in a line and "Not set" anywhere else. */
-internal fun <T> ViewRenderer<T>.absentText(context: RenderContext<T>): String =
-    empty(context) ?: if (context.place == Place.Line) "—" else "Not set"
-
 /** What a renderer applies to. The builders are listed most specific first; that order is the priority. */
 public sealed interface TypeMatch<T>
 

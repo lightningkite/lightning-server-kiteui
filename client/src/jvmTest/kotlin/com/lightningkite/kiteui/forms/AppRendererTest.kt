@@ -1,6 +1,8 @@
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.kiteui.ExperimentalKiteUi
 import com.lightningkite.kiteui.testing.uiTest
+import com.lightningkite.kiteui.views.l2.table
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.direct.col
 import com.lightningkite.kiteui.views.direct.text
@@ -70,6 +72,26 @@ class AppRendererTest {
         }
         uiTest(content = { FormModule().apply { defaults() }.view(RenderContext(LocalDate.serializer().nullable, place = Place.Block), absent)() }) {
             waitForText("Not set")
+        }
+    }
+
+    @OptIn(ExperimentalKiteUi::class)
+    @Test
+    fun blankTextReadsAsAbsentInACellAndInAField() {
+        val module = FormModule().apply { defaults() }
+        val blank = Constant(FieldsTestRacer(name = "  ", club = "Striders"))
+        uiTest(content = {
+            col {
+                debugName = "page"
+                table(Constant(listOf(blank.value)),Constant(listOf(FieldsTestRacer.name, FieldsTestRacer.club).map { ColumnInfo(it).tableColumn(module) }))
+            }
+        }) {
+            assertTextVisible("—", "page")
+            assertTextVisible("Striders", "page")
+        }
+        uiTest(content = { with(module) { field(blank, FieldsTestRacer.name) } }) {
+            waitForText("Not set")
+            assertTrue("\"Name\"" in snapshot(), snapshot())
         }
     }
 }
