@@ -8,7 +8,6 @@ import com.lightningkite.kiteui.models.HeaderSemantic
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.navigation.Page
 import com.lightningkite.kiteui.views.ElementWriter
-import com.lightningkite.kiteui.views.centered
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.kiteui.views.themed
@@ -64,8 +63,8 @@ internal object RecordTitle : ViewRenderer<Any?> {
 }
 
 /**
- * A stored record (one of [FormModule.types]) boxed in a list: its title, its status chips, then the other fields its
- * table shows by default, a small label over each value.  The whole card links to the record's page when it has one.
+ * A stored record (one of [FormModule.types]) boxed in a list: its title with its status chips at the line's end, then
+ * the other fields its table shows by default across the card, a small label over each value.  The whole card links to the record's page when it has one.
  */
 internal object RecordCard : ViewRenderer<Any?> {
     override val id = RendererId("record-card")
@@ -84,17 +83,21 @@ internal object RecordCard : ViewRenderer<Any?> {
         link {
             ::to { page((value() as HasId<*>)._id) }
             col {
-                gap = 0.25.rem
-                themed(HeaderSemantic + H4Semantic).frame {
-                    module.view(context.child(serializer, Place.Title, context.location), value)()
+                gap = 0.5.rem
+                row {
+                    expanding.themed(HeaderSemantic + H4Semantic).frame {
+                        module.view(context.child(serializer, Place.Title, context.location), value)()
+                    }
+                    statusChips(value, serializer)
                 }
-                statusChips(value, serializer)
-                for (path in lines) {
-                    val location = context.location?.child(path) ?: FieldLocation(value, path)
-                    val visibility = module.savedVisibility(value, path)
-                    shownWhen { visibility() != FieldVisibility.HIDDEN }.row {
-                        centered.subtext(path.fields.joinToString(" ") { it.displayName })
-                        expanding.frame {
+                rowWrapping {
+                    gap = 1.5.rem
+                    for (path in lines) {
+                        val location = context.location?.child(path) ?: FieldLocation(value, path)
+                        val visibility = module.savedVisibility(value, path)
+                        shownWhen { visibility() != FieldVisibility.HIDDEN }.sizeConstraints(minWidth = 8.rem).col {
+                            gap = 0.rem
+                            subtext(path.fields.joinToString(" ") { it.displayName })
                             module.view(
                                 context.child(path.readSerializer, Place.Line, location, path.fields.last().serializableAnnotationsWithPkAnnotationIfId(serializer.descriptor.serialName)),
                                 value.lens { path.get(it) },
