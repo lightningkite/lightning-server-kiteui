@@ -20,6 +20,9 @@ import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.services.database.Condition
+import com.lightningkite.services.database.optics.Field
+import com.lightningkite.services.database.simplify
+import kotlinx.serialization.descriptors.SerialKind
 import com.lightningkite.services.database.SerializableAnnotation
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.serializer
@@ -84,6 +87,25 @@ public fun <T> ElementWriter.CanAddTheme.form(module: FormModule, serializer: KS
 public fun <T> ElementWriter.CanAddTheme.view(module: FormModule, serializer: KSerializer<T>, value: Reactive<T>) {
     val context = RenderContext(serializer)
     module.view(context, value)(this)
+}
+
+/**
+ * [simplify], also knowing that a field holds one of its enum's values: a test that every value passes ("role is NoOne
+ * or User or Admin or Developer or Root") is [Condition.Always].  For a condition shown to a person.
+ */
+public fun <T> Condition<T>.simplifyForReading(): Condition<T> = simplify().withEnumsCovered().simplify()
+
+@Suppress("UNCHECKED_CAST")
+private fun <T> Condition<T>.withEnumsCovered(): Condition<T> = when (this) {
+    is Condition.And -> Condition.And(conditions.map { it.withEnumsCovered() })
+    is Condition.Or -> Condition.Or(conditions.map { it.withEnumsCovered() })
+    is Condition.OnField<*, *> -> {
+        val type = key.serializer.descriptor
+        val inside = condition as? Condition.Inside<*>
+        if (inside != null && type.kind == SerialKind.ENUM && !type.isNullable && inside.values.toSet().size == type.elementsCount) Condition.Always
+        else Condition.OnField(key as Field<T, Any?>, (condition as Condition<Any?>).withEnumsCovered())
+    }
+    else -> this
 }
 
 /**

@@ -504,25 +504,27 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
                 shownWhen { loadedPermissions()[collectionName]?.isFailure == true }.text("Couldn't be loaded.")
                 val permissions = remember { permissionsOf(collectionName) }
 
-                permissionRow("Read") { permissions().read.simplify().friendly() }
-                permissionRow(
-                    "Restricted fields",
-                    visibleIf = { permissions().readMask.pairs.isNotEmpty() }
-                ) {
+                // A mask applies unless its condition holds, and a rule restricts only when its conditions can fail.
+                val hiddenFields = remember {
                     permissions().readMask.pairs
-                        .flatMap { it.first.readPaths() }
-                        .joinToString(", ") { it.properties.joinToString("'s ") { it.displayName } }
+                        .filter { (unless, _) -> unless.simplifyForReading() != Condition.Always }
+                        .flatMap { (_, masking) -> masking.affectsPaths() }
+                        .map { path -> path.joinToString("'s ") { it.displayName } }
+                        .distinct()
                 }
-                permissionRow("Create") { permissions().create.simplify().friendly() }
-                permissionRow("Update") { permissions().update.simplify().friendly() }
-                permissionRow(
-                    "Restricted fields",
-                    visibleIf = { permissions().updateRestrictions.fields.isNotEmpty() }
-                ) {
+                val restrictedFields = remember {
                     permissions().updateRestrictions.fields
-                        .joinToString(", ") { it.property.properties.joinToString("'s ") { it.displayName } }
+                        .filter { it.requires.simplifyForReading() != Condition.Always || it.limitedTo.simplifyForReading() != Condition.Always }
+                        .map { rule -> rule.property.properties.joinToString("'s ") { it.displayName } }
+                        .distinct()
                 }
-                permissionRow("Delete") { permissions().delete.simplify().friendly() }
+
+                permissionRow("Read") { permissions().read.simplifyForReading().friendly() }
+                permissionRow("Hidden fields", visibleIf = { hiddenFields().isNotEmpty() }) { hiddenFields().joinToString(", ") }
+                permissionRow("Create") { permissions().create.simplifyForReading().friendly() }
+                permissionRow("Update") { permissions().update.simplifyForReading().friendly() }
+                permissionRow("Restricted fields", visibleIf = { restrictedFields().isNotEmpty() }) { restrictedFields().joinToString(", ") }
+                permissionRow("Delete") { permissions().delete.simplifyForReading().friendly() }
             }
         }
 
@@ -733,7 +735,7 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
 
                         subtext {
                             ::content {
-                                val c = query().condition.simplify()
+                                val c = query().condition.simplifyForReading()
                                 when (c) {
                                     Condition.Always -> "This will delete ALL ${mc.serializer.counted(itemCount())} in the collection."
                                     Condition.Never -> "No items will be deleted."

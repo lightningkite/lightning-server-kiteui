@@ -57,5 +57,5 @@ internal fun <T> ModelPermissions<T>.limitedToIssue(saved: T, edited: T, path: A
         fields.take(rule.property.fields.size) == rule.property.fields && !rule.limitedTo(edited)
     }
     if (broken.isEmpty()) return null
-    return "Must be: " + broken.joinToString(" and ") { it.limitedTo.friendly() }
+    return "Must be: " + broken.joinToString(" and ") { it.limitedTo.simplifyForReading().friendly() }
 }
