@@ -61,24 +61,6 @@ internal fun ElementWriter.sectionHeading(context: RenderContext<*>) {
 }
 
 /**
- * Render a read-only view of the given type.
- *
- * @param context The FormModule containing renderer configuration (named 'context' for API compatibility)
- * @param serializer The KSerializer for the type being displayed
- * @param readable The reactive data source
- * @param annotations Optional field annotations to pass to the renderer
- */
-public fun <T> ElementWriter.CanAddTheme.view(
-    context: FormModule,
-    serializer: KSerializer<T>,
-    readable: Reactive<T>,
-    annotations: List<SerializableAnnotation> = emptyList()
-) {
-    val renderContext = RenderContext(serializer, annotations)
-    context.view(renderContext, readable)()
-}
-
-/**
  * Render an editable form for a value.
  */
 public inline fun <reified T> ElementWriter.CanAddTheme.form(module: FormModule, value: MutableReactive<T>): Unit = form(module, serializer(), value)

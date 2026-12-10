@@ -77,9 +77,3 @@ internal object SetCards : ViewRenderer<Any?>, EditRenderer<Any?> {
         }
     }
 }
-
-internal fun FormModule.registerSet() {
-    val set = shape("set") { it.isSet }
-    register(set, Place.Block, SetCards)
-    register(set, SetCards)
-}

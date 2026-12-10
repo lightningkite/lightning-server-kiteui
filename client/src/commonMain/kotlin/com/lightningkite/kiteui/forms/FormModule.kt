@@ -62,12 +62,7 @@ public class FormModule {
 
     // ===== External Service Configuration =====
 
-    /**
-     * File upload handler. Set this to enable file upload functionality.
-     *
-     * When set, ServerFileRenderer will show an upload button that calls this function.
-     * The function should upload the file and return the resulting ServerFile.
-     */
+    /** Uploads a chosen file and returns it as a [ServerFile]; without it, a file can't be uploaded. */
     public var fileUpload: (suspend (FileReference) -> ServerFile)? = null
 
     /**
@@ -157,14 +152,16 @@ public class FormModule {
     internal val viewRegistrations = mutableMapOf<Place, MutableList<Registration>>()
     internal val editRegistrations = mutableListOf<Registration>()
 
-    /** True while [defaults] registers the library's renderers. */
     internal var registeringLibrary: Boolean = false
-
-    /** Each type and field that nothing but `anything` matched, so each is warned about once. */
     internal val warnedUnmatched: MutableSet<String> = mutableSetOf()
-
-    /** Each place and field whose declaring model wasn't known when keying a choice, so each is warned about once. */
     internal val warnedUnknownOwners: MutableSet<String> = mutableSetOf()
+
+    // Worked out once per type: a table asks for its title on every row.
+    private val descriptions = HashMap<KSerializer<*>, RecordDescription<*>>()
+
+    @Suppress("UNCHECKED_CAST")
+    internal fun <T> describe(serializer: KSerializer<T>): RecordDescription<T> =
+        descriptions.getOrPut(serializer) { describeSchema(serializer) } as RecordDescription<T>
 
     /** Draws values that [match] accepts at [place] with [renderer]; with [within], only inside that enclosure. */
     public fun <T> register(match: TypeMatch<T>, place: Place, renderer: ViewRenderer<T>, within: Enclosure? = null) {
@@ -461,22 +458,6 @@ public class FormModule {
             .minOrNull()
             ?: FieldVisibility.EDIT
 
-    // ===== Convenience Methods =====
-
-    /**
-     * Create a [RenderContext] for a top-level value (no field annotations).
-     */
-    public fun <T> context(serializer: KSerializer<T>): RenderContext<T> =
-        RenderContext(serializer)
-
-    /**
-     * Create a [RenderContext] for a field with its annotations.
-     */
-    public fun <T> context(
-        serializer: KSerializer<T>,
-        fieldAnnotations: List<SerializableAnnotation>
-    ): RenderContext<T> = RenderContext(serializer, fieldAnnotations)
-
     // ===== Rendering Entry Points =====
 
     /**
@@ -543,10 +524,9 @@ public class FormModule {
         return values.map { if (it == null) "" else texts.next() }
     }
 
-    /**
-     * Whether a plain editor other than the record's fields takes [context], such as a coordinate's, a date range's or
-     * a sealed class's own editor.
-     */
+    // Whether a plain editor other than the record's fields takes [context], such as a coordinate's, a date range's or
+    // a sealed class's own editor: the one statement of "a single value, though a class", which the record's renderers
+    // read. It asks the registrations because an app makes a type single-valued just by registering an editor for it.
     @Suppress("UNCHECKED_CAST")
     internal fun hasOwnEditor(context: RenderContext<*>): Boolean = editRegistrations.any { registration ->
         registration.renderer !is Fields && registration.match != AnythingMatch && registration.plain &&

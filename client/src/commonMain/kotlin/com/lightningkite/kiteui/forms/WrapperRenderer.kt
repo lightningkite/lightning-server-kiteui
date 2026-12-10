@@ -47,7 +47,7 @@ internal object Wrapped : ViewRenderer<Any?>, EditRenderer<Any?> {
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Any?>, value: MutableValidated<Any?>) {
         val (wrapper, inner) = inner(context)
-        module.form(inner, (value.lens(get = { wrapper.inner(it) }, set = { wrapper.outer(it) }) as MutableReactive<Any?>).validated())()
+        module.form(inner, value.lens(get = { wrapper.inner(it) }, set = { wrapper.outer(it) }))()
     }
 }
 

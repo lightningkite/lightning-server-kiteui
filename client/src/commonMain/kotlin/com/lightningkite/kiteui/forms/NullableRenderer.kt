@@ -48,15 +48,10 @@ internal object OptionalValue : EditRenderer<Any?> {
             }
             expanding.swapView {
                 swapping(current = { present() }) { isPresent ->
-                    if (isPresent) module.form(inner, value.lens(get = { it ?: ifNotNull }, set = { it }).validated())()
+                    if (isPresent) module.form(inner, value.lens(get = { it ?: ifNotNull }, set = { it }))()
                     else text("N/A")
                 }
             }
         }
     }
-}
-
-internal fun FormModule.registerNullable() {
-    // Registered before every other editor of nullable values (see defaults), which win over it at the same level.
-    register(shape("nullable") { it.isNullable }, OptionalValue)
 }

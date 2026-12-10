@@ -17,6 +17,7 @@ import com.lightningkite.reactive.lensing.validation.MutableValidated
 import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.services.database.default
 import com.lightningkite.services.database.nullElement
+import com.lightningkite.services.database.optics.fields
 import kotlinx.serialization.ExperimentalSerializationApi
 
 /**
@@ -31,7 +32,7 @@ internal object OptionalSection : EditRenderer<Any?> {
     override val drawsLabel = true
     override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean {
         val inner = context.serializer.nullElement() ?: return false
-        return !inner.descriptor.isInline && module.editRenderer(context.notNull()) is Fields
+        return !inner.descriptor.isInline && !inner.fields.isNullOrEmpty() && !module.hasOwnEditor(context.notNull())
     }
 
     context(module: FormModule)
@@ -65,7 +66,7 @@ internal object OptionalSection : EditRenderer<Any?> {
                     // Holds the last value while the swap to "Add" catches up with a Remove.
                     var last: Any? = value.state.getOrNull() ?: return@col
                     val nonNull = value.lens(get = { (it ?: last).also { last = it } }, set = { it })
-                    module.form(inner, nonNull.validated())()
+                    module.form(inner, nonNull)()
                 }
                 else col {
                     atStart.shownWhen { mayAdd() }.button {
@@ -80,8 +81,4 @@ internal object OptionalSection : EditRenderer<Any?> {
             }
         }
     }
-}
-
-internal fun FormModule.registerOptionalSection() {
-    register(shape("nullable") { it.isNullable }, OptionalSection)
 }

@@ -132,20 +132,3 @@ internal object ListCards : ViewRenderer<Any?>, EditRenderer<Any?> {
         }
     }
 }
-
-internal fun FormModule.registerCollections() {
-    val list = kind(StructureKind.LIST)
-    register(list, Place.Line, ItemCount)
-    // Before the vertical list, so it is offered beside it but is the default only for sort parts.
-    register(list, Place.Block, HorizontalChips)
-    register(list, HorizontalChips)
-    register(list, Place.Block, ListCards)
-    // Beside the table a section of records is drawn as.
-    register(list, Place.Section, ListCards)
-    register(list, ListCards)
-    val sortParts = shape("sort parts") {
-        it.kind == StructureKind.LIST && it.getElementDescriptor(0).serialNameFQN() == SortPartSerializer(NothingSerializer()).descriptor.serialNameFQN()
-    }
-    register(sortParts, Place.Block, HorizontalChips)
-    register(sortParts, HorizontalChips)
-}

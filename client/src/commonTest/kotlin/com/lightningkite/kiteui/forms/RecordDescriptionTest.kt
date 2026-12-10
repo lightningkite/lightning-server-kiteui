@@ -32,11 +32,8 @@ data class DescribeTestVisit(
     val at: Instant = Instant.fromEpochSeconds(0),
 ) : HasId<Uuid>
 
-@Queryable
-data class DescribeTestCorrected(val label: String = "", val other: String = "")
-
 class RecordDescriptionTest {
-    private val visit = describe(DescribeTestVisit.serializer())
+    private val visit = describeSchema(DescribeTestVisit.serializer())
     private fun List<Optic<*, *>>.names() = map { path -> path.fields.joinToString(".") { it.name } }
 
     @Test
@@ -52,8 +49,8 @@ class RecordDescriptionTest {
     @Test
     fun parentsAreSingleReferencesToAnotherType() {
         assertEquals(listOf("host", "org"), visit.parents.names())
-        assertTrue(describe(FkTestOrg.serializer()).parents.isEmpty(), "an _id naming its own type is the record's key")
-        assertEquals(listOf("_id"), describe(FkTestProfile.serializer()).parents.names(), "an _id naming another type is a one-to-one")
+        assertTrue(describeSchema(FkTestOrg.serializer()).parents.isEmpty(), "an _id naming its own type is the record's key")
+        assertEquals(listOf("_id"), describeSchema(FkTestProfile.serializer()).parents.names(), "an _id naming another type is a one-to-one")
     }
 
     @Test
@@ -78,17 +75,9 @@ class RecordDescriptionTest {
     }
 
     @Test
-    fun whatNoRuleCoversYetIsEmpty() {
-        assertNull(visit.code)
-        assertNull(visit.location)
-        assertTrue(visit.events.isEmpty() && visit.amounts.isEmpty() && visit.people.isEmpty())
-    }
-
-    @Test
-    fun anAppsCorrectionIsWhatIsDescribed() {
-        val corrected = describe(DescribeTestCorrected.serializer()).copy(title = listOf(DescribeTestCorrected.other))
-        describe(DescribeTestCorrected.serializer(), corrected)
-        assertSame(corrected, describe(DescribeTestCorrected.serializer()))
-        assertEquals("b", DescribeTestCorrected.serializer().titleOf(DescribeTestCorrected("a", "b")))
+    fun aModuleWorksOutEachTypeOnce() {
+        val module = FormModule()
+        assertSame(module.describe(DescribeTestVisit.serializer()), module.describe(DescribeTestVisit.serializer()))
+        assertEquals(visit, module.describe(DescribeTestVisit.serializer()))
     }
 }

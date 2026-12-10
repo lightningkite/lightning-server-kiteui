@@ -111,21 +111,9 @@ internal object ConditionFillIn : ViewRenderer<Condition<Any?>>, EditRenderer<Co
             expanding.swapView {
                 swapping(current = { shown() }) { option ->
                     val sub = partContext(context, option.serializer)
-                    module.form(sub, (value.lens(get = { if (option.isInstance(it)) it else sub.serializer.default() }, set = { it }) as MutableReactive<Condition<Any?>>).validated())(centeredVertically)
+                    module.form(sub, value.lens(get = { if (option.isInstance(it)) it else sub.serializer.default() }, set = { it }))(centeredVertically)
                 }
             }
         }
     }
-}
-
-// The simple editor fits only conditions on records; fill-in-the-blank stays offered beside it, and is the editor for
-// any other condition.  Registered after it, so among equals it comes first.
-internal fun FormModule.registerCondition() {
-    @Suppress("UNCHECKED_CAST")
-    val condition = exactly(Condition.serializer(NothingSerializer())) as TypeMatch<Condition<Any?>>
-    register(condition, Place.Line, ConditionSentence)
-    register(condition, Place.Block, ConditionFillIn)
-    register(condition, Place.Block, ConditionSentence)
-    register(condition, ConditionFillIn)
-    register(condition, SimpleFilter)
 }

@@ -69,7 +69,7 @@ internal object SealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
             expanding.swapView {
                 swapping(current = { shown() }) { option ->
                     val sub = optionContext(context, option.serializer)
-                    module.form(sub, (value.lens(get = { if (serializer.serializableOptionsIdentify(it) == option) it else sub.serializer.default() }, set = { it }) as MutableReactive<Any?>).validated())()
+                    module.form(sub, value.lens(get = { if (serializer.serializableOptionsIdentify(it) == option) it else sub.serializer.default() }, set = { it }))()
                 }
             }
         }

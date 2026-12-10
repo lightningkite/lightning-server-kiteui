@@ -48,7 +48,7 @@ internal object RecordTitle : ViewRenderer<Any?> {
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
         row {
-            for (path in describe(context.serializer).title) {
+            for (path in module.describe(context.serializer).title) {
                 val location = context.location?.child(path) ?: FieldLocation(value, path)
                 module.view(titleContext(context, path, location), value.lens { path.get(it) })()
             }
@@ -56,7 +56,7 @@ internal object RecordTitle : ViewRenderer<Any?> {
     }
 
     override suspend fun exportTexts(context: RenderContext<Any?>, values: List<Any?>, module: FormModule): List<String> {
-        val textsByTitle = describe(context.serializer).title.map { path ->
+        val textsByTitle = module.describe(context.serializer).title.map { path ->
             module.exportTexts(titleContext(context, path, context.location?.child(path)), values.map { path.get(it) })
         }
         return values.indices.map { row -> textsByTitle.joinToString(" ") { it[row] } }
@@ -79,7 +79,7 @@ internal object RecordCard : ViewRenderer<Any?> {
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
         val serializer = context.serializer
         val page = module.typeInfo(serializer.descriptor.serialName)!!.page as (Any?) -> (() -> Page)?
-        val description = describe(serializer)
+        val description = module.describe(serializer)
         val lines = serializer.defaultColumns().filter { it !in description.title && it !in description.statuses }
         link {
             ::to { page((value() as HasId<*>)._id) }

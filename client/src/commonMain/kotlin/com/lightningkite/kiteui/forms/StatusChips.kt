@@ -29,7 +29,7 @@ import kotlin.time.Instant
 /** A chip per @Status field that has something to say: an enum's value, a date range's Upcoming / Active / Past, or the field's name when a Boolean is true or a nullable is set. */
 context(form: FormModule)
 public fun <T> ElementWriter.CanAddTheme.statusChips(on: Reactive<T>, serializer: KSerializer<T>) {
-    val statusFields = describe(serializer).statuses.mapNotNull { path ->
+    val statusFields = form.describe(serializer).statuses.mapNotNull { path ->
         path.fields.last().statusWording()?.let { wording -> Triple(path, wording, form.visibility(on, path)) }
     }
     if (statusFields.isEmpty()) return

@@ -317,11 +317,3 @@ public fun <T> ElementWriter.CanAddTheme.renderTable(
         },
     )
 }
-
-// A page of records falls back to a section.
-internal fun FormModule.registerTable() {
-    register(kind(StructureKind.LIST), Place.Block, Table)
-    register(kind(StructureKind.LIST), Place.Section, Table)
-    // Beside the set's own cards, so a set of records is a table too.
-    register(shape("set") { it.isSet }, Place.Block, Table)
-}

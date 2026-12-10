@@ -138,7 +138,7 @@ public fun <T> KSerializer<T>.naturalSort(): List<SortPart<T>> {
         (it as? SerializableAnnotationValue.StringValue)?.value?.let {
             DefaultUriFormat.decodeFromString(SortPart.serializer(this@naturalSort), it)
         }
-    } ?: describe(this).mainDate?.let {
+    } ?: describeSchema(this).mainDate?.let {
         // Timestamps - sort descending (most recent first)
         @Suppress("UNCHECKED_CAST")
         listOf(SortPart(it as Optic<T, Instant>, ascending = false))
@@ -151,7 +151,7 @@ public fun <T> KSerializer<T>.naturalSort(): List<SortPart<T>> {
                 ascending = true
             )
         )
-    } ?: describe(this).title.singleOrNull()?.takeIf { it.serializer == String.serializer() }?.let {
+    } ?: describeSchema(this).title.singleOrNull()?.takeIf { it.serializer == String.serializer() }?.let {
         @Suppress("UNCHECKED_CAST")
         listOf(SortPart(it as Optic<T, String>, ascending = true))
     } ?: fields?.firstOrNull()?.let {
@@ -221,7 +221,7 @@ public fun <T> KSerializer<T>.defaultTitleFields(): List<Optic<T, *>> {
 
 /** What a record is called: its title fields joined with spaces. */
 public fun <T> KSerializer<T>.titleOf(item: T): String =
-    describe(this).title.joinToString(" ") { it.get(item).toString() }
+    describeSchema(this).title.joinToString(" ") { it.get(item).toString() }
 
 private val titleFieldNames = listOf("name", "title", "subject", "label", "email", "slug", "key")
 

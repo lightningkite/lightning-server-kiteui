@@ -89,7 +89,7 @@ internal object SimpleFilter : EditRenderer<Condition<Any?>> {
                             if (valueType == null) expanding.space()
                             else expanding.frame {
                                 module.form(
-                                    RenderContext(valueType, path.fields.last().serializableAnnotations),
+                                    context.child(valueType, context.place, location = null, path.fields.last().serializableAnnotations),
                                     part.lens(
                                         get = { it.toFilterRow(type)?.value ?: path.defaultValue(operator) },
                                         set = { FilterRow(path, operator, it).toCondition() }

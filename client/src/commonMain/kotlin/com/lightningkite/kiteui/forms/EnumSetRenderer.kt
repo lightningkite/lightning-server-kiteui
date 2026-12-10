@@ -60,10 +60,3 @@ internal object EnumCheckboxes : ViewRenderer<Any?>, EditRenderer<Any?> {
         }
     }
 }
-
-internal fun FormModule.registerEnumSet() {
-    val enumSet = shape("enum set") { it.isSet && it.getElementDescriptor(0).kind == SerialKind.ENUM }
-    register(enumSet, Place.Line, EnumCheckboxes)
-    register(enumSet, Place.Block, EnumCheckboxes)
-    register(enumSet, EnumCheckboxes)
-}

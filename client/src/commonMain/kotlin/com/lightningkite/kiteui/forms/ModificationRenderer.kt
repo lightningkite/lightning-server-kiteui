@@ -91,7 +91,7 @@ internal object ModificationFillIn : ViewRenderer<Modification<Any?>>, EditRende
             expanding.swapView {
                 swapping(current = { shown() }) { option ->
                     val sub = partContext(context, option.serializer)
-                    module.form(sub, (value.lens(get = { if (option.isInstance(it)) it else sub.serializer.default() }, set = { it }) as MutableReactive<Modification<Any?>>).validated())(centeredVertically)
+                    module.form(sub, value.lens(get = { if (option.isInstance(it)) it else sub.serializer.default() }, set = { it }))(centeredVertically)
                 }
             }
         }

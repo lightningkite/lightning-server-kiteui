@@ -71,10 +71,10 @@ internal object VirtualSealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
             expanding.swapView {
                 swapping(current = { shown() }) { option ->
                     val sub = optionContext(context, option)
-                    module.form(sub, (value.lens(
+                    module.form(sub, value.lens(
                         get = { (it as VirtualSealedInstance).takeIf { it.option.index == option.index }?.value ?: sub.serializer.default() },
                         set = { VirtualSealedInstance(option, it!!) },
-                    ) as MutableReactive<Any?>).validated())()
+                    ))()
                 }
             }
         }
