@@ -161,7 +161,7 @@ public fun <T> ColumnInfo<T>.tableColumn(module: FormModule, enclosing: List<Enc
     val drawnAt = module.drawnAt(column)
     return TableColumn(
         name = { header },
-        sizing = TableColumn.Sizing.Fixed(viewer.width(column.notNull(), module) ?: 8.rem),
+        sizing = TableColumn.Sizing.Fixed(viewer.width(column.notNull(), module) ?: 12.rem),
         render = { row ->
             val visibility = module.savedVisibility(row, path)
             val value = row.lens(path as Optic<Any?, Any?>)

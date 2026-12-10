@@ -38,8 +38,8 @@ class PlacesDefaultsTest {
     private val module = FormModule().apply { defaults() }
 
     @Test
-    fun textIsAsWideAsItsMaxLengthSuggests() {
-        assertEquals(12.rem, module.width(RenderContext(String.serializer())))
+    fun textIsAsWideAsItsMaxLengthSuggestsAndOfNoKnownLengthHasNoWidth() {
+        assertNull(module.width(RenderContext(String.serializer())))
         assertEquals(8.rem, module.width(RenderContext(String.serializer(), FieldsTestRacer.name.serializableAnnotations)))
     }
 
@@ -86,8 +86,8 @@ class PlacesDefaultsTest {
         val equal = RenderContext(Condition.Equal.serializer(String.serializer()))
         assertSame<Any?>(Wrapped, module.editRenderer(equal))
         assertSame<Any?>(Wrapped, module.viewRenderer(equal.copy(place = Place.Line)))
-        val textWidth = module.width(RenderContext(String.serializer()))
-        assertTrue(textWidth != null && module.width(equal) == textWidth, "a wrapper is as wide as what it wraps")
+        val numberWidth = module.width(RenderContext(Int.serializer()))
+        assertTrue(numberWidth != null && module.width(RenderContext(Condition.Equal.serializer(Int.serializer()))) == numberWidth, "a wrapper is as wide as what it wraps")
         val code = virtual(PlacesCode.serializer())
         assertEquals(false, code.descriptor.isInline)
         assertEquals("text", module.editRenderer(RenderContext(code))?.id?.raw)

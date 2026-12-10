@@ -1,5 +1,6 @@
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.kiteui.models.Dimension
 import com.lightningkite.kiteui.models.px
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.ElementWriter
@@ -95,6 +96,12 @@ internal class FormField<T>(
         Place.Block,
         enclosing,
     )
+
+    /**
+     * How wide this field wants to be, or null when it needs the whole width: text of no known length, or a renderer
+     * that draws its own label (a section such as a record or a list, whose width is only for a table column; a checkbox).
+     */
+    fun width(form: FormModule): Dimension? = form.width(context)?.takeUnless { form.editRenderer(context).drawsLabel }
 }
 
 // A virtual field (the admin's) doesn't know its owner, so it is found as the registered struct holding that very field.
@@ -213,17 +220,14 @@ private fun ViewWriter.withSentence(sentence: String, control: ViewWriter.() -> 
 
 private const val MAX_ROW_WIDTH_REM = 50.0
 private const val MAX_ROW_FIELDS = 4
-private const val UNKNOWN_FIELD_WIDTH_REM = 10.0
+private const val UNKNOWN_FIELD_WIDTH_REM = 12.0
 // Room the page needs beside the fields themselves before a row can stay horizontal.
 private const val ROW_SCREEN_MARGIN_REM = 10.0
 
-internal fun <T> ElementWriter.CanAddTheme.fieldRows(
-    form: FormModule,
-    fields: List<FormField<T>>,
-    renderField: ElementWriter.CanAddTheme.(FormField<T>) -> Unit,
-) {
-    fun FormField<T>.width() = form.width(context)?.let { it.px / 1.rem.px } ?: UNKNOWN_FIELD_WIDTH_REM
+private fun FormField<*>.widthRem(form: FormModule) = width(form)?.let { it.px / 1.rem.px } ?: UNKNOWN_FIELD_WIDTH_REM
 
+/** Each field on a line of its own, except that the members of a `@Group` share one when they fit. */
+internal fun <T> groupedRows(form: FormModule, fields: List<FormField<T>>): List<List<FormField<T>>> {
     val rows = mutableListOf<List<FormField<T>>>()
     val emittedGroups = mutableSetOf<String>()
     for (field in fields) {
@@ -234,17 +238,24 @@ internal fun <T> ElementWriter.CanAddTheme.fieldRows(
         }
         if (!emittedGroups.add(groupName)) continue  // already emitted alongside the rest of its group
         val members = fields.filter { it.leaf.group == groupName }
-        if (members.size <= MAX_ROW_FIELDS && members.sumOf { it.width() } <= MAX_ROW_WIDTH_REM) rows.add(members)
+        if (members.size <= MAX_ROW_FIELDS && members.sumOf { it.widthRem(form) } <= MAX_ROW_WIDTH_REM) rows.add(members)
         else members.forEach { rows.add(listOf(it)) }
     }
+    return rows
+}
 
+internal fun <T> ElementWriter.CanAddTheme.fieldRows(
+    form: FormModule,
+    fields: List<FormField<T>>,
+    renderField: ElementWriter.CanAddTheme.(FormField<T>) -> Unit,
+) {
     col {
-        for (row in rows) {
+        for (row in groupedRows(form, fields)) {
             if (row.size == 1) {
                 renderField(row.single())
             } else {
                 // Stack vertically once the screen can no longer hold the fields at their desired widths
-                rowCollapsingToColumn((row.sumOf { it.width() } + ROW_SCREEN_MARGIN_REM).rem) {
+                rowCollapsingToColumn((row.sumOf { it.widthRem(form) } + ROW_SCREEN_MARGIN_REM).rem) {
                     for (field in row) expanding.renderField(field)
                 }
             }

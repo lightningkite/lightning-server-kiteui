@@ -79,8 +79,8 @@ internal object Text : ViewRenderer<String>, EditRenderer<String> {
     override val id = RendererId("text")
     override val name = "Text"
     override val intent = "Shows and types a line of text."
-    override fun width(context: RenderContext<String>, module: FormModule): Dimension =
-        ((context.averageLength ?: 20).coerceAtMost(50) * 0.6).coerceAtLeast(8.0).rem
+    override fun width(context: RenderContext<String>, module: FormModule): Dimension? =
+        context.averageLength?.let { (it.coerceAtMost(50) * 0.6).coerceAtLeast(8.0).rem }
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<String>, value: Reactive<String>) {
@@ -100,7 +100,6 @@ internal object MultilineText : ViewRenderer<String>, EditRenderer<String> {
     override val id = RendererId("multiline")
     override val name = "Multiline text"
     override val intent = "Shows and types text that runs over several lines."
-    override fun width(context: RenderContext<String>, module: FormModule): Dimension = 30.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<String>, value: Reactive<String>) {
