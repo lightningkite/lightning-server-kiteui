@@ -64,7 +64,9 @@ object StaffNoteEndpoints : ServerBuilder() {
     val info = Server.database.modelInfo(
         auth = UserAuth.require(),
         tableName = "StaffNote",
-        permissions = { ModelPermissions.allowAll<StaffNote>() },
+        permissions = {
+            ModelPermissions(all = Condition.Always, updateRestriction = updateRestrictions<StaffNote> { it.createdAt.cannotBeModified() })
+        },
     )
     val rest = path include ModelRestEndpoints(info)
 }
