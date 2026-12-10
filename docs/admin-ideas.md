@@ -96,6 +96,27 @@ None at the moment.
 - HTML shown sandboxed; URLs as links; image URLs as previews; maps as key = value. (human-relay)
 - Enum on/off and rename per organization (`Set<Enum>` plus a name map). (time tracker)
 - Ordered enums offered only up to the editor's own level. (usbe)
+- Specialised renderers, each a sensible default in some places and an offered alternative in others:
+  - a data class whose fields all share a type (a week of days): a grid
+  - a sequence of nullable events (reported, received, approved): a stepper
+  - a date or date range across a collection: a calendar or timeline
+  - an enum across a collection: a board; its counts as a bar
+  - money across a collection: a column total; one amount against another as a progress bar
+  - name, email and phone together: a contact block
+  - an address: a postal block, with a small map when coordinates exist
+  - located records across a collection: a map with pins
+  - images across a collection: a gallery
+  - a reference to the same type (a parent): a tree
+  - a number between bounds: a bar or percent
+- Standard types in Service Abstractions for the shapes above that recur in every app, such as a contact
+  (name, email, phone) and a postal address, so a renderer can be registered once for the type and no
+  model has to be recognised by its field names. (owner's suggestion)
+
+### Developer renderers behind a setting
+An audit (`tmp/renderer-research-2/option-audit.md`) found JSON offered as an alternative for every kind of value,
+Hex on every Int and Long, and "Fields" on single-value types such as an email address. These are useful to
+developers and are never the default, so they stay; the idea is to mark a renderer as developer-oriented and let a
+setting decide whether a user is offered them in the switcher.
 
 ### Splitting or sizing renderers
 `columnWidth` is a fact about a table cell, yet field row-fitting in `fields.kt` borrows it, which has produced silly
@@ -107,6 +128,13 @@ Nothing is built; to be revisited.
 - **One interface whose renderers declare a size** (compact or full), fields preferring full and cells preferring
   compact. The owner's verdict: size-based picking could often pick the wrong thing, and there is no describable
   algorithm for the right pick; too big a hop for now.
+
+### Research directions
+- **Design first, extract rules after.** Take real models from several projects, let agents design the best UI
+  for each one by hand with no demand that it generalise, then question them about why each choice was made and
+  turn the reasons into rules. Check the rules by regenerating those screens, and screens for models nobody
+  designed, from the rules alone. (owner's suggestion; studies so far asked designers for rules up front, in
+  `tmp/renderer-research-2` and `-3`)
 
 ### Small touches
 - Copy buttons on tokens and links, and on IDs elsewhere than a record's header. (human-relay, usbe)
