@@ -31,6 +31,7 @@ import com.lightningkite.services.database.*
 import com.lightningkite.lightningserver.db.RefreshPolicy
 import com.lightningkite.lightningserver.db.ModelCache
 import com.lightningkite.reactive.context.ReactiveContext
+import com.lightningkite.reactive.context.awaitOnce
 import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.context.reactive
 import com.lightningkite.reactive.core.*
@@ -620,7 +621,20 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
                         action = if (!wide) null else { row -> selectedId.value = idOf(row) },
                         rowTheme = { if (wide && idOf(it) == shownId()) SelectedSemantic else ThemeDerivation.None },
                     )
-                    else scrolling.frame { forms.view(page, remember { items()() })() }
+                    else scrolling.col {
+                        val rows = remember { items()() }
+                        forms.view(page, rows)()
+                        // The library's collection views get only the rows loaded so far (how they would page through a
+                        // server is still open), so a full page says so and loads more on request.
+                        val full = remember { rows().size >= items().limit }
+                        shownWhen { full() }.row {
+                            centered.subtext { ::content { "Showing the first ${rows().size}." } }
+                            button {
+                                text("Show more")
+                                onClick { items.awaitOnce().let { it.limit(it.limit + 100) } }
+                            }
+                        }
+                    }
                 }
             }
         }

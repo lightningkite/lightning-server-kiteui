@@ -65,7 +65,7 @@ internal object ListCards : ViewRenderer<Any?>, EditRenderer<Any?> {
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
-        val elementContext = context.elementContext(Place.Block)
+        val elementContext = context.elementContext(Place.Card)
         col {
             gap = 0.px
             sectionHeading(context)

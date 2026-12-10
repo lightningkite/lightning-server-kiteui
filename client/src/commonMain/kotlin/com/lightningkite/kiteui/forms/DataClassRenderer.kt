@@ -3,12 +3,20 @@
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.kiteui.models.Dimension
+import com.lightningkite.kiteui.models.H4Semantic
+import com.lightningkite.kiteui.models.HeaderSemantic
 import com.lightningkite.kiteui.models.rem
+import com.lightningkite.kiteui.navigation.Page
 import com.lightningkite.kiteui.views.ElementWriter
+import com.lightningkite.kiteui.views.centered
 import com.lightningkite.kiteui.views.direct.*
+import com.lightningkite.kiteui.views.expanding
+import com.lightningkite.kiteui.views.themed
+import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.lensing.lens
 import com.lightningkite.reactive.lensing.validation.MutableValidated
+import com.lightningkite.services.database.HasId
 import com.lightningkite.services.database.SerializableAnnotation
 import com.lightningkite.services.database.SerializableAnnotationValue
 import com.lightningkite.services.database.optics.Field
@@ -52,6 +60,50 @@ internal object RecordTitle : ViewRenderer<Any?> {
             module.exportTexts(titleContext(context, path, context.location?.child(path)), values.map { path.get(it) })
         }
         return values.indices.map { row -> textsByTitle.joinToString(" ") { it[row] } }
+    }
+}
+
+/**
+ * A stored record (one of [FormModule.types]) boxed in a list: its title, its status chips, then the other fields its
+ * table shows by default, a small label over each value.  The whole card links to the record's page when it has one.
+ */
+internal object RecordCard : ViewRenderer<Any?> {
+    override val id = RendererId("record-card")
+    override val name = "Card"
+    override val intent = "Shows the record's title, status and main fields, and opens it."
+    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean =
+        module.typeInfo(context.serializer.descriptor.serialName) != null
+
+    @Suppress("UNCHECKED_CAST")
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
+        val serializer = context.serializer
+        val page = module.typeInfo(serializer.descriptor.serialName)!!.page as (Any?) -> (() -> Page)?
+        val description = describe(serializer)
+        val lines = serializer.defaultColumns().filter { it !in description.title && it !in description.statuses }
+        link {
+            ::to { page((value() as HasId<*>)._id) }
+            col {
+                gap = 0.25.rem
+                themed(HeaderSemantic + H4Semantic).frame {
+                    module.view(context.child(serializer, Place.Title, context.location), value)()
+                }
+                statusChips(value, serializer)
+                for (path in lines) {
+                    val location = context.location?.child(path) ?: FieldLocation(value, path)
+                    val visibility = module.savedVisibility(value, path)
+                    shownWhen { visibility() != FieldVisibility.HIDDEN }.row {
+                        centered.subtext(path.fields.joinToString(" ") { it.displayName })
+                        expanding.frame {
+                            module.view(
+                                context.child(path.readSerializer, Place.Line, location, path.fields.last().serializableAnnotationsWithPkAnnotationIfId(serializer.descriptor.serialName)),
+                                value.lens { path.get(it) },
+                            )()
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -135,6 +187,7 @@ public val Field<*, *>.group: String?
 internal fun FormModule.registerRecords() {
     val record = kind(StructureKind.CLASS)
     register(record, Place.Line, RecordTitle)
+    register(record, Place.Card, RecordCard)
     val fields = Fields(developer = false)
     register(record, Place.Block, fields)
     register(record, fields)
