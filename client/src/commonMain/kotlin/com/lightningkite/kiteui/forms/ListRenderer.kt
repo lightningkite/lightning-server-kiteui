@@ -63,14 +63,9 @@ internal object ListCards : ViewRenderer<Any?>, EditRenderer<Any?> {
     override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean =
         !context.serializer.descriptor.isNullable && !context.serializer.descriptor.isSet
 
-    @Suppress("UNCHECKED_CAST")
-    private fun elementContext(context: RenderContext<Any?>): RenderContext<Any?> =
-        context.elementContext(context.serializer.listElement() as KSerializer<Any?>)
-            .copy(enclosing = context.enclosing + Enclosure(context.place, id))
-
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
-        val elementContext = elementContext(context)
+        val elementContext = context.elementContext(Place.Block)
         col {
             gap = 0.px
             sectionHeading(context)
@@ -89,7 +84,7 @@ internal object ListCards : ViewRenderer<Any?>, EditRenderer<Any?> {
     @Suppress("UNCHECKED_CAST")
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Any?>, value: MutableValidated<Any?>) {
-        val elementContext = elementContext(context)
+        val elementContext = context.elementContext(Place.Block)
         val list = value as MutableReactive<List<Any?>>
         col {
             gap = 0.px

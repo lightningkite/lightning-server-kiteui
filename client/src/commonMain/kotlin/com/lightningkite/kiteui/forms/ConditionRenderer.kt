@@ -77,10 +77,8 @@ internal object ConditionFillIn : ViewRenderer<Condition<Any?>>, EditRenderer<Co
         get() = wording[serializer.descriptor.serialName] ?: serializer.displayName
 
     @Suppress("UNCHECKED_CAST")
-    private fun partContext(context: RenderContext<Condition<Any?>>, part: KSerializer<*>): RenderContext<Condition<Any?>> = RenderContext(
-        part as KSerializer<Condition<Any?>>, context.fieldAnnotations, place = context.place,
-        enclosing = context.enclosing + Enclosure(context.place, id), route = context.route,
-    )
+    private fun partContext(context: RenderContext<Condition<Any?>>, part: KSerializer<*>): RenderContext<Condition<Any?>> =
+        context.child(part as KSerializer<Condition<Any?>>, context.place, location = null, context.fieldAnnotations)
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Condition<Any?>>, value: Reactive<Condition<Any?>>) {

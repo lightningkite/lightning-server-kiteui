@@ -178,7 +178,7 @@ public class FormModule {
     /** The default first, then alternatives, then developer ones if allowed. */
     @Suppress("UNCHECKED_CAST")
     public fun <T> options(context: RenderContext<T>): List<ViewRenderer<T>> =
-        offered(viewCandidates(context)) as List<ViewRenderer<T>>
+        offered(viewCandidates(context).registrations) as List<ViewRenderer<T>>
 
     /** The default first, then alternatives, then developer ones if allowed. */
     @Suppress("UNCHECKED_CAST")
@@ -200,7 +200,7 @@ public class FormModule {
 
     @Suppress("UNCHECKED_CAST")
     internal fun <T> viewRenderer(context: RenderContext<T>): ViewRenderer<T>? =
-        chosen(context, viewCandidates(context)) as ViewRenderer<T>?
+        chosen(context, viewCandidates(context).registrations) as ViewRenderer<T>?
 
     @Suppress("UNCHECKED_CAST")
     internal fun <T> editRenderer(context: RenderContext<T>): EditRenderer<T>? =
@@ -228,20 +228,24 @@ public class FormModule {
         return (listOf(default) + plain + alternatives + developer).map { it.renderer }.distinct()
     }
 
+    /** The registrations a view is chosen from, and the place they are registered at, which may be a fallback. */
+    internal class ViewCandidates(val place: Place, val registrations: List<Registration>)
+
     /**
      * The place's candidates, or else its fallback's: the first place in the chain where something plain applies, or
      * else where anything but `anything` applies, or else (warning once) where `anything` does.
      */
-    private fun viewCandidates(context: RenderContext<*>): List<Registration> =
-        quietViewCandidates(context).also { candidates -> if (candidates.all { it.match == AnythingMatch }) warnUnmatched(context) }
+    private fun viewCandidates(context: RenderContext<*>): ViewCandidates =
+        quietViewCandidates(context).also { if (it.registrations.all { it.match == AnythingMatch }) warnUnmatched(context) }
 
-    private fun quietViewCandidates(context: RenderContext<*>): List<Registration> {
+    private fun quietViewCandidates(context: RenderContext<*>): ViewCandidates {
         val chain = generateSequence(context.place) { it.fallback }.toList()
         val byPlace = chain.associateWith { candidates(context, viewRegistrations[it].orEmpty(), ignoringNullability = true) }
         val place = chain.firstOrNull { place -> byPlace.getValue(place).any { it.plain && it.match != AnythingMatch } }
             ?: chain.firstOrNull { place -> byPlace.getValue(place).any { it.match != AnythingMatch } }
             ?: chain.firstOrNull { byPlace.getValue(it).isNotEmpty() }
-        return place?.let { byPlace.getValue(it) }.orEmpty()
+            ?: return ViewCandidates(context.place, emptyList())
+        return ViewCandidates(place, byPlace.getValue(place))
     }
 
     private fun editCandidates(context: RenderContext<*>): List<Registration> {
@@ -462,9 +466,10 @@ public class FormModule {
      */
     public fun <T> form(context: RenderContext<T>, value: MutableValidated<T>): ElementWriter.CanAddTheme.() -> Unit {
         val editor = editRenderer(context) ?: error("Nothing edits ${context.serializer.descriptor.serialName}; was defaults() called?")
+        val inside = context.copy(enclosing = context.enclosing + Enclosure(context.place, editor.id))
         return {
             val writer = this
-            with(this@FormModule) { with(editor) { writer.edit(context, value) } }
+            with(this@FormModule) { with(editor) { writer.edit(inside, value) } }
         }
     }
 
@@ -472,16 +477,26 @@ public class FormModule {
      * Render a read-only view of the value, by the renderer for the value that isn't null; a null reads as that
      * renderer's [ViewRenderer.empty], or else as a dash in a line and "Not set" anywhere else.
      */
-    public fun <T> view(context: RenderContext<T>, value: Reactive<T>): ElementWriter.CanAddTheme.() -> Unit =
-        view(context, value, viewRenderer(context.notNull()) ?: error("Nothing views ${context.serializer.descriptor.serialName}; was defaults() called?"))
-
-    /** [view] by [viewer], a renderer offered for the not-null [context], such as a table column's choice. */
     @Suppress("UNCHECKED_CAST")
-    internal fun <T> view(context: RenderContext<T>, value: Reactive<T>, viewer: ViewRenderer<Any?>): ElementWriter.CanAddTheme.() -> Unit {
+    public fun <T> view(context: RenderContext<T>, value: Reactive<T>): ElementWriter.CanAddTheme.() -> Unit {
         val shown = context.notNull()
+        val candidates = viewCandidates(shown)
+        val viewer = chosen(shown, candidates.registrations) as ViewRenderer<Any?>?
+            ?: error("Nothing views ${context.serializer.descriptor.serialName}; was defaults() called?")
+        return view(context, value, viewer, candidates.place)
+    }
+
+    /** Where [options] for [context] are registered, which may be a fallback of its place. */
+    internal fun drawnAt(context: RenderContext<*>): Place = viewCandidates(context.notNull()).place
+
+    /** [view] by [viewer], a renderer offered for the not-null [context] at [drawnAt], such as a table column's choice. */
+    @Suppress("UNCHECKED_CAST")
+    internal fun <T> view(context: RenderContext<T>, value: Reactive<T>, viewer: ViewRenderer<Any?>, drawnAt: Place): ElementWriter.CanAddTheme.() -> Unit {
+        val shown = context.notNull()
+        val inside = shown.copy(enclosing = shown.enclosing + Enclosure(drawnAt, viewer.id))
         val draw: ElementWriter.CanAddTheme.(Reactive<Any?>) -> Unit = { present ->
             val writer = this
-            with(this@FormModule) { with(viewer) { writer.view(shown, present) } }
+            with(this@FormModule) { with(viewer) { writer.view(inside, present) } }
         }
         if (!context.serializer.descriptor.isNullable) return { draw(value) }
         return {
@@ -507,7 +522,8 @@ public class FormModule {
     /** [exportTexts] by [viewer], a renderer offered at [Place.Line] for the not-null [context]. */
     internal suspend fun <T> exportTexts(context: RenderContext<T>, values: List<T>, viewer: ViewRenderer<Any?>): List<String> {
         val line = context.notNull().copy(place = Place.Line)
-        val texts = viewer.exportTexts(line, values.filterNotNull(), this).iterator()
+        val inside = line.copy(enclosing = line.enclosing + Enclosure(Place.Line, viewer.id))
+        val texts = viewer.exportTexts(inside, values.filterNotNull(), this).iterator()
         return values.map { if (it == null) "" else texts.next() }
     }
 

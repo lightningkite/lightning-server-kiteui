@@ -30,11 +30,7 @@ internal object Wrapped : ViewRenderer<Any?>, EditRenderer<Any?> {
     @Suppress("UNCHECKED_CAST")
     private fun inner(context: RenderContext<Any?>): Pair<WrappingSerializer<Any?, Any?>, RenderContext<Any?>> {
         val wrapper = context.serializer as WrappingSerializer<Any?, Any?>
-        val inner = RenderContext(
-            wrapper.getDeferred(), context.fieldAnnotations, context.location, context.place,
-            context.enclosing + Enclosure(context.place, id), context.route,
-        )
-        return wrapper to inner
+        return wrapper to context.child(wrapper.getDeferred(), context.place, context.location, context.fieldAnnotations)
     }
 
     context(module: FormModule)

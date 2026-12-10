@@ -32,7 +32,7 @@ public fun <T> ElementWriter.CanAddTheme.field(
     path: Optic<T, *>,
     label: String = path.fields.last().displayName,
 ) {
-    editableField(form, on, FormField(path, label, FieldLocation(on, path), path.ownerSerialName()))
+    editableField(form, on, FormField(path, label, FieldLocation(on, path), path.ownerSerialName(), emptyList()))
 }
 
 /** The same field, read-only. */
@@ -42,7 +42,7 @@ public fun <T> ElementWriter.CanAddTheme.field(
     path: Optic<T, *>,
     label: String = path.fields.last().displayName,
 ) {
-    readOnlyField(form, on, FormField(path, label, FieldLocation(on, path), path.ownerSerialName()))
+    readOnlyField(form, on, FormField(path, label, FieldLocation(on, path), path.ownerSerialName(), emptyList()))
 }
 
 /**
@@ -51,16 +51,17 @@ public fun <T> ElementWriter.CanAddTheme.field(
  */
 context(form: FormModule)
 public fun <T> ElementWriter.CanAddTheme.fields(on: MutableValidated<T>, paths: List<Optic<T, *>>) {
-    val fields = paths.map { FormField(it, it.fields.last().displayName, FieldLocation(on, it), it.ownerSerialName()) }
+    val fields = paths.map { FormField(it, it.fields.last().displayName, FieldLocation(on, it), it.ownerSerialName(), emptyList()) }
     col {
         permissionsFailedNotice(form, on, paths)
         fieldRows(form, fields) { editableField(form, on, it) }
     }
 }
 
+/** The same fields, read-only; a renderer drawing them passes its context's [enclosing], so they are drawn inside it. */
 context(form: FormModule)
-public fun <T> ElementWriter.CanAddTheme.fields(on: Reactive<T>, paths: List<Optic<T, *>>) {
-    val fields = paths.map { FormField(it, it.fields.last().displayName, FieldLocation(on, it), it.ownerSerialName()) }
+public fun <T> ElementWriter.CanAddTheme.fields(on: Reactive<T>, paths: List<Optic<T, *>>, enclosing: List<Enclosure> = emptyList()) {
+    val fields = paths.map { FormField(it, it.fields.last().displayName, FieldLocation(on, it), it.ownerSerialName(), enclosing) }
     col {
         permissionsFailedNotice(form, on, paths)
         fieldRows(form, fields) { readOnlyField(form, on, it) }
@@ -84,12 +85,15 @@ internal class FormField<T>(
     val label: String,
     val location: FieldLocation<*>,
     ownerSerialName: String?,
+    enclosing: List<Enclosure>,
 ) {
     val leaf: Field<*, *> = path.fields.last()
     val context: RenderContext<Any?> = RenderContext(
         path.readSerializer,
         if (ownerSerialName == null) leaf.serializableAnnotations else leaf.serializableAnnotationsWithPkAnnotationIfId(ownerSerialName),
         location,
+        Place.Block,
+        enclosing,
     )
 }
 

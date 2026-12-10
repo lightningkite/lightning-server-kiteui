@@ -34,12 +34,9 @@ internal object MySealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
     @Suppress("UNCHECKED_CAST")
     private fun options(context: RenderContext<Any?>) = (context.serializer as MySealedClassSerializerInterface<Any>).options
 
+    @Suppress("UNCHECKED_CAST")
     private fun optionContext(context: RenderContext<Any?>, option: KSerializer<*>): RenderContext<Any?> =
-        @Suppress("UNCHECKED_CAST")
-        RenderContext(
-            option as KSerializer<Any?>, context.fieldAnnotations, context.location, context.place,
-            context.enclosing + Enclosure(context.place, id), context.route,
-        )
+        context.child(option as KSerializer<Any?>, context.place, context.location, context.fieldAnnotations)
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {

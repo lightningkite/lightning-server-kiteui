@@ -34,10 +34,8 @@ internal object SealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 20.rem
     override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean = context.serializer is AbstractPolymorphicSerializer<*>
 
-    private fun optionContext(context: RenderContext<Any?>, option: KSerializer<Any?>): RenderContext<Any?> = RenderContext(
-        option, context.fieldAnnotations, context.location, context.place,
-        context.enclosing + Enclosure(context.place, id), context.route,
-    )
+    private fun optionContext(context: RenderContext<Any?>, option: KSerializer<Any?>): RenderContext<Any?> =
+        context.child(option, context.place, context.location, context.fieldAnnotations)
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {

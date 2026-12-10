@@ -61,7 +61,8 @@ internal object Table : ViewRenderer<Any?> {
                     items = Constant(value.lens { (it as Collection<Any?>).toList() }),
                     columns = Signal(innerSerializer.defaultColumns().map { ColumnInfo(it) }),
                     linkTo = null,
-                    action = null
+                    action = null,
+                    enclosing = context.enclosing,
                 )
             }
         }
@@ -96,10 +97,16 @@ public data class ColumnInfo<T>(
     val path: AnyOptic<T>,
     val rendererSelected: RendererId? = null
 ) {
-    @Transient val ctx: RenderContext<Any?> = RenderContext(path.readSerializer, path.leafAnnotations(), place = Place.Line)
+    /**
+     * The column's context, for choosing its renderer.  It is located at [path] of no row in particular, which is all
+     * choosing reads; each cell is located in its own row.
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Transient val ctx: RenderContext<Any?> =
+        RenderContext(path.readSerializer, path.leafAnnotations(), FieldLocation(Constant(null) as Reactive<T>, path.coerceToOptic()), Place.Line)
 
-    internal fun viewRenderer(module: FormModule): ViewRenderer<Any?> {
-        val line = ctx.notNull()
+    internal fun viewRenderer(module: FormModule, column: RenderContext<Any?> = ctx): ViewRenderer<Any?> {
+        val line = column.notNull()
         return module.options(line).firstOrNull { it.id == rendererSelected }
             ?: module.viewRenderer(line)
             ?: error("Nothing views ${line.serializer.descriptor.serialName}; was defaults() called?")
@@ -144,26 +151,30 @@ private fun AnyOptic<*>.leafAnnotations(): List<SerializableAnnotation> {
 /**
  * A table column showing [ColumnInfo.path] in a line by its renderer, as wide as that renderer asks; a `@Status` field
  * shows as its status chip instead.
- * A cell is empty where the row's permissions hide the field, as the server sends a placeholder there.
+ * A cell is empty where the row's permissions hide the field, as the server sends a placeholder there.  [enclosing] is
+ * what the table is drawn inside, when a renderer draws it.
  */
 @Suppress("UNCHECKED_CAST")
 @ExperimentalKiteUi
-public fun <T> ColumnInfo<T>.tableColumn(module: FormModule): TableColumn<T> {
+public fun <T> ColumnInfo<T>.tableColumn(module: FormModule, enclosing: List<Enclosure> = emptyList()): TableColumn<T> {
     val status = path.fields.lastOrNull()?.takeIf { it.isStatus }?.statusWording()
-    val viewer = viewRenderer(module)
+    val column = ctx.copy(enclosing = enclosing)
+    val viewer = viewRenderer(module, column)
+    val drawnAt = module.drawnAt(column)
     return TableColumn(
         name = { header },
-        sizing = TableColumn.Sizing.Fixed(viewer.width(ctx.notNull(), module) ?: 8.rem),
+        sizing = TableColumn.Sizing.Fixed(viewer.width(column.notNull(), module) ?: 8.rem),
         render = { row ->
             val visibility = module.savedVisibility(row, path)
             val value = row.lens(path as Optic<Any?, Any?>)
+            val cell = column.copy(location = FieldLocation(row, path.coerceToOptic()))
             frame {
                 ::shown { visibility() != FieldVisibility.HIDDEN }
                 if (status != null) atStart.card.text {
                     ::shown { status(value()) != null }
                     ::content { status(value()) ?: "" }
                 }
-                else module.view(ctx, value, viewer)()
+                else module.view(cell, value, viewer, drawnAt)()
             }
         },
     )
@@ -178,6 +189,7 @@ public fun <T> ColumnInfo<T>.tableColumn(module: FormModule): TableColumn<T> {
  * @param action Makes each row a button, used when [linkTo] is null.
  * @param extraColumns Computed columns, shown after [columns] and not editable by the viewer.
  * @param rowTheme An extra theme for a row, such as [com.lightningkite.kiteui.models.SelectedSemantic] for the selected one.
+ * @param enclosing What the table is drawn inside, when a renderer draws it, so its cells are drawn inside that too.
  */
 @Suppress("UNCHECKED_CAST")
 @ExperimentalKiteUi
@@ -190,6 +202,7 @@ public fun <T> ElementWriter.CanAddTheme.renderTable(
     action: (suspend (T) -> Unit)? = null,
     extraColumns: List<TableColumn<T>> = emptyList(),
     rowTheme: ReactiveContext.(T) -> ThemeDerivation = { ThemeDerivation.None },
+    enclosing: List<Enclosure> = emptyList(),
 ) {
     val properties = innerSerializer.fields as? Array<Field<T, Any?>>
     if (properties == null) {
@@ -227,7 +240,7 @@ public fun <T> ElementWriter.CanAddTheme.renderTable(
         }
         centered.row {
             gap = 0.px
-            val line = col.ctx.notNull()
+            val line = col.ctx.copy(enclosing = enclosing).notNull()
             val options = module.options(line)
             // Only the chevron: the column's name needs the room.
             if (module.offersChoice(line, options)) centered.menuButton {
@@ -284,7 +297,7 @@ public fun <T> ElementWriter.CanAddTheme.renderTable(
 
     val tableColumns = remember {
         columns().map { col ->
-            val plain = col.tableColumn(module)
+            val plain = col.tableColumn(module, enclosing)
             TableColumn(name = plain.name, sizing = plain.sizing, header = { headerControls(col, plain.name) }, render = plain.render)
         } + extraColumns + addColumn
     }

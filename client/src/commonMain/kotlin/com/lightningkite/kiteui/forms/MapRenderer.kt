@@ -51,11 +51,9 @@ internal object MapEntries : ViewRenderer<Any?>, EditRenderer<Any?> {
     override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean = !context.serializer.descriptor.isNullable
 
     @Suppress("UNCHECKED_CAST")
-    private fun partContexts(context: RenderContext<Any?>): Pair<RenderContext<Any?>, RenderContext<Any?>> {
-        val enclosing = context.enclosing + Enclosure(context.place, id)
-        return RenderContext(context.serializer.mapKeyElement() as KSerializer<Any?>, enclosing = enclosing) to
-            RenderContext(context.serializer.mapValueElement() as KSerializer<Any?>, enclosing = enclosing)
-    }
+    private fun partContexts(context: RenderContext<Any?>): Pair<RenderContext<Any?>, RenderContext<Any?>> =
+        context.child(context.serializer.mapKeyElement() as KSerializer<Any?>, context.place, location = null) to
+            context.child(context.serializer.mapValueElement() as KSerializer<Any?>, context.place, location = null)
 
     @Suppress("UNCHECKED_CAST")
     context(module: FormModule)

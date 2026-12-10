@@ -37,10 +37,9 @@ internal object VirtualSealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
     private fun VirtualSealedOption.displayName() = name.substringAfterLast('.').titleCase()
 
     @Suppress("UNCHECKED_CAST")
-    private fun optionContext(context: RenderContext<Any?>, option: VirtualSealedOption): RenderContext<Any?> = RenderContext(
+    private fun optionContext(context: RenderContext<Any?>, option: VirtualSealedOption): RenderContext<Any?> = context.child(
         (context.serializer as VirtualSealed.Concrete).serializableOptions[option.index].serializer as KSerializer<Any?>,
-        context.fieldAnnotations, context.location, context.place,
-        context.enclosing + Enclosure(context.place, id), context.route,
+        context.place, context.location, context.fieldAnnotations,
     )
 
     context(module: FormModule)

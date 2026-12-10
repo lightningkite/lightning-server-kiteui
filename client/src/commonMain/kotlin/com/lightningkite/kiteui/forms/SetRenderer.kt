@@ -50,8 +50,7 @@ internal object SetCards : ViewRenderer<Any?>, EditRenderer<Any?> {
     @Suppress("UNCHECKED_CAST")
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Any?>, value: MutableValidated<Any?>) {
-        val elementContext = context.elementContext(context.serializer.listElement() as KSerializer<Any?>)
-            .copy(enclosing = context.enclosing + Enclosure(context.place, id))
+        val elementContext = context.elementContext(Place.Block)
         val set = value as MutableReactive<Set<Any?>>
         col {
             gap = 0.px

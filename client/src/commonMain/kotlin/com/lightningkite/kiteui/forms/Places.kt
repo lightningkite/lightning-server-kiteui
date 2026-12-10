@@ -142,7 +142,9 @@ internal val TypeMatch<*>.specificity: Int
 internal fun TypeMatch<*>.accepts(context: RenderContext<*>, ignoringNullability: Boolean): Boolean {
     val descriptor = context.serializer.descriptor.let { if (ignoringNullability) it.nonNullOriginal else it }
     return when (this) {
-        is FieldMatch -> context.location?.path?.fields?.takeLast(path.fields.size) == path.fields
+        // The type too: an item of a list field, or one option of a sealed field, sits at the field without being its value.
+        is FieldMatch -> context.location?.path?.fields?.takeLast(path.fields.size) == path.fields &&
+            path.serializer.descriptor.nonNullOriginal.serialName == descriptor.nonNullOriginal.serialName
         is AnnotatedMatch -> type.accepts(context, ignoringNullability) &&
             (descriptor.annotations + context.fieldAnnotations.mapNotNull { it.toAnnotationOrNull() }).any { annotation.isInstance(it) }
         is AnnotatedByNameMatch -> type.accepts(context, ignoringNullability) && context.hasAnnotation(fqn)
@@ -166,6 +168,10 @@ internal fun FormModule.choiceKey(context: RenderContext<*>): ChoiceKey {
     val type = context.serializer.descriptor.nonNullOriginal
     val fields = context.location?.path?.fields.orEmpty()
     val owner = fields.firstOrNull()?.ownerSerialName()
+    // A part of the field's value, such as an item of a list field or an option of a sealed one, is located at the
+    // field too, so its type tells it apart.
+    val part = fields.lastOrNull()?.serializer?.descriptor?.nonNullOriginal?.serialName
+        ?.takeIf { it != type.serialName }?.let { "/${type.serialName}" } ?: ""
     val enclosingRenderer = context.enclosing.lastOrNull { it.renderer != null }?.renderer
     if (fields.isNotEmpty() && owner == null && warnedUnknownOwners.add("${context.place} ${fields.first().name}")) {
         println("WARN: The model declaring ${fields.first().name} is not known, so a choice of its renderer at ${context.place} is shared by every ${type.serialName}.")
@@ -173,7 +179,7 @@ internal fun FormModule.choiceKey(context: RenderContext<*>): ChoiceKey {
     val subject = when {
         (context.place == Place.Page || context.place == Place.Section) && context.route != null && type.kind == StructureKind.LIST ->
             "${type.getElementDescriptor(0).nonNullOriginal.serialName}@${context.route}"
-        owner != null -> "$owner.${fields.joinToString(".") { it.name }}"
+        owner != null -> "$owner.${fields.joinToString(".") { it.name }}$part"
         enclosingRenderer != null -> "${type.serialName}/${enclosingRenderer.raw}"
         else -> type.serialName
     }

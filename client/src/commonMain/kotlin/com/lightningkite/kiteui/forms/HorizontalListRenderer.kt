@@ -39,14 +39,9 @@ internal object HorizontalChips : ViewRenderer<Any?>, EditRenderer<Any?> {
     override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean =
         !context.serializer.descriptor.isNullable && !context.serializer.descriptor.isSet
 
-    @Suppress("UNCHECKED_CAST")
-    private fun elementContext(context: RenderContext<Any?>, place: Place): RenderContext<Any?> =
-        context.elementContext(context.serializer.listElement() as KSerializer<Any?>)
-            .copy(place = place, enclosing = context.enclosing + Enclosure(context.place, id))
-
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
-        val elementContext = elementContext(context, Place.Line)
+        val elementContext = context.elementContext(Place.Line)
         col {
             gap = 0.px
             sectionHeading(context)
@@ -65,8 +60,8 @@ internal object HorizontalChips : ViewRenderer<Any?>, EditRenderer<Any?> {
     @Suppress("UNCHECKED_CAST")
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Any?>, value: MutableValidated<Any?>) {
-        val chipContext = elementContext(context, Place.Line)
-        val editorContext = elementContext(context, Place.Block)
+        val chipContext = context.elementContext(Place.Line)
+        val editorContext = context.elementContext(Place.Block)
         val list = value as MutableReactive<List<Any?>>
         col {
             gap = 0.px

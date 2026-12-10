@@ -57,10 +57,8 @@ internal object ModificationFillIn : ViewRenderer<Modification<Any?>>, EditRende
         get() = wording[serializer.descriptor.serialName] ?: serializer.displayName
 
     @Suppress("UNCHECKED_CAST")
-    private fun partContext(context: RenderContext<Modification<Any?>>, part: KSerializer<*>): RenderContext<Modification<Any?>> = RenderContext(
-        part as KSerializer<Modification<Any?>>, context.fieldAnnotations, place = context.place,
-        enclosing = context.enclosing + Enclosure(context.place, id), route = context.route,
-    )
+    private fun partContext(context: RenderContext<Modification<Any?>>, part: KSerializer<*>): RenderContext<Modification<Any?>> =
+        context.child(part as KSerializer<Modification<Any?>>, context.place, location = null, context.fieldAnnotations)
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Modification<Any?>>, value: Reactive<Modification<Any?>>) {

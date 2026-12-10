@@ -28,23 +28,28 @@ internal object RecordTitle : ViewRenderer<Any?> {
     override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean =
         !context.serializer.fields.isNullOrEmpty() && !module.hasOwnEditor(context)
 
-    private fun titleContext(context: RenderContext<Any?>, path: Optic<Any?, *>): RenderContext<Any?> =
-        RenderContext(
+    // At the record's own place, so an override of a title field at Title changes the heading and not a cell.
+    private fun titleContext(context: RenderContext<Any?>, path: Optic<Any?, *>, location: FieldLocation<*>?): RenderContext<Any?> =
+        context.child(
             path.readSerializer,
+            context.place,
+            location,
             path.fields.last().serializableAnnotationsWithPkAnnotationIfId(context.serializer.descriptor.serialName),
-            place = Place.Line,
         )
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
         row {
-            for (path in describe(context.serializer).title) module.view(titleContext(context, path), value.lens { path.get(it) })()
+            for (path in describe(context.serializer).title) {
+                val location = context.location?.child(path) ?: FieldLocation(value, path)
+                module.view(titleContext(context, path, location), value.lens { path.get(it) })()
+            }
         }
     }
 
     override suspend fun exportTexts(context: RenderContext<Any?>, values: List<Any?>, module: FormModule): List<String> {
         val textsByTitle = describe(context.serializer).title.map { path ->
-            module.exportTexts(titleContext(context, path), values.map { path.get(it) })
+            module.exportTexts(titleContext(context, path, context.location?.child(path)), values.map { path.get(it) })
         }
         return values.indices.map { row -> textsByTitle.joinToString(" ") { it[row] } }
     }
@@ -73,7 +78,7 @@ internal class Fields(override val developer: Boolean) : ViewRenderer<Any?>, Edi
         val ownerSerialName = context.serializer.descriptor.serialName
         return module.defaultFields(context.serializer).map { field ->
             val location = context.location?.child(field) ?: FieldLocation(value, field)
-            FormField(field, field.displayName, location, ownerSerialName)
+            FormField(field, field.displayName, location, ownerSerialName, context.enclosing)
         }
     }
 

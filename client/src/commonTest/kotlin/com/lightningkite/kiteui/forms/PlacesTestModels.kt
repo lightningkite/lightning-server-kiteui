@@ -20,7 +20,7 @@ data class PlacesTask(
 
 @Queryable
 @SerialName("Family")
-data class PlacesFamily(val children: List<PlacesTask> = listOf())
+data class PlacesFamily(val children: List<PlacesTask> = listOf(), val chores: List<PlacesTask> = listOf())
 
 class TestView<T>(
     id: String,

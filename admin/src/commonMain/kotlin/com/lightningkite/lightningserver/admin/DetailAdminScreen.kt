@@ -446,6 +446,6 @@ internal object RecordPage : ViewRenderer<Any?> {
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
-        fields(value, module.defaultFields(context.serializer).filter { it.name != "_id" })
+        fields(value, module.defaultFields(context.serializer).filter { it.name != "_id" }, context.enclosing)
     }
 }
