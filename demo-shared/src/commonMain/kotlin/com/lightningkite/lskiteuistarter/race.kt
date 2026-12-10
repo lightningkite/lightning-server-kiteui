@@ -5,6 +5,7 @@ import com.lightningkite.services.data.Queryable
 import com.lightningkite.services.data.Index
 import com.lightningkite.services.data.References
 import com.lightningkite.services.data.Status
+import com.lightningkite.services.data.Group
 import com.lightningkite.services.database.HasId
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
@@ -33,8 +34,8 @@ enum class RaceStatus { Registered, Racing, Finished, DNF, DQ }
 @Queryable
 data class Racer(
     override val _id: Uuid = Uuid.random(),
-    @Index val bib: Int,
-    val name: String,
+    @Group("racer") @Index val bib: Int,
+    @Group("racer") val name: String,
     /**
      * Fans out one leaderboard read into many item lookups, which the cache is supposed to answer
      * from what the list already covered rather than with a request each.
@@ -51,8 +52,8 @@ data class Racer(
      * Both halves churn as the race runs, so rows cross pagination boundaries in both directions -
      * the case a cursor-based claim is most likely to lose a row on.
      */
-    @Index val checkpoint: Int = 0,
-    @Index val elapsedSeconds: Int = 0,
+    @Group("progress") @Index val checkpoint: Int = 0,
+    @Group("progress") @Index val elapsedSeconds: Int = 0,
     /** Officials only.  Masked by [com.lightningkite.lskiteuistarter.data.RaceEndpoints] below Admin. */
     val medicalNotes: String = "",
     /**
@@ -60,8 +61,8 @@ data class Racer(
      * later.  Wired to `ModelCache(versionOf = ...)`; without it the cache falls back to timestamps,
      * which cannot separate two changes inside one clock tick.
      */
-    val version: Long = 0,
-    val updatedAt: Instant = Clock.System.now(),
+    @Group("lastWrite") val version: Long = 0,
+    @Group("lastWrite") val updatedAt: Instant = Clock.System.now(),
 ) : HasId<Uuid> {
     companion object {
         /** Checkpoints on the course.  Reaching the last one finishes a racer. */

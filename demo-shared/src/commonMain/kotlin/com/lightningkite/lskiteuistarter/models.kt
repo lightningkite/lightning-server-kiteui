@@ -28,8 +28,8 @@ enum class AppPlatform {
 @Queryable
 data class AppRelease(
     override val _id: Uuid = Uuid.random(),
-    val version: String,
-    val platform: AppPlatform?,
+    @Group("release") val version: String,
+    @Group("release") val platform: AppPlatform?,
     val releaseDate: LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault()),
     val requiredUpdate: Boolean,
     val testNestedArrayTwice: List<ObjectWithArray>? =  null
@@ -44,8 +44,8 @@ data class ObjectWithArray(
 @Queryable
 data class User(
     override val _id: Uuid = Uuid.random(),
-    val email: EmailAddress,
-    val name: String = "No Name Specified",
+    @Group("identity") val email: EmailAddress,
+    @Group("identity") val name: String = "No Name Specified",
     val role: UserRole = UserRole.User,
 ) : HasId<Uuid> {
     @Queryable
@@ -170,12 +170,12 @@ data class Document(
 @Queryable
 data class StaffMember(
     override val _id: StaffMember.ID = ID(Uuid.random()),
-    @MaxLength(30) val name: String = "",
-    val badge: String = "",
+    @Group("badge") @MaxLength(30) val name: String = "",
+    @Group("badge") val badge: String = "",
     val salary: Int = 0,
     @References(User::class) val user: Uuid? = null,
-    @Status val employed: OngoingLocalDateRange = OngoingLocalDateRange(Clock.System.todayIn(TimeZone.currentSystemDefault())),
-    @Status val terminatedAt: Instant? = null,
+    @Group("employment") @Status val employed: OngoingLocalDateRange = OngoingLocalDateRange(Clock.System.todayIn(TimeZone.currentSystemDefault())),
+    @Group("employment") @Status val terminatedAt: Instant? = null,
     val emergencyContact: EmergencyContact? = null,
 ) : HasId<StaffMember.ID> {
     @Serializable
@@ -188,7 +188,7 @@ data class StaffMember(
 
 /** Only an admin marks a contact verified, so a non-admin may edit their contact's details but not add or remove it. */
 @Queryable
-data class EmergencyContact(val name: String = "", val phone: String = "", val verified: Boolean = false)
+data class EmergencyContact(@Group("contact") val name: String = "", @Group("contact") val phone: String = "", val verified: Boolean = false)
 
 /** A note on a staff member.  The typed [staff] reference alone lists notes on the staff member's page; @Reverse only names them. */
 @Queryable
