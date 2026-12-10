@@ -113,6 +113,9 @@ public class FormModule {
 
     public var fieldOrder: FieldOrder = FieldOrder.Importance
 
+    /** Whether an editor on a line of its own is drawn only as wide as its renderer's [Renderer.width] rather than the form's. */
+    public var sizeFieldsToContent: Boolean = false
+
     /** Checks @MaxLength, @MaxSize, @IntegerRange, @FloatRange, @ExpectedPattern. */
     public var validators: AnnotationValidators = AnnotationValidators()
 
@@ -130,6 +133,7 @@ public class FormModule {
         it.serializersModule = serializersModule
         it.visibilitySettings.putAll(visibilitySettings)
         it.fieldOrder = fieldOrder
+        it.sizeFieldsToContent = sizeFieldsToContent
         it.validators = validators
         it.savedIdsEditable = savedIdsEditable
         viewRegistrations.forEach { (place, registrations) -> it.viewRegistrations[place] = registrations.toMutableList() }

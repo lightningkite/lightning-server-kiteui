@@ -83,6 +83,11 @@ class HomePage : Page {
                         { "Lists fields in the order the model declares them, instead of most important first." },
                         adminSettings.lens(get = { it.fieldsInDeclaredOrder }, modify = { o, it -> o.copy(fieldsInDeclaredOrder = it) })
                     )
+                    settingRow(
+                        "Size Fields to Their Content",
+                        { "Draws a short field, such as a number, a date or a code, only as wide as its value needs, instead of the form's full width." },
+                        adminSettings.lens(get = { it.sizeFieldsToContent }, modify = { o, it -> o.copy(sizeFieldsToContent = it) })
+                    )
                     row {
                         expanding.col {
                             gap = 0.rem

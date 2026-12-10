@@ -142,7 +142,7 @@ internal class Fields(override val developer: Boolean) : ViewRenderer<Any?>, Edi
         val fields = childFields(context, value, module)
         col {
             sectionHeading(context)
-            fieldRows(module, fields) { readOnlyField(module, value, it) }
+            fieldRows(module, fields, sizeToContent = false) { readOnlyField(module, value, it) }
         }
     }
 
@@ -151,7 +151,7 @@ internal class Fields(override val developer: Boolean) : ViewRenderer<Any?>, Edi
         val fields = childFields(context, value, module)
         col {
             sectionHeading(context)
-            fieldRows(module, fields) { editableField(module, value, it) }
+            fieldRows(module, fields, sizeToContent = module.sizeFieldsToContent) { editableField(module, value, it) }
         }
     }
 }

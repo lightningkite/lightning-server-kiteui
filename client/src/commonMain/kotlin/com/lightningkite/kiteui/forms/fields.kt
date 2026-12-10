@@ -6,6 +6,7 @@ import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.ViewWriter
 import com.lightningkite.kiteui.views.direct.*
+import com.lightningkite.kiteui.views.atStart
 import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.optics.lens
 import com.lightningkite.reactive.context.invoke
@@ -55,7 +56,7 @@ public fun <T> ElementWriter.CanAddTheme.fields(on: MutableValidated<T>, paths: 
     val fields = paths.map { FormField(it, it.fields.last().displayName, FieldLocation(on, it), it.ownerSerialName(), emptyList()) }
     col {
         permissionsFailedNotice(form, on, paths)
-        fieldRows(form, fields) { editableField(form, on, it) }
+        fieldRows(form, fields, sizeToContent = form.sizeFieldsToContent) { editableField(form, on, it) }
     }
 }
 
@@ -65,7 +66,7 @@ public fun <T> ElementWriter.CanAddTheme.fields(on: Reactive<T>, paths: List<Opt
     val fields = paths.map { FormField(it, it.fields.last().displayName, FieldLocation(on, it), it.ownerSerialName(), enclosing) }
     col {
         permissionsFailedNotice(form, on, paths)
-        fieldRows(form, fields) { readOnlyField(form, on, it) }
+        fieldRows(form, fields, sizeToContent = false) { readOnlyField(form, on, it) }
     }
 }
 
@@ -275,18 +276,24 @@ private fun <T> ElementWriter.CanAddTheme.groupRow(
     }
 }
 
+/** [sizeToContent]: a field alone on its line is only as wide as [FormField.width] says, at the line's start. */
 internal fun <T> ElementWriter.CanAddTheme.fieldRows(
     form: FormModule,
     fields: List<FormField<T>>,
+    sizeToContent: Boolean,
     renderField: ElementWriter.CanAddTheme.(FormField<T>) -> Unit,
 ) {
     col {
         for (row in groupedRows(form, fields)) {
             if (row.size == 1) {
-                renderField(row.single())
+                val field = row.single()
+                val width = field.width(form)
+                if (sizeToContent && width != null) atStart.sizeConstraints(width = width).renderField(field)
+                else renderField(field)
             } else {
                 groupRow(form, row, renderField)
             }
         }
     }
 }
+
