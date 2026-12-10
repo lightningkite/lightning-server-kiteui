@@ -20,9 +20,9 @@ dependencyResolutionManagement {
     versionCatalogs {
         create("cli") { from("com.lightningkite.stack:kotliner-cli-catalog:1000.0.0") }
         create("csv") { from("com.lightningkite.stack:kotlinx-serialization-csv-durable-catalog:1000.0.0") }
-        create("sa") { from("com.lightningkite.stack:service-abstractions-catalog:1002.0.0") }
-        create("ls") { from("com.lightningkite.stack:lightning-server-catalog:1002.0.0") }
-        create("kui") { from("com.lightningkite.stack:kiteui-catalog:1002.0.0") }
+        create("sa") { from("com.lightningkite.stack:service-abstractions-catalog:1002.0.1") }
+        create("ls") { from("com.lightningkite.stack:lightning-server-catalog:1003.0.0") }
+        create("kui") { from("com.lightningkite.stack:kiteui-catalog:1003.0.0") }
     }
 }
 
