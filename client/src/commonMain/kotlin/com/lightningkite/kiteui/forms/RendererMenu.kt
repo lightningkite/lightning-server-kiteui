@@ -18,7 +18,8 @@ import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.remember
 
 /**
- * A small menu choosing which of [options] draws [context], remembered in [FormModule.remembered].  Each option shows
+ * A small three-dot menu choosing which of [options] draws [context], remembered in [FormModule.remembered]; meant for
+ * the end of the line that labels what it switches.  Each option shows
  * its name and intent; developer ones come last, marked.  It is shown only where a choice is offered: for a collection
  * or a card when there are two or more options, and for a single value only with [FormModule.offerDeveloperRenderers].
  */
@@ -27,14 +28,11 @@ public fun ElementWriter.CanAddTheme.rendererMenu(context: RenderContext<*>, opt
     if (!module.offersChoice(context, options)) return
     val key = module.choiceKey(context)
     val current = remember { options.firstOrNull { it.id == module.remembered()[key] } ?: options.first() }
-    themed(SubtextSemantic).menuButton {
+    // Small and unpadded, so drawn at the end of a label's line it stays on that line.
+    themed(SubtextSemantic).unpadded.menuButton {
         requireClick = true
         preferredDirection = PopoverPreferredDirection.belowLeft
-        row {
-            gap = 0.25.rem
-            centered.text { ::content { current().name } }
-            centered.icon(Icon.chevronDown.resize(1.rem), "Show as")
-        }
+        icon(Icon.moreHoriz.resize(1.rem), "Show as")
         opensMenu {
             rendererChoices(options, current) { id -> module.remembered set (module.remembered.awaitOnce() + (key to id)) }
         }
@@ -69,8 +67,8 @@ internal fun ElementWriter.CanAddTheme.rendererChoices(
 }
 
 /**
- * [draw], drawn again when [context]'s remembered choice changes, with [rendererMenu] at its top end when a choice of
- * [options] is offered.
+ * [draw], drawn again when [context]'s remembered choice changes, with [rendererMenu] at its top end, on the line of
+ * the label or heading [draw] starts with, when a choice of [options] is offered.
  */
 internal fun ViewWriter.withRendererMenu(module: FormModule, context: RenderContext<*>, options: List<Renderer<*>>, draw: ViewWriter.() -> Unit) {
     if (!module.offersChoice(context, options)) return draw()

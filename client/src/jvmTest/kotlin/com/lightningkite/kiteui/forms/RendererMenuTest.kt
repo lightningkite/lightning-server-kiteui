@@ -27,7 +27,7 @@ class RendererMenuTest {
         val module = module(developer = true)
         uiTest(content = { with(module) { field(racer as Reactive<FieldsTestRacer>, FieldsTestRacer.name) } }) {
             assertTrue("\"Ann\"" in snapshot() && "\"\"Ann\"\"" !in snapshot(), snapshot())
-            val menu = assertNotNull(findClickable("Text").firstOrNull(), snapshot())
+            val menu = assertNotNull(findClickable("MenuButton").firstOrNull(), snapshot())
             click(menu.path)
             val json = assertNotNull(findClickable("JSON (developer)").firstOrNull(), snapshot())
             click(json.path)
@@ -41,7 +41,7 @@ class RendererMenuTest {
     fun anEditorsChoiceRedrawsTheEditor() {
         val module = module(developer = true)
         uiTest(content = { with(module) { field(racer.validated(), FieldsTestRacer.bib) } }) {
-            click(assertNotNull(findClickable("Number").firstOrNull(), snapshot()).path)
+            click(assertNotNull(findClickable("MenuButton").firstOrNull(), snapshot()).path)
             click(assertNotNull(findClickable("Hex (developer)").firstOrNull(), snapshot()).path)
             waitFor(description = "the bib to be edited in hex") { findWithAction("0x00000007", "setValue") != null }
         }
@@ -52,7 +52,7 @@ class RendererMenuTest {
         remembered.value = mapOf(ChoiceKey("Block:com.lightningkite.kiteui.forms.FieldsTestRacer.name") to RendererId("gone"))
         val module = module(developer = true)
         uiTest(content = { with(module) { field(racer as Reactive<FieldsTestRacer>, FieldsTestRacer.name) } }) {
-            assertNotNull(findClickable("Text").firstOrNull(), snapshot())
+            assertNotNull(findClickable("MenuButton").firstOrNull(), snapshot())
             assertTrue("\"Ann\"" in snapshot() && "\"\"Ann\"\"" !in snapshot(), snapshot())
         }
     }
@@ -61,7 +61,7 @@ class RendererMenuTest {
     fun aValueOffersNoChoiceWithoutDeveloperRenderers() {
         uiTest(content = { with(module(developer = false)) { field(racer as Reactive<FieldsTestRacer>, FieldsTestRacer.name) } }) {
             waitForText("Ann")
-            assertEquals(null, findClickable("Text").firstOrNull(), snapshot())
+            assertEquals(null, findClickable("MenuButton").firstOrNull(), snapshot())
             assertTrue("Show as" !in snapshot(), snapshot())
         }
     }
@@ -71,7 +71,8 @@ class RendererMenuTest {
         val module = module(developer = false)
         val section = RenderContext(racers, place = Place.Section, route = "/racers")
         uiTest(content = { with(module) { rendererMenu(section, module.options(section)) } }) {
-            click(assertNotNull(findClickable("Table").firstOrNull(), snapshot()).path)
+            assertTrue("Table" !in snapshot(), "the closed menu is only its three dots, naming no option:\n${snapshot()}")
+            click(assertNotNull(findClickable("MenuButton").firstOrNull(), snapshot()).path)
             assertTrue("Shows the records as rows of a table" in snapshot(), snapshot())
             assertTrue("CSV" !in snapshot(), snapshot())
             click(assertNotNull(findClickable("List").firstOrNull(), snapshot()).path)

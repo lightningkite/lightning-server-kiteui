@@ -313,7 +313,12 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
                 rowWrapping {
                     renderFilterButton()
                     renderSortButton()
-                    with(forms) { centered.rendererMenu(page, forms.options(page)) }
+                    centered.row {
+                        gap = 0.25.rem
+                        val chosen = forms.chosen(page)
+                        centered.subtext { ::content { chosen().name } }
+                        with(forms) { centered.rendererMenu(page, forms.options(page)) }
+                    }
                     liveControls(collectionName, live, mc)
                     renderMoreMenu()
 

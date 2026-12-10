@@ -101,7 +101,7 @@ The core of the library is a pluggable **form rendering system** in `client/.../
   match level and the library's less specific defaults, alternatives, then developer ones when
   `offerDeveloperRenderers` is on. A choice is kept in `remembered` (a `MutableReactive<Map<ChoiceKey, RendererId>>`
   the app persists, keyed by place and model and field, or route for a collection), and ignored once no longer
-  offered. `rendererMenu(context, options)` is the switcher: a small menu naming the current choice, each option by
+  offered. `rendererMenu(context, options)` is the switcher: a small three-dot menu for the end of a label's line, each option by
   name and intent. It shows for a collection or card with two or more options, and for a single value only with
   `offerDeveloperRenderers`; labelled fields and table column headers carry it themselves. `chosen(context)` says
   reactively which view is chosen, for a page that draws one option itself (the admin's linked table).
