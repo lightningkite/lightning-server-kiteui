@@ -312,32 +312,10 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
                 // Wraps so the last buttons stay reachable on a phone, where the saved view's name can be long.
                 rowWrapping {
                     renderFilterButton()
-                    // Known once the server says who is signed in; the list doesn't wait for it.
-                    rowOfExpensive(remember { forms.isMeFilters(mc.serializer) }) { (label, mine) ->
-                        button {
-                            dynamicTheme { if (mine in condition().parts()) SelectedSemantic else null }
-                            row {
-                                centered.icon(Icon.person.resize(1.rem), label)
-                                centered.text(label)
-                            }
-                            onClick {
-                                val parts = condition().parts()
-                                condition.value = (if (mine in parts) parts - mine else parts + mine).joined()
-                            }
-                        }
-                    }
                     renderSortButton()
                     with(forms) { centered.rendererMenu(page, forms.options(page)) }
-                    renderViewsButton()
-                    link {
-                        icon(statisticsIcon, "Statistics")
-                        ::to {
-                            val condition = conditionString()
-                            ;{ CollectionStatsPage(collectionName).also { it.conditionString.value = condition } }
-                        }
-                    }
                     liveControls(collectionName, live, mc)
-                    renderBulkActionsMenu()
+                    renderMoreMenu()
 
                     shownWhen { permissionsOf(collectionName).create != Condition.Never }.link {
                         icon(Icon.add, "Add New")
@@ -390,28 +368,43 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
             }
         }
 
-        private fun ViewWriter.renderViewsButton() {
-            val views = remember { savedViews().filter { it.collection == collectionName } }
-            val shownName = remember { views().find { it.showsSameAs(shownView()) }?.name }
+        private val views = remember { savedViews().filter { it.collection == collectionName } }
+        private val shownViewName = remember { views().find { it.showsSameAs(shownView()) }?.name }
+
+        /** Built-in "is me" views and the saved views, then statistics and the bulk actions, then the user's permissions. */
+        private fun ViewWriter.renderMoreMenu() {
             menuButton {
-                dynamicTheme { if (shownName() != null) SelectedSemantic else null }
+                icon(Icon.moreVert, "More")
                 requireClick = true
-                row {
-                    centered.icon(Icon.list, "Views")
-                    centered.text { ::content { shownName() ?: "Views" } }
-                }
                 opensMenu {
                     col {
-                        shownWhen { views().isEmpty() }.subtext("No saved views yet.")
+                        subtext("Views")
+                        // Known once the server says who is signed in; the list doesn't wait for it.
+                        colOfExpensive(remember { forms.isMeFilters(mc.serializer) }) { (label, mine) ->
+                            button {
+                                row {
+                                    centered.icon(Icon.done.resize(1.rem), "Shown") { ::opacity { if (mine in condition().parts()) 1.0 else 0.0 } }
+                                    centered.text(label)
+                                }
+                                onClick {
+                                    val parts = condition().parts()
+                                    condition.value = (if (mine in parts) parts - mine else parts + mine).joined()
+                                    closePopovers()
+                                }
+                            }
+                        }
                         colOfExpensive(views) { view ->
                             val problem = view.problemWarned(mc.serializer)
                             row {
                                 expanding.button {
                                     enabled = problem == null
-                                    col {
-                                        gap = 0.rem
-                                        text(view.name)
-                                        if (problem != null) subtext("Can't be opened.  $problem")
+                                    row {
+                                        centered.icon(Icon.done.resize(1.rem), "Shown") { ::opacity { if (shownViewName() == view.name) 1.0 else 0.0 } }
+                                        centered.col {
+                                            gap = 0.rem
+                                            text(view.name)
+                                            if (problem != null) subtext("Can't be opened.  $problem")
+                                        }
                                     }
                                     onClick {
                                         showView(view)
@@ -434,11 +427,23 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
                                 }
                             }
                         }
+                        menuItem(Icon.add, "Save current view…") { nameViewDialog(shownView(), renaming = null) }
                         separator()
-                        button {
-                            text("Save current view…")
-                            onClick { nameViewDialog(shownView(), renaming = null) }
+                        link {
+                            row {
+                                centered.icon(statisticsIcon, "Statistics")
+                                centered.text("Statistics")
+                            }
+                            ::to {
+                                val condition = conditionString()
+                                ;{ CollectionStatsPage(collectionName).also { it.conditionString.value = condition } }
+                            }
                         }
+                        menuItem(Icon.download, "Export...") { exportDialog() }
+                        menuItem(Icon.upload, "Import...") { importDialog() }
+                        menuItem(Icon.deleteForever, "Bulk Delete...", isDanger = true) { bulkDeleteDialog() }
+                        separator()
+                        renderPermissionsSection()
                     }
                 }
             }
@@ -472,22 +477,6 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
                             if (clash == null) save()
                             else context.confirmDanger("Replace \"${named.name}\"?", "There is already a view with this name.", "Replace") { save() }
                         }
-                    }
-                }
-            }
-        }
-
-        private fun ViewWriter.renderBulkActionsMenu() {
-            menuButton {
-                icon(Icon.moreVert, "Bulk Actions")
-                requireClick = true
-                opensMenu {
-                    col {
-                        menuItem(Icon.download, "Export...") { exportDialog() }
-                        menuItem(Icon.upload, "Import...") { importDialog() }
-                        menuItem(Icon.deleteForever, "Bulk Delete...", isDanger = true) { bulkDeleteDialog() }
-                        separator()
-                        renderPermissionsSection()
                     }
                 }
             }
@@ -552,6 +541,7 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
 
         private fun ViewWriter.renderSummary() {
             rowWrapping {
+                centered.shownWhen { shownViewName() != null }.card.text { ::content { shownViewName() ?: "" } }
                 centered.subtext {
                     val itemCount = rememberSuspending {
                         val q = query.invoke()
