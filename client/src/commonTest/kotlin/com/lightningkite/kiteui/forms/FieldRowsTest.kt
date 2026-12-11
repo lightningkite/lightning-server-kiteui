@@ -104,9 +104,42 @@ class FieldRowsTest {
     }
 
     @Test
+    fun inANestedRecordFieldsNeedingTheWholeWidthGroupByPrefix() {
+        val fields = fieldsOf(
+            RowsTestPrefixes(),
+            listOf(RowsTestPrefixes.mailingStreet, RowsTestPrefixes.mailingInstructions, RowsTestPrefixes.mailingCity, RowsTestPrefixes.mailingZip),
+        )
+        assertEquals(
+            listOf(listOf("mailingStreet", "mailingInstructions"), listOf("mailingCity", "mailingZip")),
+            flowingRows(module, fields).names(),
+        )
+    }
+
+    @Test
     fun theMembersOfAGroupShareARow() {
         val fields = fieldsOf(RowsTestEntry(), listOf(RowsTestEntry.name, RowsTestEntry.city, RowsTestEntry.bib))
         assertEquals(listOf(listOf("name", "bib"), listOf("city")), groupedRows(module, fields).names())
+    }
+
+    @Test
+    fun aNestedRecordsFieldsFlowTogetherInOrder() {
+        val fields = fieldsOf(RowsTestContact(), listOf(RowsTestContact.name, RowsTestContact.phone, RowsTestContact.age))
+        assertEquals(listOf(listOf("name", "phone", "age")), flowingRows(module, fields).names())
+    }
+
+    @Test
+    fun aFieldNeedingTheWholeWidthBreaksTheFlow() {
+        val fields = fieldsOf(
+            RowsTestContact(),
+            listOf(RowsTestContact.name, RowsTestContact.note, RowsTestContact.phone, RowsTestContact.age, RowsTestContact.verified),
+        )
+        assertEquals(listOf(listOf("name"), listOf("note"), listOf("phone", "age"), listOf("verified")), flowingRows(module, fields).names())
+    }
+
+    @Test
+    fun topLevelFieldsThatWouldFlowInANestedRecordStillTakeALineEach() {
+        val fields = fieldsOf(RowsTestContact(), listOf(RowsTestContact.name, RowsTestContact.phone, RowsTestContact.age))
+        assertEquals(listOf(listOf("name"), listOf("phone"), listOf("age")), groupedRows(module, fields).names())
     }
 
     @Test

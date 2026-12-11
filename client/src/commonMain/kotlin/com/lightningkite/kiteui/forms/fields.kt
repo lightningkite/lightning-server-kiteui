@@ -297,3 +297,43 @@ internal fun <T> ElementWriter.CanAddTheme.fieldRows(
     }
 }
 
+/**
+ * The fields of a record inside a record, which belong together by being in it: in order, those with a [FormField.width]
+ * flow together, and one that needs the whole width takes a line of its own, the flow resuming after it.  Fields that
+ * need the whole width share a line as [groupedRows] puts fields side by side with the same [prefixWord].
+ */
+internal fun <T> flowingRows(form: FormModule, fields: List<FormField<T>>): List<List<FormField<T>>> {
+    val rows = mutableListOf<MutableList<FormField<T>>>()
+    var flowing = false
+    var previousPrefix: String? = null
+    for (field in fields) {
+        val flows = field.width(form) != null
+        val prefix = if (flows) null else field.prefixWord()
+        when {
+            flows && flowing -> rows.last().add(field)
+            prefix != null && prefix == previousPrefix -> rows.last().add(field)
+            else -> rows.add(mutableListOf(field))
+        }
+        flowing = flows
+        previousPrefix = prefix
+    }
+    return rows.flatMap { row -> if (row.first().width(form) == null) splitUnlessItFits(form, row) else listOf(row) }
+}
+
+/** [flowingRows], each flow wrapping onto further lines once its fields no longer fit at their widths. */
+internal fun <T> ElementWriter.CanAddTheme.fieldFlow(
+    form: FormModule,
+    fields: List<FormField<T>>,
+    renderField: ElementWriter.CanAddTheme.(FormField<T>) -> Unit,
+) {
+    col {
+        for (row in flowingRows(form, fields)) {
+            val first = row.first()
+            if (first.width(form) == null) {
+                if (row.size == 1) renderField(first) else groupRow(form, row, renderField)
+            } else rowWrapping {
+                for (field in row) expanding.sizeConstraints(minWidth = field.width(form)).renderField(field)
+            }
+        }
+    }
+}

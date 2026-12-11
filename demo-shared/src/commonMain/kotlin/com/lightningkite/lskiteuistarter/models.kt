@@ -191,7 +191,13 @@ data class StaffMember(
 
 /** Only an admin marks a contact verified, so a non-admin may edit their contact's details but not add or remove it. */
 @Queryable
-data class EmergencyContact(@Group("contact") val name: String = "", @Group("contact") val phone: String = "", val verified: Boolean = false)
+data class EmergencyContact(
+    @MaxLength(60) val name: String = "",
+    @MaxLength(30) val relationship: String = "",
+    @MaxLength(20) val phone: String = "",
+    val email: EmailAddress? = null,
+    val verified: Boolean = false,
+)
 
 /** A note on a staff member.  The typed [staff] reference alone lists notes on the staff member's page; @Reverse only names them. */
 @Queryable

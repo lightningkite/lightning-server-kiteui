@@ -111,8 +111,9 @@ internal object RecordCard : ViewRenderer<Any?> {
 }
 
 /**
- * A record as [FormModule.defaultFields], laid out as [fields] does, under its label.  On a type with an editor of its
- * own, such as a coordinate or a date range, it is only for developers.
+ * A record as [FormModule.defaultFields] under its label: laid out as [fields] does, but inside another record (the
+ * context has a location) its fields flow along lines, as they belong together.  On a type with an editor of its own,
+ * such as a coordinate or a date range, it is only for developers.
  */
 internal class Fields(override val developer: Boolean) : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("fields")
@@ -142,7 +143,8 @@ internal class Fields(override val developer: Boolean) : ViewRenderer<Any?>, Edi
         val fields = childFields(context, value, module)
         col {
             sectionHeading(context)
-            fieldRows(module, fields, sizeToContent = false) { readOnlyField(module, value, it) }
+            if (context.location == null) fieldRows(module, fields, sizeToContent = false) { readOnlyField(module, value, it) }
+            else fieldFlow(module, fields) { readOnlyField(module, value, it) }
         }
     }
 
@@ -151,7 +153,8 @@ internal class Fields(override val developer: Boolean) : ViewRenderer<Any?>, Edi
         val fields = childFields(context, value, module)
         col {
             sectionHeading(context)
-            fieldRows(module, fields, sizeToContent = module.sizeFieldsToContent) { editableField(module, value, it) }
+            if (context.location == null) fieldRows(module, fields, sizeToContent = module.sizeFieldsToContent) { editableField(module, value, it) }
+            else fieldFlow(module, fields) { editableField(module, value, it) }
         }
     }
 }
