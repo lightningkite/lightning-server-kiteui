@@ -99,12 +99,13 @@ internal object TimeText : ViewRenderer<LocalTime> {
 
 // ===== Editors =====
 // Each edits a T or a T? through what the picker holds: [build] turns that into the value, or throws to say it's missing.
+// Their widths hold the picker at its widest ("12/31/2026, 12:59 PM") with its icon, and the Now or Today button.
 
 internal class DateTimeInput<T>(private val read: (T) -> LocalDateTime?, private val build: (LocalDateTime?) -> T) : EditRenderer<T> {
     override val id = RendererId("date-time")
     override val name = "Date and time"
     override val intent = "Picks a date and a time, with a button for now."
-    override fun width(context: RenderContext<T>, module: FormModule): Dimension = 17.rem
+    override fun width(context: RenderContext<T>, module: FormModule): Dimension = 22.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<T>, value: MutableValidated<T>) {
@@ -123,7 +124,7 @@ internal class DateInput<T>(private val read: (T) -> LocalDate?, private val bui
     override val id = RendererId("date")
     override val name = "Date"
     override val intent = "Picks a date, with a button for today."
-    override fun width(context: RenderContext<T>, module: FormModule): Dimension = 11.rem
+    override fun width(context: RenderContext<T>, module: FormModule): Dimension = 16.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<T>, value: MutableValidated<T>) {
@@ -142,7 +143,7 @@ internal class TimeInput<T>(private val read: (T) -> LocalTime?, private val bui
     override val id = RendererId("time")
     override val name = "Time"
     override val intent = "Picks a time of day, with a button for now."
-    override fun width(context: RenderContext<T>, module: FormModule): Dimension = 6.rem
+    override fun width(context: RenderContext<T>, module: FormModule): Dimension = 12.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<T>, value: MutableValidated<T>) {

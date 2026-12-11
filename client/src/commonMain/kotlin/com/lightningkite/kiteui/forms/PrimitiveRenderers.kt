@@ -75,7 +75,7 @@ internal object YesNoNotApplicable : EditRenderer<Boolean?> {
 
 // ===== String =====
 
-internal object Text : ViewRenderer<String>, EditRenderer<String> {
+internal object Text : ViewRenderer<String> {
     override val id = RendererId("text")
     override val name = "Text"
     override val intent = "Shows and types a line of text."
@@ -86,6 +86,17 @@ internal object Text : ViewRenderer<String>, EditRenderer<String> {
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<String>, value: Reactive<String>) {
         text { ::content { value() } }
     }
+}
+
+// Longer limits than this, and text with no limit, take the form's width.
+private const val MAX_SIZED_TEXT = 60
+
+internal object TextInput : EditRenderer<String> {
+    override val id = Text.id
+    override val name = Text.name
+    override val intent = Text.intent
+    override fun width(context: RenderContext<String>, module: FormModule): Dimension? =
+        context.maxLength?.takeIf { it <= MAX_SIZED_TEXT }?.let { inputWidthFor(it) }
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<String>, value: MutableValidated<String>) {
@@ -95,6 +106,12 @@ internal object Text : ViewRenderer<String>, EditRenderer<String> {
         }
     }
 }
+
+/**
+ * An input wide enough to show [characters] characters of ordinary text without cutting any off, at least 5rem.  Wide
+ * letters (W, M) take more than the 0.6rem allowed for each; a value of them alone may still scroll.
+ */
+internal fun inputWidthFor(characters: Int): Dimension = (characters * 0.6 + 2.0).coerceAtLeast(5.0).rem
 
 internal object MultilineText : ViewRenderer<String>, EditRenderer<String> {
     override val id = RendererId("multiline")
@@ -111,9 +128,13 @@ internal object MultilineText : ViewRenderer<String>, EditRenderer<String> {
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<String>, value: MutableValidated<String>) {
-        fieldTheme.textArea {
-            content bind value
-            context.hint?.let { hint = it }
+        // About 70 characters a line, and as many lines as the limit suggests: a tweet's 280 gets three, a page eight.
+        val lines = ((context.maxLength ?: 1000) / 150).coerceIn(3, 8)
+        col {
+            sizeConstraints(maxWidth = 42.rem, height = (lines * 1.5 + 1).rem).fieldTheme.textArea {
+                content bind value
+                context.hint?.let { hint = it }
+            }
         }
     }
 }
@@ -181,7 +202,7 @@ internal fun FormModule.registerPrimitives() {
     register(exactly(Boolean.serializer().nullable), YesNoNotApplicable)
 
     register(exactly(String.serializer()), Place.Line, Text)
-    register(exactly(String.serializer()), Text)
+    register(exactly(String.serializer()), TextInput)
     register(annotated(Multiline::class, exactly(String.serializer())), Place.Line, FirstLine)
     register(annotated(Multiline::class, exactly(String.serializer())), Place.Block, MultilineText)
     register(annotated(Multiline::class, exactly(String.serializer())), MultilineText)

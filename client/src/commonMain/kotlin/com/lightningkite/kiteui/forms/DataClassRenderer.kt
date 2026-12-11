@@ -153,7 +153,7 @@ internal class Fields(override val developer: Boolean) : ViewRenderer<Any?>, Edi
         val fields = childFields(context, value, module)
         col {
             sectionHeading(context)
-            if (context.location == null) fieldRows(module, fields, sizeToContent = module.sizeFieldsToContent) { editableField(module, value, it) }
+            if (context.location == null) fieldRows(module, fields, sizeToContent = true) { editableField(module, value, it) }
             else fieldFlow(module, fields) { editableField(module, value, it) }
         }
     }

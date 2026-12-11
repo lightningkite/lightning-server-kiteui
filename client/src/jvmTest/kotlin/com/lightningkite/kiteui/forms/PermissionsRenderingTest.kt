@@ -58,7 +58,7 @@ class PermissionsRenderingTest {
             override fun ElementWriter.CanAddTheme.edit(context: RenderContext<String>, value: MutableValidated<String>) {
                 editorsBuilt += context.location!!.path.fields.last().name
                 val writer = this
-                with(Text) { writer.edit(context, value) }
+                with(TextInput) { writer.edit(context, value) }
             }
         })
         types = listOf(

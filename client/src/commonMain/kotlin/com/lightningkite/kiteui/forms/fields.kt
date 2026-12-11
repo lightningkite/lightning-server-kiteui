@@ -56,7 +56,7 @@ public fun <T> ElementWriter.CanAddTheme.fields(on: MutableValidated<T>, paths: 
     val fields = paths.map { FormField(it, it.fields.last().displayName, FieldLocation(on, it), it.ownerSerialName(), emptyList()) }
     col {
         permissionsFailedNotice(form, on, paths)
-        fieldRows(form, fields, sizeToContent = form.sizeFieldsToContent) { editableField(form, on, it) }
+        fieldRows(form, fields, sizeToContent = true) { editableField(form, on, it) }
     }
 }
 
@@ -265,18 +265,26 @@ internal fun <T> groupedRows(form: FormModule, fields: List<FormField<T>>): List
     return groups.flatMap { splitUnlessItFits(form, it) }
 }
 
-// Fields grouped on one line, stacked once the screen can no longer hold them at their desired widths.
+/**
+ * Fields grouped on one line, stacked once the screen can no longer hold them at their desired widths.  With
+ * [sizeToContent] each is as wide as its [FormField.width] and one without takes the rest; otherwise they share the line.
+ */
 private fun <T> ElementWriter.CanAddTheme.groupRow(
     form: FormModule,
     row: List<FormField<T>>,
+    sizeToContent: Boolean,
     renderField: ElementWriter.CanAddTheme.(FormField<T>) -> Unit,
 ) {
     rowCollapsingToColumn((row.sumOf { it.widthRem(form) } + ROW_SCREEN_MARGIN_REM).rem) {
-        for (field in row) expanding.renderField(field)
+        for (field in row) {
+            val width = field.width(form)
+            if (sizeToContent && width != null) sizeConstraints(width = width).renderField(field)
+            else expanding.renderField(field)
+        }
     }
 }
 
-/** [sizeToContent]: a field alone on its line is only as wide as [FormField.width] says, at the line's start. */
+/** [sizeToContent]: each field is only as wide as [FormField.width] says, at the line's start. */
 internal fun <T> ElementWriter.CanAddTheme.fieldRows(
     form: FormModule,
     fields: List<FormField<T>>,
@@ -291,7 +299,7 @@ internal fun <T> ElementWriter.CanAddTheme.fieldRows(
                 if (sizeToContent && width != null) atStart.sizeConstraints(width = width).renderField(field)
                 else renderField(field)
             } else {
-                groupRow(form, row, renderField)
+                groupRow(form, row, sizeToContent, renderField)
             }
         }
     }
@@ -320,7 +328,7 @@ internal fun <T> flowingRows(form: FormModule, fields: List<FormField<T>>): List
     return rows.flatMap { row -> if (row.first().width(form) == null) splitUnlessItFits(form, row) else listOf(row) }
 }
 
-/** [flowingRows], each flow wrapping onto further lines once its fields no longer fit at their widths. */
+/** [flowingRows] at their widths, each flow wrapping onto further lines once its fields no longer fit. */
 internal fun <T> ElementWriter.CanAddTheme.fieldFlow(
     form: FormModule,
     fields: List<FormField<T>>,
@@ -330,9 +338,9 @@ internal fun <T> ElementWriter.CanAddTheme.fieldFlow(
         for (row in flowingRows(form, fields)) {
             val first = row.first()
             if (first.width(form) == null) {
-                if (row.size == 1) renderField(first) else groupRow(form, row, renderField)
+                if (row.size == 1) renderField(first) else groupRow(form, row, sizeToContent = true, renderField)
             } else rowWrapping {
-                for (field in row) expanding.sizeConstraints(minWidth = field.width(form)).renderField(field)
+                for (field in row) sizeConstraints(width = field.width(form)).renderField(field)
             }
         }
     }

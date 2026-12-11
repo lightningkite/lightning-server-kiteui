@@ -74,7 +74,6 @@ data class AdminSettings(
     val editAllFields: Boolean = false,
     val developerRenderers: Boolean = false,
     val fieldsInDeclaredOrder: Boolean = false,
-    val sizeFieldsToContent: Boolean = true,
     /** A record's related records are listed on its page when there are at most this many; 0 shows only links. */
     val inlineRelatedUpTo: Int = 10,
     val showEndpoints: Boolean = false,
@@ -138,7 +137,6 @@ private val formSettings = remember {
         editAllFields = all.editAllFields,
         developerRenderers = all.developerRenderers,
         fieldsInDeclaredOrder = all.fieldsInDeclaredOrder,
-        sizeFieldsToContent = all.sizeFieldsToContent,
     )
 }
 
@@ -203,7 +201,6 @@ val adminFormModule = remember {
         if (settings.fieldsInDeclaredOrder) {
             it.fieldOrder = FieldOrder.Declared
         }
-        it.sizeFieldsToContent = settings.sizeFieldsToContent
     }
 }
 val adminFormModuleCreate = remember {

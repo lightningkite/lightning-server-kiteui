@@ -38,8 +38,8 @@ internal fun enumDisplayName(serializer: KSerializer<*>, value: Any): String {
         ?: value.toString().titleCase()
 }
 
-/** An enum as its display name, picked from a dropdown; a nullable enum offers "N/A" too. */
-internal object Dropdown : ViewRenderer<Any?>, EditRenderer<Any?> {
+/** An enum value as its display name. */
+internal object EnumName : ViewRenderer<Any?> {
     override val id = RendererId("dropdown")
     override val name = "Dropdown"
     override val intent = "Shows the option's name and picks one from a list."
@@ -52,18 +52,36 @@ internal object Dropdown : ViewRenderer<Any?>, EditRenderer<Any?> {
 
     override suspend fun exportTexts(context: RenderContext<Any?>, values: List<Any?>, module: FormModule): List<String> =
         values.map { enumDisplayName(context.serializer, it!!) }
+}
+
+/** An enum picked from a dropdown as wide as its longest option; a nullable enum offers "N/A" too. */
+internal object Dropdown : EditRenderer<Any?> {
+    override val id = EnumName.id
+    override val name = EnumName.name
+    override val intent = EnumName.intent
+    override fun width(context: RenderContext<Any?>, module: FormModule): Dimension {
+        val longest = options(context).maxOfOrNull { label(context, it).length } ?: 0
+        // The select's arrow takes about three characters more.
+        return inputWidthFor(longest + 3)
+    }
+
+    private fun options(context: RenderContext<Any?>): List<Any?> {
+        val entries = (context.serializer.nullElement() ?: context.serializer).enumValues()
+        return if (context.serializer.descriptor.isNullable) listOf(null) + entries else entries
+    }
+
+    private fun label(context: RenderContext<Any?>, option: Any?): String =
+        if (option == null) "N/A" else enumDisplayName(context.serializer, option)
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Any?>, value: MutableValidated<Any?>) {
-        val entries = (context.serializer.nullElement() ?: context.serializer).enumValues()
-        val options = Constant(if (context.serializer.descriptor.isNullable) listOf(null) + entries else entries)
         fieldTheme.select {
-            bind(value, options) { if (it == null) "N/A" else enumDisplayName(context.serializer, it) }
+            bind(value, Constant(options(context))) { label(context, it) }
         }
     }
 }
 
 internal fun FormModule.registerEnum() {
-    register(kind(SerialKind.ENUM), Place.Line, Dropdown)
+    register(kind(SerialKind.ENUM), Place.Line, EnumName)
     register(kind(SerialKind.ENUM), Dropdown)
 }

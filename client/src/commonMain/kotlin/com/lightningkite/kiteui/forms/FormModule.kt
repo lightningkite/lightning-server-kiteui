@@ -113,9 +113,6 @@ public class FormModule {
 
     public var fieldOrder: FieldOrder = FieldOrder.Importance
 
-    /** Whether an editor on a line of its own is drawn only as wide as its renderer's [Renderer.width] rather than the form's. */
-    public var sizeFieldsToContent: Boolean = false
-
     /** Checks @MaxLength, @MaxSize, @IntegerRange, @FloatRange, @ExpectedPattern. */
     public var validators: AnnotationValidators = AnnotationValidators()
 
@@ -133,7 +130,6 @@ public class FormModule {
         it.serializersModule = serializersModule
         it.visibilitySettings.putAll(visibilitySettings)
         it.fieldOrder = fieldOrder
-        it.sizeFieldsToContent = sizeFieldsToContent
         it.validators = validators
         it.savedIdsEditable = savedIdsEditable
         viewRegistrations.forEach { (place, registrations) -> it.viewRegistrations[place] = registrations.toMutableList() }
@@ -220,9 +216,8 @@ public class FormModule {
         return JsonText as EditRenderer<T>
     }
 
-    /** The width [context]'s editor wants, or else its view's. */
-    internal fun <T> width(context: RenderContext<T>): Dimension? =
-        editRenderer(context).width(context, this) ?: viewRenderer(context).width(context, this)
+    /** The width [context]'s editor wants; null for the whole width.  A view's width is for a table column. */
+    internal fun <T> width(context: RenderContext<T>): Dimension? = editRenderer(context).width(context, this)
 
     // The default; or where only alternatives apply, the first of them.
     private fun chosen(context: RenderContext<*>, candidates: List<Registration>): Renderer<*>? {

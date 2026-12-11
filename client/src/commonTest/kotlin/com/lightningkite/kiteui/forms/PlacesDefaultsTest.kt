@@ -38,9 +38,10 @@ class PlacesDefaultsTest {
     private val module = FormModule().apply { defaults() }
 
     @Test
-    fun textIsAsWideAsItsMaxLengthSuggestsAndOfNoKnownLengthHasNoWidth() {
+    fun textIsAsWideAsItsMaxLengthAndOfNoKnownLengthHasNoWidth() {
         assertNull(module.width(RenderContext(String.serializer())))
-        assertEquals(8.rem, module.width(RenderContext(String.serializer(), FieldsTestRacer.name.serializableAnnotations)))
+        // Its input holds the whole limit, 20 characters (it was a quarter of it, which cut a long name off).
+        assertEquals(inputWidthFor(20), module.width(RenderContext(String.serializer(), FieldsTestRacer.name.serializableAnnotations)))
     }
 
     // The admin resolves each type a server's schema names through a registry, which hands back the real serializer

@@ -55,7 +55,7 @@ import kotlin.uuid.Uuid
 
 // ===== UUID =====
 
-internal object UuidText : ViewRenderer<Uuid>, EditRenderer<Uuid> {
+internal object UuidText : ViewRenderer<Uuid> {
     override val id = RendererId("uuid")
     override val name = "ID"
     override val intent = "Shows an ID in full, and types or regenerates one."
@@ -65,6 +65,14 @@ internal object UuidText : ViewRenderer<Uuid>, EditRenderer<Uuid> {
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Uuid>, value: Reactive<Uuid>) {
         text { ::content { value().toString() } }
     }
+}
+
+internal object UuidInput : EditRenderer<Uuid> {
+    override val id = UuidText.id
+    override val name = UuidText.name
+    override val intent = UuidText.intent
+    // Its 36 characters, and the regenerate button about five more wide.
+    override fun width(context: RenderContext<Uuid>, module: FormModule): Dimension = inputWidthFor(36 + 5)
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Uuid>, value: MutableValidated<Uuid>) {
@@ -101,7 +109,7 @@ internal class RawText<T : IsRawString> : ViewRenderer<T> {
     }
 }
 
-internal object EmailLink : ViewRenderer<EmailAddress>, EditRenderer<EmailAddress> {
+internal object EmailLink : ViewRenderer<EmailAddress> {
     override val id = RendererId("email")
     override val name = "Email"
     override val intent = "Links to write to the address, and types one."
@@ -118,6 +126,14 @@ internal object EmailLink : ViewRenderer<EmailAddress>, EditRenderer<EmailAddres
             ::to { value().url }
         }
     }
+}
+
+internal object EmailInput : EditRenderer<EmailAddress> {
+    override val id = EmailLink.id
+    override val name = EmailLink.name
+    override val intent = EmailLink.intent
+    // Most addresses are under 35 characters.
+    override fun width(context: RenderContext<EmailAddress>, module: FormModule): Dimension = inputWidthFor(35)
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<EmailAddress>, value: MutableValidated<EmailAddress>) {
@@ -541,7 +557,7 @@ internal object RelativeTemperatureRenderer : NumericValueClassRenderer<Relative
     ),
 )
 
-internal object Dollars : ViewRenderer<Cents>, EditRenderer<Cents> {
+internal object Dollars : ViewRenderer<Cents> {
     override val id = RendererId("dollars")
     override val name = "Dollars and cents"
     override val intent = "Shows and types an amount of money."
@@ -562,6 +578,13 @@ internal object Dollars : ViewRenderer<Cents>, EditRenderer<Cents> {
         values.map { value ->
             value.toDollarsAndCents { dollars, cents, negative -> "${if (negative) "-" else ""}$dollars.${cents.toString().padStart(2, '0')}" }
         }
+}
+
+internal object DollarsInput : EditRenderer<Cents> {
+    override val id = Dollars.id
+    override val name = Dollars.name
+    override val intent = Dollars.intent
+    override fun width(context: RenderContext<Cents>, module: FormModule): Dimension = inputWidthFor("$ 1,000,000.00".length)
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Cents>, value: MutableValidated<Cents>) {
@@ -582,18 +605,18 @@ internal object Dollars : ViewRenderer<Cents>, EditRenderer<Cents> {
 
 internal fun FormModule.registerSpecialTypes() {
     register(exactly(Uuid.serializer()), Place.Line, UuidText)
-    register(exactly(Uuid.serializer()), UuidText)
+    register(exactly(Uuid.serializer()), UuidInput)
 
     register(exactly(EmailAddress.serializer()), Place.Line, RawText())
     register(exactly(EmailAddress.serializer()), Place.Block, EmailLink)
-    register(exactly(EmailAddress.serializer()), EmailLink)
+    register(exactly(EmailAddress.serializer()), EmailInput)
     register(exactly(PhoneNumber.serializer()), Place.Line, RawText())
     register(exactly(PhoneNumber.serializer()), Place.Block, PhoneLink)
     register(exactly(PhoneNumber.serializer()), PhoneLink)
     register(exactly(GeoCoordinate.serializer()), Place.Line, Coordinates)
     register(exactly(GeoCoordinate.serializer()), Coordinates)
     register(exactly(Cents.serializer()), Place.Line, Dollars)
-    register(exactly(Cents.serializer()), Dollars)
+    register(exactly(Cents.serializer()), DollarsInput)
 
     fun <T : Any> units(serializer: KSerializer<T>, renderer: NumericValueClassRenderer<T>) {
         register(exactly(serializer), Place.Line, renderer)
