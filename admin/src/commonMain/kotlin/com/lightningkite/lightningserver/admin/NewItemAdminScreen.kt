@@ -91,12 +91,12 @@ class NewItemAdminPage(val collectionName: String) : Page {
                     val notSaved = notSavedSummary(item)
                     forms.form(RenderContext(mc.serializer, label = "New ${mc.serializer.displayName}"), item)()
                     atEnd.rowWrapping {
-                        card.button {
+                        button {
                             text("Cancel")
                             onClick { pageNavigator.replace(CollectionAdminPage(collectionName)) }
                         }
                         important.button {
-                            text("Create")
+                            text("Add ${mc.serializer.displayName}")
                             onClick {
                                 submitAttempted.value = true
                                 create(mc, item, notSaved)

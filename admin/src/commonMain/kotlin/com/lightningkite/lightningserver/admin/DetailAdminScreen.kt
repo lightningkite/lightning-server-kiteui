@@ -295,7 +295,7 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
                 }
             }
             shownWhen { item.published()._id == item()._id }.important.button {
-                text("Save")
+                text("Save changes")
                 onClick {
                     submitAttempted.value = true
                     if (item.issues.awaitOnce().isNotEmpty()) {
@@ -428,7 +428,7 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
                     onClick { close() }
                 }
                 important.button {
-                    text("Create")
+                    text("Add ${type.displayName}")
                     onClick {
                         submitAttempted.value = true
                         if (item.issues.awaitOnce().isNotEmpty()) return@onClick
