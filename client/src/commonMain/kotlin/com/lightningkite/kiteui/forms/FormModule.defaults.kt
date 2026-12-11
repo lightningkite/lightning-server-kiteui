@@ -46,11 +46,15 @@ public fun FormModule.defaults() {
     // order below is policy.  Each such pair is here, and nowhere else.
 
     // A nullable value is edited behind a checkbox, unless a later editor at the same level takes it: a nullable
-    // record's Add / Remove section, or a nullable enum's dropdown, which offers "N/A" itself.
+    // record's Add / Remove section, or a nullable enum's dropdown or buttons, which offer "N/A" or "None" themselves.
     val nullable = shape("nullable") { it.isNullable }
     register(nullable, OptionalValue)
     register(nullable, OptionalSection)
-    register(shape("nullable enum") { it.isNullable && it.kind == SerialKind.ENUM }, Dropdown)
+    val nullableEnum = shape("nullable enum") { it.isNullable && it.kind == SerialKind.ENUM }
+    register(nullableEnum, Dropdown)
+    // An enum of a few short options is a row of buttons where it fits, with the dropdown offered beside it.
+    register(kind(SerialKind.ENUM), Segmented)
+    register(nullableEnum, Segmented)
 
     // A list: side by side before one under another, so the list is the default and the chips are offered beside it;
     // the table after both, so a list of records (the only list it fits) is a table.

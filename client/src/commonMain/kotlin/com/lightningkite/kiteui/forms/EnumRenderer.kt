@@ -3,7 +3,11 @@
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.kiteui.models.Dimension
+import com.lightningkite.kiteui.models.px
 import com.lightningkite.kiteui.models.rem
+import com.lightningkite.kiteui.views.centered
+import com.lightningkite.kiteui.views.expanding
+import com.lightningkite.reactive.extensions.equalTo
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.fieldTheme
@@ -77,6 +81,47 @@ internal object Dropdown : EditRenderer<Any?> {
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Any?>, value: MutableValidated<Any?>) {
         fieldTheme.select {
             bind(value, Constant(options(context))) { label(context, it) }
+        }
+    }
+}
+
+// The most buttons a row holds, and the longest label one may have, before the dropdown is the better choice.
+private const val MAX_SEGMENTS = 5
+private const val MAX_SEGMENT_LABEL = 12
+
+/** A few short options as a row of buttons, one pressed; a nullable enum's row starts with "None". */
+internal object Segmented : EditRenderer<Any?> {
+    override val id = RendererId("segmented")
+    override val name = "Buttons"
+    override val intent = "Picks one of a few short options, each a button."
+
+    private fun entries(context: RenderContext<Any?>): List<Any?> = (context.serializer.nullElement() ?: context.serializer).enumValues()
+
+    private fun options(context: RenderContext<Any?>): List<Any?> =
+        if (context.serializer.descriptor.isNullable) listOf(null) + entries(context) else entries(context)
+
+    private fun label(context: RenderContext<Any?>, option: Any?): String =
+        if (option == null) "None" else enumDisplayName(context.serializer, option)
+
+    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean {
+        val entries = entries(context)
+        return entries.size <= MAX_SEGMENTS && entries.all { enumDisplayName(context.serializer, it!!).length <= MAX_SEGMENT_LABEL }
+    }
+
+    // Each label with a button's padding, about three characters.
+    override fun width(context: RenderContext<Any?>, module: FormModule): Dimension =
+        inputWidthFor(options(context).sumOf { label(context, it).length + 3 })
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Any?>, value: MutableValidated<Any?>) {
+        row {
+            gap = 0.px
+            for (option in options(context)) {
+                expanding.radioToggleButton {
+                    centered.text(label(context, option))
+                    checked bind value.equalTo(option)
+                }
+            }
         }
     }
 }

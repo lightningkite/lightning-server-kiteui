@@ -31,7 +31,7 @@ class OptionalSectionSelectionTest {
             StatusTestRecord.trial.serializer,
         )) assertNotEquals<Any?>(OptionalSection, editor(serializer), serializer.descriptor.serialName)
         assertSame<Any?>(OptionalValue, editor(String.serializer().nullable))
-        assertSame<Any?>(Dropdown, editor(StatusTestStage.serializer().nullable), "the dropdown offers N/A itself")
+        assertSame<Any?>(Segmented, editor(StatusTestStage.serializer().nullable), "a few short options are buttons, which offer None themselves")
     }
 
     @Test
