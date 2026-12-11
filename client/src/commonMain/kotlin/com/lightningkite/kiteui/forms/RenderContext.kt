@@ -65,6 +65,12 @@ public data class RenderContext<T>(
         annotation(fqn)?.values?.get(param)?.let { it as? SerializableAnnotationValue.BooleanValue }?.value
 }
 
+/** One step of where a drawing sits: a place, and the renderer chosen there. */
+public data class Enclosure(val place: Place, val renderer: RendererId? = null)
+
+internal fun Enclosure.isSatisfiedBy(enclosing: List<Enclosure>): Boolean =
+    enclosing.any { it.place == place && (renderer == null || it.renderer == renderer) }
+
 /**
  * The context for a part of what this context draws, such as a field of a record or an item of a list: its own type,
  * place, location, annotations and label, inside everything this one is inside.  The route stays behind: it names
