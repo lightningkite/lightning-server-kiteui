@@ -49,7 +49,7 @@ class PermissionsRenderingTest {
 
     private fun module(permissions: suspend () -> ModelPermissions<FieldsTestRacer>) = FormModule().apply {
         defaults()
-        register(exactly(String.serializer()), object : EditRenderer<String> {
+        register(TypeMatch.exactly(String.serializer()), object : EditRenderer<String> {
             override val id = RendererId("counted-text")
             override val name = "Counted text"
             override val intent = "Text, noting each editor built."

@@ -40,7 +40,7 @@ class PlacesInRenderersTest {
     fun aFieldOverrideInALineChangesThatColumnsCellsAndNothingElse() {
         val module = FormModule().apply {
             defaults()
-            register(field(FieldsTestRacer.club), Place.Line, Shouted)
+            register(TypeMatch.field(FieldsTestRacer.club), Place.Line, Shouted)
         }
         val racers = listOf(FieldsTestRacer(name = "Ann", club = "Striders"))
         uiTest(content = {
@@ -59,7 +59,7 @@ class PlacesInRenderersTest {
     fun aFieldOverrideAtTitleChangesOnlyTheHeading() {
         val module = FormModule().apply {
             defaults()
-            register(field(PlacesTask.summary), Place.Title, Shouted)
+            register(TypeMatch.field(PlacesTask.summary), Place.Title, Shouted)
         }
         uiTest(content = { module.view(RenderContext(PlacesTask.serializer(), place = Place.Title), task)() }) {
             waitForText("WALK DOG")
@@ -78,7 +78,7 @@ class PlacesInRenderersTest {
     fun aRegistrationWithinTheListReachesTheFieldsOfItsRecordsAndNothingOutside() {
         val module = FormModule().apply {
             // Within the list as the section it is registered at, though the page asks for Page and falls back to it.
-            register(exactly(String.serializer()), Place.Line, Shouted, within = Enclosure(Place.Section, ListCards.id))
+            register(TypeMatch.exactly(String.serializer()), Place.Line, Shouted, within = Enclosure(Place.Section, ListCards.id))
             defaults()
             remembered = Signal(mapOf(ChoiceKey("Page:Task@/tasks") to ListCards.id))
         }
@@ -132,7 +132,7 @@ class PlacesInRenderersTest {
         }
         val module = FormModule().apply {
             defaults()
-            for (place in Place.entries) register(exactly(PlacesTask.serializer()), place, recorder)
+            for (place in Place.entries) register(TypeMatch.exactly(PlacesTask.serializer()), place, recorder)
             remembered = Signal(
                 mapOf(
                     ChoiceKey("Block:Family.children") to ListCards.id,

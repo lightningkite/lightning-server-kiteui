@@ -77,6 +77,6 @@ internal object SealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
 }
 
 internal fun FormModule.registerNormalSealed() {
-    register(kind(PolymorphicKind.SEALED), Place.Line, SealedOptions)
-    register(kind(PolymorphicKind.SEALED), SealedOptions)
+    register(TypeMatch.kind(PolymorphicKind.SEALED), Place.Line, SealedOptions)
+    register(TypeMatch.kind(PolymorphicKind.SEALED), SealedOptions)
 }

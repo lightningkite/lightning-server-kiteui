@@ -44,7 +44,7 @@ class ValidationRenderingTest {
 
     private fun module(permissions: ModelPermissions<FieldsTestRacer> = ModelPermissions.allowAll()) = FormModule().apply {
         defaults()
-        register(exactly(String.serializer()), object : EditRenderer<String> {
+        register(TypeMatch.exactly(String.serializer()), object : EditRenderer<String> {
             override val id = RendererId("counted-text")
             override val name = "Counted text"
             override val intent = "Text, noting each editor built."
@@ -139,7 +139,7 @@ class ValidationRenderingTest {
     fun anInvalidFieldsEditorIsTintedOnceSubmitted() {
         lateinit var input: TextInput
         val module = module().apply {
-            register(exactly(String.serializer()), object : EditRenderer<String> {
+            register(TypeMatch.exactly(String.serializer()), object : EditRenderer<String> {
                 override val id = RendererId("kept-text")
                 override val name = "Kept text"
                 override val intent = "Text, keeping its input to look at."

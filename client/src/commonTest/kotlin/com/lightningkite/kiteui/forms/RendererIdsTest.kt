@@ -26,7 +26,7 @@ class RendererIdsTest {
     fun aSecondRendererUnderAnIdIsCaught() {
         val module = FormModule().apply {
             defaults()
-            register(kind(StructureKind.LIST), Place.Section, TestView<Any?>(Table.id.raw))
+            register(TypeMatch.kind(StructureKind.LIST), Place.Section, TestView<Any?>(Table.id.raw))
         }
         assertEquals(setOf(Table.id), sharedIds(module.viewRegistrations.values.flatten()).keys)
     }

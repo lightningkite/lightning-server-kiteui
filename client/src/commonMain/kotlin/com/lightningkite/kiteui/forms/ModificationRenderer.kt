@@ -100,7 +100,7 @@ internal object ModificationFillIn : ViewRenderer<Modification<Any?>>, EditRende
 
 internal fun FormModule.registerModification() {
     @Suppress("UNCHECKED_CAST")
-    val modification = exactly(Modification.serializer(NothingSerializer())) as TypeMatch<Modification<Any?>>
+    val modification = TypeMatch.exactly(Modification.serializer(NothingSerializer())) as TypeMatch<Modification<Any?>>
     register(modification, Place.Line, ModificationFillIn)
     register(modification, ModificationFillIn)
 }

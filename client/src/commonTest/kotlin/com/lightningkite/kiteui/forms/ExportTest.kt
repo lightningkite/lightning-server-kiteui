@@ -266,7 +266,7 @@ class ExportTest {
     @Test
     fun csvAsksEachColumnsRendererOnceWithItsValuesInOrder() = runTest2 {
         val counting = CountingRenderer()
-        val module = module.copy().apply { register(exactly(String.serializer()), Place.Line, counting) }
+        val module = module.copy().apply { register(TypeMatch.exactly(String.serializer()), Place.Line, counting) }
         val racers = List(1000) { ExportTestRacer(name = "R$it", notes = "N$it") }
         val csv = exportCsv(module, racers, listOf(ExportTestRacer.name, ExportTestRacer.notes).map { ColumnInfo(it) })
         assertEquals<List<List<Any?>>>(listOf(racers.map { it.name }, racers.map { it.notes }), counting.calls)
@@ -292,7 +292,7 @@ class ExportTest {
             readMask = Mask(listOf(Condition<ExportTestRacer> { it.name eq "Ann" } to Modification<ExportTestRacer> { it.notes assign "" }))
         )
         val counting = CountingRenderer()
-        val module = module.copy().apply { register(exactly(String.serializer()), Place.Line, counting) }
+        val module = module.copy().apply { register(TypeMatch.exactly(String.serializer()), Place.Line, counting) }
         exportCsv(module, listOf(ExportTestRacer(name = "Ann", notes = "visible"), ExportTestRacer(name = "Cy", notes = "placeholder")), listOf(ColumnInfo(ExportTestRacer.notes)))
         assertEquals(listOf(listOf<Any?>("visible")), counting.calls)
         assertFalse(counting.calls.flatten().any { it == "placeholder" })

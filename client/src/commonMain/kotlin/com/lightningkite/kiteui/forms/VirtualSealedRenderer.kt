@@ -82,6 +82,6 @@ internal object VirtualSealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
 }
 
 internal fun FormModule.registerVirtualSealed() {
-    register(kind(PolymorphicKind.SEALED), Place.Line, VirtualSealedOptions)
-    register(kind(PolymorphicKind.SEALED), VirtualSealedOptions)
+    register(TypeMatch.kind(PolymorphicKind.SEALED), Place.Line, VirtualSealedOptions)
+    register(TypeMatch.kind(PolymorphicKind.SEALED), VirtualSealedOptions)
 }

@@ -191,7 +191,7 @@ public val Field<*, *>.group: String?
         ?.let { it as? SerializableAnnotationValue.StringValue }?.value
 
 internal fun FormModule.registerRecords() {
-    val record = kind(StructureKind.CLASS)
+    val record = TypeMatch.kind(StructureKind.CLASS)
     register(record, Place.Line, RecordTitle)
     register(record, Place.Card, RecordCard)
     val fields = Fields(developer = false)

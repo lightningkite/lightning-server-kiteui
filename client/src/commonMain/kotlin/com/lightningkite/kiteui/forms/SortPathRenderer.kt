@@ -135,7 +135,7 @@ internal object SortChoice : ViewRenderer<Any?>, EditRenderer<Any?> {
 
 internal fun FormModule.registerSortPath() {
     @Suppress("UNCHECKED_CAST")
-    val sortPart = exactly(SortPartSerializer(NothingSerializer())) as TypeMatch<Any?>
+    val sortPart = TypeMatch.exactly(SortPartSerializer(NothingSerializer())) as TypeMatch<Any?>
     register(sortPart, Place.Line, SortChoice)
     register(sortPart, SortChoice)
 }

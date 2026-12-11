@@ -52,7 +52,7 @@ internal object Wrapped : ViewRenderer<Any?>, EditRenderer<Any?> {
 }
 
 internal fun FormModule.registerWrapper() {
-    val wrapper = shape("wrapper") { it is LazySerialDescriptor }
+    val wrapper = TypeMatch.shape("wrapper") { it is LazySerialDescriptor }
     register(wrapper, Place.Line, Wrapped)
     register(wrapper, Wrapped)
 }

@@ -37,8 +37,8 @@ class PlacesSelectionTest {
 
     @Test
     fun eachPlaceFallsBackAlongItsChain() {
-        module.register(exactly(String.serializer()), Place.Line, TestView("line"))
-        module.register(exactly(String.serializer()), Place.Section, TestView("section"))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("line"))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Section, TestView("section"))
         assertEquals(
             mapOf(
                 Place.Line to "line", Place.Block to "line", Place.Title to "line", Place.Card to "line",
@@ -46,23 +46,23 @@ class PlacesSelectionTest {
             ),
             Place.entries.associateWith { string(it).chosen() },
         )
-        module.register(exactly(String.serializer()), Place.Block, TestView("block"))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Block, TestView("block"))
         assertEquals("block", string(Place.Detail).chosen())
         assertEquals("line", string(Place.Title).chosen())
     }
 
     @Test
     fun aPlaceWithOnlyACatchAllFallsBackToASpecificRenderer() {
-        module.register(anything, Place.Block, TestView("json", developer = true))
-        module.register(exactly(String.serializer()), Place.Line, TestView("text"))
+        module.register(TypeMatch.anything, Place.Block, TestView("json", developer = true))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("text"))
         assertEquals("text", string(Place.Block).chosen())
     }
 
     @Test
     fun withinAppliesOnlyInsideItsEnclosure() {
-        module.register(exactly(String.serializer()), Place.Line, TestView("plain"))
-        module.register(exactly(String.serializer()), Place.Line, TestView("inCard"), within = Enclosure(Place.Card))
-        module.register(exactly(String.serializer()), Place.Line, TestView("onBoard"), within = Enclosure(Place.Page, RendererId("board")))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("plain"))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("inCard"), within = Enclosure(Place.Card))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("onBoard"), within = Enclosure(Place.Page, RendererId("board")))
 
         assertEquals("plain", string().chosen())
         assertEquals("inCard", string(enclosing = listOf(Enclosure(Place.Page, RendererId("table")), Enclosure(Place.Card))).chosen())
@@ -72,8 +72,8 @@ class PlacesSelectionTest {
 
     @Test
     fun aScopedRendererBeatsAMoreSpecificUnscopedOne() {
-        module.register(kind(PrimitiveKind.STRING), Place.Line, TestView("inCard"), within = Enclosure(Place.Card))
-        module.register(exactly(String.serializer()), Place.Line, TestView("exact"))
+        module.register(TypeMatch.kind(PrimitiveKind.STRING), Place.Line, TestView("inCard"), within = Enclosure(Place.Card))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("exact"))
         assertEquals("inCard", string(enclosing = listOf(Enclosure(Place.Card))).chosen())
     }
 
@@ -81,34 +81,34 @@ class PlacesSelectionTest {
     fun specificityOrdersFieldAnnotatedExactlyShapeKindAnything() {
         // Registered least specific last, so only specificity can put them in this order.
         module.registeringLibrary = true
-        module.register(field(PlacesTask.notes), Place.Line, TestView("field"))
-        module.register(annotated(Multiline::class, exactly(String.serializer())), Place.Line, TestView("annotated"))
-        module.register(exactly(String.serializer()), Place.Line, TestView("exactly"))
-        module.register(shape("text") { it.kind == PrimitiveKind.STRING }, Place.Line, TestView("shape"))
-        module.register(kind(PrimitiveKind.STRING), Place.Line, TestView("kind"))
-        module.register(anything, Place.Line, TestView("anything"))
+        module.register(TypeMatch.field(PlacesTask.notes), Place.Line, TestView("field"))
+        module.register(TypeMatch.annotated(Multiline::class, TypeMatch.exactly(String.serializer())), Place.Line, TestView("annotated"))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("exactly"))
+        module.register(TypeMatch.shape("text") { it.kind == PrimitiveKind.STRING }, Place.Line, TestView("shape"))
+        module.register(TypeMatch.kind(PrimitiveKind.STRING), Place.Line, TestView("kind"))
+        module.register(TypeMatch.anything, Place.Line, TestView("anything"))
         assertEquals(listOf("field", "annotated", "exactly", "shape", "kind", "anything"), notes.offered())
     }
 
     @Test
     fun aLaterRegistrationBeatsAnEarlierOneAtTheSameLevel() {
-        module.register(exactly(String.serializer()), Place.Line, TestView("earlier"))
-        module.register(exactly(String.serializer()), Place.Line, TestView("later"))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("earlier"))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("later"))
         assertEquals("later", string().chosen())
     }
 
     @Test
     fun alternativeAndDeveloperRenderersAreNeverTheDefault() {
-        module.register(kind(PrimitiveKind.STRING), Place.Line, TestView("plain"))
-        module.register(exactly(String.serializer()), Place.Line, TestView("alternative", alternative = true))
-        module.register(exactly(String.serializer()), Place.Line, TestView("developer", developer = true))
+        module.register(TypeMatch.kind(PrimitiveKind.STRING), Place.Line, TestView("plain"))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("alternative", alternative = true))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("developer", developer = true))
         assertEquals("plain", string().chosen())
     }
 
     @Test
     fun developerRenderersAreOfferedOnlyWhenAllowed() {
-        module.register(exactly(String.serializer()), Place.Line, TestView("plain"))
-        module.register(exactly(String.serializer()), Place.Line, TestView("developer", developer = true))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("plain"))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("developer", developer = true))
         assertEquals(listOf("plain"), string().offered())
         module.offerDeveloperRenderers = true
         assertEquals(listOf("plain", "developer"), string().offered())
@@ -116,23 +116,23 @@ class PlacesSelectionTest {
 
     @Test
     fun aDeveloperRendererThatIsTheOnlyCandidateIsTheDefault() {
-        module.register(exactly(String.serializer()), Place.Line, TestView("hex", developer = true))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("hex", developer = true))
         assertEquals("hex", string().chosen())
         assertEquals(listOf("hex"), string().offered())
     }
 
     @Test
     fun aRememberedChoiceWinsWhileItIsOffered() {
-        module.register(exactly(String.serializer()), Place.Line, TestView("plain"))
-        module.register(exactly(String.serializer()), Place.Line, TestView("other", alternative = true))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("plain"))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("other", alternative = true))
         module.remembered = Signal(mapOf(module.choiceKey(string()) to RendererId("other")))
         assertEquals("other", string().chosen())
     }
 
     @Test
     fun aStaleRememberedChoiceIsIgnored() {
-        module.register(exactly(String.serializer()), Place.Line, TestView("plain"))
-        module.register(exactly(String.serializer()), Place.Line, TestView("developer", developer = true))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("plain"))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("developer", developer = true))
         module.remembered = Signal(mapOf(module.choiceKey(string()) to RendererId("removed")))
         assertEquals("plain", string().chosen())
         module.remembered = Signal(mapOf(module.choiceKey(string()) to RendererId("developer")))
@@ -142,13 +142,13 @@ class PlacesSelectionTest {
     @Test
     fun optionsListTheDefaultThenTheLibraryDefaultsItOverridesThenAlternativesThenDeveloperOnes() {
         module.registeringLibrary = true
-        module.register(exactly(String.serializer()), Place.Line, TestView("libraryText"))
-        module.register(kind(PrimitiveKind.STRING), Place.Line, TestView("libraryKind"))
-        module.register(anything, Place.Line, TestView("json", developer = true))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("libraryText"))
+        module.register(TypeMatch.kind(PrimitiveKind.STRING), Place.Line, TestView("libraryKind"))
+        module.register(TypeMatch.anything, Place.Line, TestView("json", developer = true))
         module.registeringLibrary = false
-        module.register(exactly(String.serializer()), Place.Line, TestView("appText"))
-        module.register(kind(PrimitiveKind.STRING), Place.Line, TestView("appKind"))
-        module.register(shape("text") { true }, Place.Line, TestView("chips", alternative = true))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("appText"))
+        module.register(TypeMatch.kind(PrimitiveKind.STRING), Place.Line, TestView("appKind"))
+        module.register(TypeMatch.shape("text") { true }, Place.Line, TestView("chips", alternative = true))
         assertEquals(listOf("appText", "libraryText", "libraryKind", "chips"), string().offered())
         module.offerDeveloperRenderers = true
         assertEquals(listOf("appText", "libraryText", "libraryKind", "chips", "json"), string().offered())
@@ -156,16 +156,16 @@ class PlacesSelectionTest {
 
     @Test
     fun fitsFalseRemovesACandidate() {
-        module.register(kind(PrimitiveKind.STRING), Place.Line, TestView("plain"))
-        module.register(exactly(String.serializer()), Place.Line, TestView<String>("short", fitsWhen = { it.place == Place.Block }))
+        module.register(TypeMatch.kind(PrimitiveKind.STRING), Place.Line, TestView("plain"))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView<String>("short", fitsWhen = { it.place == Place.Block }))
         assertEquals("plain", string().chosen())
         assertEquals(listOf("plain"), string().offered())
     }
 
     @Test
     fun anUnmatchedTypeWarnsOnceAndGetsTheCatchAll() {
-        module.register(exactly(Int.serializer()), Place.Line, TestView("number"))
-        module.register(anything, Place.Line, TestView("anything"))
+        module.register(TypeMatch.exactly(Int.serializer()), Place.Line, TestView("number"))
+        module.register(TypeMatch.anything, Place.Line, TestView("anything"))
         assertEquals("anything", notes.chosen())
         assertEquals("anything", notes.chosen())
         assertEquals(setOf("kotlin.String notes"), module.warnedUnmatched)
@@ -182,9 +182,9 @@ class PlacesSelectionTest {
 
     @Test
     fun whereOnlyAlternativesApplyTheFirstOfThemIsDrawn() {
-        module.register(exactly(String.serializer()), Place.Line, TestView("calendar", alternative = true))
-        module.register(exactly(String.serializer()), Place.Line, TestView("board", alternative = true))
-        module.register(exactly(String.serializer()), TestView("picker", alternative = true))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("calendar", alternative = true))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("board", alternative = true))
+        module.register(TypeMatch.exactly(String.serializer()), TestView("picker", alternative = true))
         assertEquals("board", string().chosen())
         assertEquals(listOf("board", "calendar"), string().offered())
         assertEquals("picker", module.editRenderer(string()).id.raw)
@@ -193,17 +193,17 @@ class PlacesSelectionTest {
 
     @Test
     fun aSectionWithNothingOfItsOwnReadsAsABlock() {
-        module.register(exactly(String.serializer()), Place.Line, TestView("line"))
-        module.register(exactly(String.serializer()), Place.Block, TestView("block"))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("line"))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Block, TestView("block"))
         assertEquals("block", string(Place.Section).chosen())
         assertEquals("block", string(Place.Page).chosen())
     }
 
     @Test
     fun aNullableTypeMatchesTheSameViewRegistrationsButNotTheSameEditors() {
-        module.register(exactly(String.serializer()), Place.Line, TestView("text"))
-        module.register(exactly(String.serializer()), TestView("textInput"))
-        module.register(exactly(String.serializer().nullable), TestView("optionalTextInput"))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("text"))
+        module.register(TypeMatch.exactly(String.serializer()), TestView("textInput"))
+        module.register(TypeMatch.exactly(String.serializer().nullable), TestView("optionalTextInput"))
         val nullable = RenderContext(String.serializer().nullable, place = Place.Line)
         assertEquals("text", nullable.chosen())
         assertEquals(listOf("optionalTextInput"), module.editOptions(nullable).map { it.id.raw })
@@ -218,18 +218,18 @@ class PlacesSelectionTest {
     @Test
     fun aVirtualDescriptorMatchesKindShapeAndExactly() {
         val virtual = RenderContext(virtualTask, place = Place.Card)
-        module.register(kind(StructureKind.CLASS), Place.Card, TestView("kind"))
+        module.register(TypeMatch.kind(StructureKind.CLASS), Place.Card, TestView("kind"))
         assertEquals("kind", virtual.chosen())
-        module.register(shape("has a due date") { "due" in it.elementNames }, Place.Card, TestView("shape"))
+        module.register(TypeMatch.shape("has a due date") { "due" in it.elementNames }, Place.Card, TestView("shape"))
         assertEquals("shape", virtual.chosen())
-        module.register(exactly(PlacesTask.serializer()), Place.Card, TestView("exactly"))
+        module.register(TypeMatch.exactly(PlacesTask.serializer()), Place.Card, TestView("exactly"))
         assertEquals("exactly", virtual.chosen())
     }
 
     @Test
     fun annotatedMatchesAFieldAnnotationOnARealOrVirtualField() {
-        module.register(exactly(String.serializer()), Place.Line, TestView("text"))
-        module.register(annotated(Multiline::class, exactly(String.serializer())), Place.Line, TestView("multiline"))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("text"))
+        module.register(TypeMatch.annotated(Multiline::class, TypeMatch.exactly(String.serializer())), Place.Line, TestView("multiline"))
         val virtualNotes = virtualTask.fields!!.first { it.name == "notes" }
         val virtualSummary = virtualTask.fields!!.first { it.name == "summary" }
         assertEquals("multiline", notes.chosen())
@@ -239,8 +239,8 @@ class PlacesSelectionTest {
 
     @Test
     fun annotatedMatchesATypeAnnotationOnARealOrVirtualDescriptor() {
-        module.register(kind(StructureKind.CLASS), Place.Card, TestView("fields"))
-        module.register(annotated(AdminTitleFields::class, kind(StructureKind.CLASS)), Place.Card, TestView("titled"))
+        module.register(TypeMatch.kind(StructureKind.CLASS), Place.Card, TestView("fields"))
+        module.register(TypeMatch.annotated(AdminTitleFields::class, TypeMatch.kind(StructureKind.CLASS)), Place.Card, TestView("titled"))
         assertEquals("titled", RenderContext(PlacesTask.serializer(), place = Place.Card).chosen())
         assertEquals("titled", RenderContext(virtualTask, place = Place.Card).chosen())
         assertEquals("fields", RenderContext(PlacesFamily.serializer(), place = Place.Card).chosen())

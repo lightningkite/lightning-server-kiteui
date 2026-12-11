@@ -84,7 +84,7 @@ class RendererMenuTest {
 
     @Test
     fun noControlWithASingleOption() {
-        val onlyTable = FormModule().apply { register(kind(StructureKind.LIST), Place.Section, Table) }
+        val onlyTable = FormModule().apply { register(TypeMatch.kind(StructureKind.LIST), Place.Section, Table) }
         val section = RenderContext(racers, place = Place.Section)
         assertEquals(1, onlyTable.options(section).size)
         uiTest(content = { with(onlyTable) { rendererMenu(section, onlyTable.options(section)) } }) {

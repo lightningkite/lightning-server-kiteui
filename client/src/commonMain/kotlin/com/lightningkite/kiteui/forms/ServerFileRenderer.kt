@@ -160,10 +160,10 @@ public class TypeInfo<T : HasId<ID>, ID : Comparable<ID>>(
 )
 
 internal fun FormModule.registerServerFile() {
-    register(exactly(ServerFile.serializer()), Place.Line, FileName)
-    register(exactly(ServerFile.serializer()), Place.Block, FileLink)
+    register(TypeMatch.exactly(ServerFile.serializer()), Place.Line, FileName)
+    register(TypeMatch.exactly(ServerFile.serializer()), Place.Block, FileLink)
     // Upload edits a file and an optional one alike, offering Remove only for the optional one.
     @Suppress("UNCHECKED_CAST")
-    register(exactly(ServerFile.serializer()), Upload as EditRenderer<ServerFile>)
-    register(exactly(ServerFile.serializer().nullable), Upload)
+    register(TypeMatch.exactly(ServerFile.serializer()), Upload as EditRenderer<ServerFile>)
+    register(TypeMatch.exactly(ServerFile.serializer().nullable), Upload)
 }

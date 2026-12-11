@@ -34,6 +34,6 @@ internal object Singleton : ViewRenderer<Any?>, EditRenderer<Any?> {
 }
 
 internal fun FormModule.registerSingletonObject() {
-    register(kind(StructureKind.OBJECT), Place.Line, Singleton)
-    register(kind(StructureKind.OBJECT), Singleton)
+    register(TypeMatch.kind(StructureKind.OBJECT), Place.Line, Singleton)
+    register(TypeMatch.kind(StructureKind.OBJECT), Singleton)
 }

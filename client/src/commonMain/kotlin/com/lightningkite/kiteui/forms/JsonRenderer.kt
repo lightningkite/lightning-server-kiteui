@@ -86,7 +86,7 @@ internal object JsonText : ViewRenderer<Any?>, EditRenderer<Any?> {
 }
 
 internal fun FormModule.registerJson() {
-    register(anything, Place.Line, JsonText)
-    register(anything, Place.Block, JsonText)
-    register(anything, JsonText)
+    register(TypeMatch.anything, Place.Line, JsonText)
+    register(TypeMatch.anything, Place.Block, JsonText)
+    register(TypeMatch.anything, JsonText)
 }

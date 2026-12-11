@@ -604,23 +604,23 @@ internal object DollarsInput : EditRenderer<Cents> {
 // ===== Registration =====
 
 internal fun FormModule.registerSpecialTypes() {
-    register(exactly(Uuid.serializer()), Place.Line, UuidText)
-    register(exactly(Uuid.serializer()), UuidInput)
+    register(TypeMatch.exactly(Uuid.serializer()), Place.Line, UuidText)
+    register(TypeMatch.exactly(Uuid.serializer()), UuidInput)
 
-    register(exactly(EmailAddress.serializer()), Place.Line, RawText())
-    register(exactly(EmailAddress.serializer()), Place.Block, EmailLink)
-    register(exactly(EmailAddress.serializer()), EmailInput)
-    register(exactly(PhoneNumber.serializer()), Place.Line, RawText())
-    register(exactly(PhoneNumber.serializer()), Place.Block, PhoneLink)
-    register(exactly(PhoneNumber.serializer()), PhoneLink)
-    register(exactly(GeoCoordinate.serializer()), Place.Line, Coordinates)
-    register(exactly(GeoCoordinate.serializer()), Coordinates)
-    register(exactly(Cents.serializer()), Place.Line, Dollars)
-    register(exactly(Cents.serializer()), DollarsInput)
+    register(TypeMatch.exactly(EmailAddress.serializer()), Place.Line, RawText())
+    register(TypeMatch.exactly(EmailAddress.serializer()), Place.Block, EmailLink)
+    register(TypeMatch.exactly(EmailAddress.serializer()), EmailInput)
+    register(TypeMatch.exactly(PhoneNumber.serializer()), Place.Line, RawText())
+    register(TypeMatch.exactly(PhoneNumber.serializer()), Place.Block, PhoneLink)
+    register(TypeMatch.exactly(PhoneNumber.serializer()), PhoneLink)
+    register(TypeMatch.exactly(GeoCoordinate.serializer()), Place.Line, Coordinates)
+    register(TypeMatch.exactly(GeoCoordinate.serializer()), Coordinates)
+    register(TypeMatch.exactly(Cents.serializer()), Place.Line, Dollars)
+    register(TypeMatch.exactly(Cents.serializer()), DollarsInput)
 
     fun <T : Any> units(serializer: KSerializer<T>, renderer: NumericValueClassRenderer<T>) {
-        register(exactly(serializer), Place.Line, renderer)
-        register(exactly(serializer), renderer)
+        register(TypeMatch.exactly(serializer), Place.Line, renderer)
+        register(TypeMatch.exactly(serializer), renderer)
     }
     units(DataSize.serializer(), DataSizeRenderer)
     units(Length.serializer(), LengthRenderer)

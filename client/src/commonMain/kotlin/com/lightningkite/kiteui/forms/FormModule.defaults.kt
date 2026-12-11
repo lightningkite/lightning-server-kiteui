@@ -47,18 +47,18 @@ public fun FormModule.defaults() {
 
     // A nullable value is edited behind a checkbox, unless a later editor at the same level takes it: a nullable
     // record's Add / Remove section, or a nullable enum's dropdown or buttons, which offer "N/A" or "None" themselves.
-    val nullable = shape("nullable") { it.isNullable }
+    val nullable = TypeMatch.shape("nullable") { it.isNullable }
     register(nullable, OptionalValue)
     register(nullable, OptionalSection)
-    val nullableEnum = shape("nullable enum") { it.isNullable && it.kind == SerialKind.ENUM }
+    val nullableEnum = TypeMatch.shape("nullable enum") { it.isNullable && it.kind == SerialKind.ENUM }
     register(nullableEnum, Dropdown)
     // An enum of a few short options is a row of buttons where it fits, with the dropdown offered beside it.
-    register(kind(SerialKind.ENUM), Segmented)
+    register(TypeMatch.kind(SerialKind.ENUM), Segmented)
     register(nullableEnum, Segmented)
 
     // A list: side by side before one under another, so the list is the default and the chips are offered beside it;
     // the table after both, so a list of records (the only list it fits) is a table.
-    val list = kind(StructureKind.LIST)
+    val list = TypeMatch.kind(StructureKind.LIST)
     register(list, Place.Line, ItemCount)
     register(list, Place.Block, HorizontalChips)
     register(list, HorizontalChips)
@@ -67,7 +67,7 @@ public fun FormModule.defaults() {
     register(list, ListCards)
     register(list, Place.Block, Table)
     register(list, Place.Section, Table)
-    val sortParts = shape("sort parts") {
+    val sortParts = TypeMatch.shape("sort parts") {
         it.kind == StructureKind.LIST && it.getElementDescriptor(0).serialNameFQN() == SortPartSerializer(NothingSerializer()).descriptor.serialNameFQN()
     }
     register(sortParts, Place.Block, HorizontalChips)
@@ -75,11 +75,11 @@ public fun FormModule.defaults() {
 
     // A set: its cards, then the table, so a set of records is a table; then the checkboxes, which fit only a set of
     // enum values and win there.
-    val set = shape("set") { it.isSet }
+    val set = TypeMatch.shape("set") { it.isSet }
     register(set, Place.Block, SetCards)
     register(set, SetCards)
     register(set, Place.Block, Table)
-    val enumSet = shape("enum set") { it.isSet && it.getElementDescriptor(0).kind == SerialKind.ENUM }
+    val enumSet = TypeMatch.shape("enum set") { it.isSet && it.getElementDescriptor(0).kind == SerialKind.ENUM }
     register(enumSet, Place.Line, EnumCheckboxes)
     register(enumSet, Place.Block, EnumCheckboxes)
     register(enumSet, EnumCheckboxes)
@@ -87,7 +87,7 @@ public fun FormModule.defaults() {
     // A condition reads as a sentence in a block, with fill in the blank offered beside it; it is edited by the simple
     // filter where that fits (conditions on records), and otherwise by fill in the blank.
     @Suppress("UNCHECKED_CAST")
-    val condition = exactly(Condition.serializer(NothingSerializer())) as TypeMatch<Condition<Any?>>
+    val condition = TypeMatch.exactly(Condition.serializer(NothingSerializer())) as TypeMatch<Condition<Any?>>
     register(condition, Place.Line, ConditionSentence)
     register(condition, Place.Block, ConditionFillIn)
     register(condition, Place.Block, ConditionSentence)

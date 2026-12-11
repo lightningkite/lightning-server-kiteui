@@ -85,7 +85,34 @@ public interface EditRenderer<T> : Renderer<T> {
 }
 
 /** What a renderer applies to. The builders are listed most specific first; that order is the priority. */
-public sealed interface TypeMatch<T>
+public sealed interface TypeMatch<T> {
+    public companion object {
+        /** One field of one model, wherever that model is drawn. */
+        public fun <R, T> field(path: Optic<R, T>): TypeMatch<T> {
+            require(path.fields.isNotEmpty()) { "field() needs a path through at least one field, not $path" }
+            return FieldMatch(path)
+        }
+
+        /** [type], where the field or the type carries [annotation]. */
+        public fun <T> annotated(annotation: KClass<out Annotation>, type: TypeMatch<T>): TypeMatch<T> = AnnotatedMatch(annotation, type)
+
+        // For an annotation whose serializable form can't be rebuilt into an instance, such as @References (its KClass
+        // value is stored as a serial name), so the KClass form never matches it on a field.
+        internal fun <T> annotated(fqn: String, type: TypeMatch<T>): TypeMatch<T> = AnnotatedByNameMatch(fqn, type)
+
+        /** One type, such as Rating, by its serial name, so a server's description of the same type matches too. */
+        public fun <T> exactly(serializer: KSerializer<T>): TypeMatch<T> = ExactMatch(serializer.descriptor)
+
+        /** Any type whose descriptor passes [test], such as an address or a week of days. [name] is for reading only. */
+        public fun shape(name: String, test: (SerialDescriptor) -> Boolean): TypeMatch<Any?> = ShapeMatch(name, test)
+
+        /** Any type of these kinds, such as ENUM, CLASS or LIST. */
+        public fun kind(vararg kinds: SerialKind): TypeMatch<Any?> = KindMatch(kinds.toSet())
+
+        /** Every type: the last resort. */
+        public val anything: TypeMatch<Any?> = AnythingMatch
+    }
+}
 
 internal class FieldMatch<T>(val path: Optic<*, T>) : TypeMatch<T>
 internal class AnnotatedMatch<T>(val annotation: KClass<out Annotation>, val type: TypeMatch<T>) : TypeMatch<T>
@@ -94,31 +121,6 @@ internal class ExactMatch<T>(val descriptor: SerialDescriptor) : TypeMatch<T>
 internal class ShapeMatch(val name: String, val test: (SerialDescriptor) -> Boolean) : TypeMatch<Any?>
 internal class KindMatch(val kinds: Set<SerialKind>) : TypeMatch<Any?>
 internal object AnythingMatch : TypeMatch<Any?>
-
-/** One field of one model, wherever that model is drawn. */
-public fun <R, T> field(path: Optic<R, T>): TypeMatch<T> {
-    require(path.fields.isNotEmpty()) { "field() needs a path through at least one field, not $path" }
-    return FieldMatch(path)
-}
-
-/** [type], where the field or the type carries [annotation]. */
-public fun <T> annotated(annotation: KClass<out Annotation>, type: TypeMatch<T>): TypeMatch<T> = AnnotatedMatch(annotation, type)
-
-// For an annotation whose serializable form can't be rebuilt into an instance, such as @References (its KClass value
-// is stored as a serial name), so the KClass form never matches it on a field.
-internal fun <T> annotated(fqn: String, type: TypeMatch<T>): TypeMatch<T> = AnnotatedByNameMatch(fqn, type)
-
-/** One type, such as Rating, by its serial name, so a server's description of the same type matches too. */
-public fun <T> exactly(serializer: KSerializer<T>): TypeMatch<T> = ExactMatch(serializer.descriptor)
-
-/** Any type whose descriptor passes [test], such as an address or a week of days. [name] is for reading only. */
-public fun shape(name: String, test: (SerialDescriptor) -> Boolean): TypeMatch<Any?> = ShapeMatch(name, test)
-
-/** Any type of these kinds, such as ENUM, CLASS or LIST. */
-public fun kind(vararg kinds: SerialKind): TypeMatch<Any?> = KindMatch(kinds.toSet())
-
-/** Every type: the last resort. */
-public val anything: TypeMatch<Any?> = AnythingMatch
 
 internal val TypeMatch<*>.specificity: Int
     get() = when (this) {
@@ -132,8 +134,8 @@ internal val TypeMatch<*>.specificity: Int
     }
 
 /**
- * Viewing ignores nullability, so a renderer for `T` draws a `T?` too.  Editing doesn't: `exactly(X.serializer())`
- * edits only `X`, and `exactly(X.serializer().nullable)` only `X?`.
+ * Viewing ignores nullability, so a renderer for `T` draws a `T?` too.  Editing doesn't: `TypeMatch.exactly(X.serializer())`
+ * edits only `X`, and `TypeMatch.exactly(X.serializer().nullable)` only `X?`.
  */
 internal fun TypeMatch<*>.accepts(context: RenderContext<*>, ignoringNullability: Boolean): Boolean {
     val descriptor = context.serializer.descriptor.let { if (ignoringNullability) it.nonNullOriginal else it }

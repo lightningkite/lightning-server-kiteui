@@ -56,7 +56,7 @@ import kotlinx.coroutines.ensureActive
  * ```kotlin
  * val module = FormModule().apply {
  *     defaults()
- *     register(exactly(Rating.serializer()), Place.Line, Stars)
+ *     register(TypeMatch.exactly(Rating.serializer()), Place.Line, Stars)
  * }
  * with(module) { field(task, Task.summary) }
  * ```
@@ -241,7 +241,7 @@ public class FormModule {
         return offered.firstOrNull { it.id == choice } ?: defaultOf(candidates)?.renderer ?: offered.firstOrNull()
     }
 
-    // A developer renderer is the default only when nothing plain applies, since `anything` (JSON) is always beside it.
+    // A developer renderer is the default only when nothing plain applies, since `TypeMatch.anything` (JSON) is always beside it.
     private fun defaultOf(candidates: List<Registration>): Registration? =
         candidates.firstOrNull { it.plain } ?: candidates.firstOrNull { it.renderer.developer }
 
@@ -259,7 +259,7 @@ public class FormModule {
 
     /**
      * The place's candidates, or else its fallback's: the first place in the chain where something plain applies, or
-     * else where anything but `anything` applies, or else (warning once) where `anything` does.
+     * else where anything but [TypeMatch.anything] applies, or else (warning once) where it does.
      */
     private fun viewCandidates(context: RenderContext<*>): ViewCandidates =
         quietViewCandidates(context).also { found -> warnIfOnlyAnything(context, found.registrations) }

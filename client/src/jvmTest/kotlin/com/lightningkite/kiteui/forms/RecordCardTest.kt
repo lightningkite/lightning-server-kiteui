@@ -66,7 +66,7 @@ class RecordCardTest {
     @Test
     fun aModelOverrideAtCardDrawsEachCard() {
         val module = module { null }.apply {
-            register(exactly(FieldsTestRacer.serializer()), Place.Card, object : ViewRenderer<FieldsTestRacer> {
+            register(TypeMatch.exactly(FieldsTestRacer.serializer()), Place.Card, object : ViewRenderer<FieldsTestRacer> {
                 override val id = RendererId("racer-card")
                 override val name = "Racer"
                 override val intent = "The app's own card for a racer."

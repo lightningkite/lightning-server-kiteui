@@ -198,7 +198,7 @@ internal object Csv : ViewRenderer<Any?>, EditRenderer<Any?> {
 }
 
 internal fun FormModule.registerCsv() {
-    register(kind(StructureKind.LIST), Place.Block, Csv)
-    register(kind(StructureKind.LIST), Place.Section, Csv)
-    register(kind(StructureKind.LIST), Csv)
+    register(TypeMatch.kind(StructureKind.LIST), Place.Block, Csv)
+    register(TypeMatch.kind(StructureKind.LIST), Place.Section, Csv)
+    register(TypeMatch.kind(StructureKind.LIST), Csv)
 }

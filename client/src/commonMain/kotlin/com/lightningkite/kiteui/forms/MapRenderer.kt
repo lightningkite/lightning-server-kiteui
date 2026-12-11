@@ -140,7 +140,7 @@ internal object MapEntries : ViewRenderer<Any?>, EditRenderer<Any?> {
 }
 
 internal fun FormModule.registerMap() {
-    register(kind(StructureKind.MAP), Place.Line, EntryCount)
-    register(kind(StructureKind.MAP), Place.Block, MapEntries)
-    register(kind(StructureKind.MAP), MapEntries)
+    register(TypeMatch.kind(StructureKind.MAP), Place.Line, EntryCount)
+    register(TypeMatch.kind(StructureKind.MAP), Place.Block, MapEntries)
+    register(TypeMatch.kind(StructureKind.MAP), MapEntries)
 }

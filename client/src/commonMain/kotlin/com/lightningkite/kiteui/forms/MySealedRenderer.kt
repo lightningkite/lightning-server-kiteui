@@ -77,6 +77,6 @@ internal object MySealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
 
 internal fun FormModule.registerMySealed() {
     // Its descriptor is a CLASS, like a data class's; fits tells them apart.
-    register(kind(StructureKind.CLASS), Place.Line, MySealedOptions)
-    register(kind(StructureKind.CLASS), MySealedOptions)
+    register(TypeMatch.kind(StructureKind.CLASS), Place.Line, MySealedOptions)
+    register(TypeMatch.kind(StructureKind.CLASS), MySealedOptions)
 }

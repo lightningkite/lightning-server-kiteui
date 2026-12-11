@@ -41,8 +41,8 @@ class AppRendererTest {
 
     private val module = FormModule().apply {
         defaults()
-        register(exactly(String.serializer()), Place.Line, ShoutedText)
-        register(exactly(String.serializer()), ShoutedText)
+        register(TypeMatch.exactly(String.serializer()), Place.Line, ShoutedText)
+        register(TypeMatch.exactly(String.serializer()), ShoutedText)
     }
     private val racer = Signal(FieldsTestRacer(name = "Ann", club = "Striders"))
 

@@ -127,6 +127,6 @@ internal object Segmented : EditRenderer<Any?> {
 }
 
 internal fun FormModule.registerEnum() {
-    register(kind(SerialKind.ENUM), Place.Line, EnumName)
-    register(kind(SerialKind.ENUM), Dropdown)
+    register(TypeMatch.kind(SerialKind.ENUM), Place.Line, EnumName)
+    register(TypeMatch.kind(SerialKind.ENUM), Dropdown)
 }

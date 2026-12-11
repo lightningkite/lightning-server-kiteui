@@ -221,8 +221,8 @@ internal object Reference : ViewRenderer<Any?>, EditRenderer<Any?> {
 
 internal fun FormModule.registerForeignKey() {
     for (annotation in listOf(Annotations.References, Annotations.MultipleReferences)) {
-        register(annotated(annotation, anything), Place.Line, ReferenceTitle)
-        register(annotated(annotation, anything), Place.Block, Reference)
-        register(annotated(annotation, anything), Reference)
+        register(TypeMatch.annotated(annotation, TypeMatch.anything), Place.Line, ReferenceTitle)
+        register(TypeMatch.annotated(annotation, TypeMatch.anything), Place.Block, Reference)
+        register(TypeMatch.annotated(annotation, TypeMatch.anything), Reference)
     }
 }
