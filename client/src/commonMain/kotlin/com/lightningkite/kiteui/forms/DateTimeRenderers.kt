@@ -143,7 +143,7 @@ internal class TimeInput<T>(private val read: (T) -> LocalTime?, private val bui
     override val id = RendererId("time")
     override val name = "Time"
     override val intent = "Picks a time of day, with a button for now."
-    override fun width(context: RenderContext<T>, module: FormModule): Dimension = 12.rem
+    override fun width(context: RenderContext<T>, module: FormModule): Dimension = 14.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<T>, value: MutableValidated<T>) {

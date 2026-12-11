@@ -80,7 +80,7 @@ class InputWidthsTest {
         // The picker's text, its icon and the Today or Now button beside it.
         assertFits("12/31/2026".length, 1.5 + 4.5, WidthsTestRecord.on)
         assertFits("12/31/2026, 12:59 PM".length, 1.5 + 3.5, WidthsTestRecord.at)
-        assertFits("12:59 PM".length, 1.5 + 3.5, WidthsTestRecord.time)
+        assertFits("12:59 PM".length, 1.5 + 1.5 + 4.5, WidthsTestRecord.time) // its clock icon too, which cut PM off at 12rem
         assertFits("firstname.lastname@example.com".length, 0.0, WidthsTestRecord.email)
         assertFits("+1 (978) 555-0199".length, 0.0, WidthsTestRecord.phone)
         assertFits(36, 3.0, WidthsTestRecord.code)
