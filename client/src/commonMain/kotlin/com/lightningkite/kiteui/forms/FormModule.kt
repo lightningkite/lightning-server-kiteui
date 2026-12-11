@@ -36,6 +36,9 @@ import com.lightningkite.services.database.optics.Field
 import com.lightningkite.services.database.optics.fields
 import com.lightningkite.services.database.serializableAnnotations
 import com.lightningkite.services.database.validation.AnnotationValidators
+import com.lightningkite.services.data.FloatRange
+import com.lightningkite.services.data.IntegerRange
+import com.lightningkite.services.data.MaxLength
 import com.lightningkite.services.files.ServerFile
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.InternalSerializationApi
@@ -113,8 +116,20 @@ public class FormModule {
 
     public var fieldOrder: FieldOrder = FieldOrder.Importance
 
-    /** Checks @MaxLength, @MaxSize, @IntegerRange, @FloatRange, @ExpectedPattern. */
-    public var validators: AnnotationValidators = AnnotationValidators()
+    /**
+     * Checks @MaxLength, @MaxSize, @IntegerRange, @FloatRange, @ExpectedPattern; text over its limit and numbers out of
+     * range say by how much and what is allowed, as a person reads it under the field.
+     */
+    public var validators: AnnotationValidators = AnnotationValidators() overwriteWith AnnotationValidators {
+        validate<MaxLength, String> {
+            if (it.length > size) "${it.length} of $size characters: ${it.length - size} too many" else null
+        }
+        validate<IntegerRange, Int> { if (it !in min..max) "Must be from $min to $max" else null }
+        validate<IntegerRange, Long> { if (it !in min..max) "Must be from $min to $max" else null }
+        validate<FloatRange, Double> {
+            if (it !in min..max) "Must be from ${min.toString().removeSuffix(".0")} to ${max.toString().removeSuffix(".0")}" else null
+        }
+    }
 
     /**
      * Whether a saved record's `_id` can be edited.  Changing it makes a different record, so by default it is

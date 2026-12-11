@@ -5,6 +5,7 @@ import com.lightningkite.kiteui.QueryParameter
 import com.lightningkite.kiteui.ExperimentalKiteUi
 import com.lightningkite.kiteui.Routable
 import com.lightningkite.kiteui.forms.ColumnInfo
+import com.lightningkite.kiteui.models.Align
 import com.lightningkite.kiteui.forms.Table
 import com.lightningkite.kiteui.forms.Place
 import com.lightningkite.kiteui.forms.RenderContext
@@ -22,6 +23,7 @@ import com.lightningkite.kiteui.forms.displayName
 import com.lightningkite.kiteui.forms.field
 import com.lightningkite.kiteui.forms.fields
 import com.lightningkite.kiteui.forms.naturalSort
+import com.lightningkite.kiteui.forms.notSavedSummary
 import com.lightningkite.kiteui.forms.pluralize
 import com.lightningkite.kiteui.forms.reverseRelations
 import com.lightningkite.kiteui.forms.statusChips
@@ -266,10 +268,8 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
     /** The record's form, with Cancel (discards) and Save (back to reading once saved). */
     private fun ViewWriter.editor(forms: FormModule, mc: ModelCache<UnknownModel, UnknownId>, item: ValidatedDraft<UnknownModel>) = col {
         val submitAttempted = context.submitAttempted
+        val notSaved = notSavedSummary(item)
         with(forms) { fields(item, defaultFields(mc.serializer)) }
-        shownWhen { submitAttempted() && item.issues().isNotEmpty() }.themed(ErrorSemantic).text {
-            ::content { item.issues().joinToString("\n") { it.description } }
-        }
         atEnd.rowWrapping {
             button {
                 text("Cancel")
@@ -298,7 +298,10 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
                 text("Save")
                 onClick {
                     submitAttempted.value = true
-                    if (item.issues.awaitOnce().isNotEmpty()) return@onClick
+                    if (item.issues.awaitOnce().isNotEmpty()) {
+                        notSaved.scrollIntoView(horizontal = null, vertical = Align.Start)
+                        return@onClick
+                    }
                     if (item.changesMade.awaitOnce()) {
                         item.publish()
                         context.toast("Your changes have been saved")

@@ -13,6 +13,12 @@ import kotlin.test.assertNull
 @Queryable
 data class ValidationTestTeam(@MaxLength(3) val tags: List<String> = listOf())
 
+@Queryable
+data class ValidationTestMember(@MaxLength(10) val name: String = "")
+
+@Queryable
+data class ValidationTestRoster(val members: List<ValidationTestMember> = listOf())
+
 class ValidationIssuesTest {
     private val module = FormModule()
 
@@ -20,9 +26,9 @@ class ValidationIssuesTest {
     fun annotationIssuesAreFoundByTheFieldsPath() {
         val racer = FieldsTestRacer(bib = 10000, name = "x".repeat(21), address = FieldsTestAddress(city = "y".repeat(21)))
         val issues = module.annotationIssues(FieldsTestRacer.serializer(), racer)
-        assertEquals("Too long; maximum 20 characters allowed", issues.issueFor(FieldsTestRacer.name))
-        assertEquals("Out of range; expected to be between 0 and 9999", issues.issueFor(FieldsTestRacer.bib))
-        assertEquals("Too long; maximum 20 characters allowed", issues.issueFor(FieldsTestRacer.address.notNull.city))
+        assertEquals("21 of 20 characters: 1 too many", issues.issueFor(FieldsTestRacer.name))
+        assertEquals("Must be from 0 to 9999", issues.issueFor(FieldsTestRacer.bib))
+        assertEquals("21 of 20 characters: 1 too many", issues.issueFor(FieldsTestRacer.address.notNull.city))
         assertNull(issues.issueFor(FieldsTestRacer.address), "an issue inside a nested record belongs to the field in it")
         assertNull(issues.issueFor(FieldsTestRacer.club))
     }
@@ -30,7 +36,7 @@ class ValidationIssuesTest {
     @Test
     fun anIssueWithACollectionsElementIsTheCollectionFieldsIssue() {
         val issues = module.annotationIssues(ValidationTestTeam.serializer(), ValidationTestTeam(listOf("ok", "too long")))
-        assertEquals("Too long; maximum 3 characters allowed", issues.issueFor(ValidationTestTeam.tags))
+        assertEquals("8 of 3 characters: 5 too many", issues.issueFor(ValidationTestTeam.tags))
     }
 
     @Test

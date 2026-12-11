@@ -25,6 +25,9 @@ import com.lightningkite.reactive.extensions.flatten
 import com.lightningkite.reactive.lensing.lens
 import com.lightningkite.reactive.lensing.lensByElementAssumingSetNeverManipulates
 import com.lightningkite.reactive.lensing.validation.MutableValidated
+import com.lightningkite.reactive.lensing.validation.Issue
+import com.lightningkite.reactive.lensing.validation.issues
+import com.lightningkite.reactive.lensing.validation.reportReactive
 import com.lightningkite.services.data.serialNameFQN
 import com.lightningkite.services.database.SortPartSerializer
 import com.lightningkite.services.database.default
@@ -114,7 +117,15 @@ internal object ListCards : ViewRenderer<Any?>, EditRenderer<Any?> {
                                 } ?: false
                             }
                         }
-                        expanding.frame { module.form(elementContext, itemLens.flatten().validated())() }
+                        val item = itemLens.flatten().validated()
+                        // The item's fields report into a tree of its own; the list reports them as one issue, each
+                        // line named by the item's place in the list.
+                        value.reportReactive {
+                            val issues = item.issues()
+                            if (issues.isEmpty()) null
+                            else Issue(issues.joinToString("\n") { it.summary }, issues.joinToString("\n") { it.namedUnder("Item ${itemLens().index() + 1}") })
+                        }
+                        expanding.frame { module.form(elementContext, item)() }
                         button {
                             centered.icon(Icon.close.copy(width = 1.rem, height = 1.rem), "Remove")
                             onClick {

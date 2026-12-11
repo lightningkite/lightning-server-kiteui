@@ -5,6 +5,8 @@ import com.lightningkite.kiteui.QueryParameter
 import com.lightningkite.kiteui.Routable
 import com.lightningkite.kiteui.forms.displayName
 import com.lightningkite.kiteui.forms.RenderContext
+import com.lightningkite.kiteui.forms.notSavedSummary
+import com.lightningkite.kiteui.models.Align
 import com.lightningkite.kiteui.views.card
 import com.lightningkite.kiteui.views.l2.toast
 import com.lightningkite.kiteui.views.l2.submitAttempted
@@ -15,6 +17,7 @@ import com.lightningkite.reactive.lensing.validation.MutableValidated
 import com.lightningkite.reactive.lensing.validation.issues
 import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.kiteui.navigation.*
+import com.lightningkite.kiteui.views.Element
 import com.lightningkite.kiteui.views.ElementWriter
 
 import com.lightningkite.kiteui.views.ViewWriter
@@ -85,10 +88,8 @@ class NewItemAdminPage(val collectionName: String) : Page {
                     clearChildren()
                     val forms = adminFormModuleCreate()
                     val mc = mc()
+                    val notSaved = notSavedSummary(item)
                     forms.form(RenderContext(mc.serializer, label = "New ${mc.serializer.displayName}"), item)()
-                    shownWhen { submitAttempted() && item.issues().isNotEmpty() }.themed(ErrorSemantic).text {
-                        ::content { item.issues().joinToString("\n") { it.description } }
-                    }
                     atEnd.rowWrapping {
                         card.button {
                             text("Cancel")
@@ -98,7 +99,7 @@ class NewItemAdminPage(val collectionName: String) : Page {
                             text("Create")
                             onClick {
                                 submitAttempted.value = true
-                                create(mc, item)
+                                create(mc, item, notSaved)
                             }
                         }
                     }
@@ -109,8 +110,11 @@ class NewItemAdminPage(val collectionName: String) : Page {
 
     // Outside renderContent's `reactive` on purpose: written inside it, `awaitOnce()` and `item()` are ReactiveContext's
     // own members, which throw ReactiveLoading rather than waiting.
-    private suspend fun ViewWriter.create(mc: ModelCache<UnknownModel, UnknownId>, item: MutableValidated<UnknownModel>) {
-        if (item.issues.awaitOnce().isNotEmpty()) return
+    private suspend fun ViewWriter.create(mc: ModelCache<UnknownModel, UnknownId>, item: MutableValidated<UnknownModel>, notSaved: Element) {
+        if (item.issues.awaitOnce().isNotEmpty()) {
+            notSaved.scrollIntoView(horizontal = null, vertical = Align.Start)
+            return
+        }
         // add() throws on failure, which is shown to the user; insert()!! crashed.
         val created = mc.insert(item())
         context.toast("${mc.serializer.displayName} created")

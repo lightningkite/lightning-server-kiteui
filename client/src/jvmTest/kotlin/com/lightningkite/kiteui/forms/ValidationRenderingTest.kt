@@ -79,18 +79,60 @@ class ValidationRenderingTest {
     @Test
     fun anIssueShowsUnderItsFieldOnceSubmittedAndGoesWhenFixed() = uiTest(content = { form(module()) }) {
         val input = assertNotNull(findWithAction(tooLong, "setValue"), snapshot())
-        assertTrue(!snapshot().contains("Too long"), "no issue before a submit attempt:\n${snapshot()}")
+        assertTrue(!snapshot().contains("characters:"), "no issue before a submit attempt:\n${snapshot()}")
 
         submitAttempted.value = true
-        waitForText("Too long")
+        waitForText("characters:")
         val snapshot = snapshot()
-        assertTrue(snapshot.indexOf("Too long") in snapshot.indexOf(tooLong)..snapshot.indexOf("\"City\""), "the issue is under the name:\n$snapshot")
-        assertEquals(1, Regex("Too long|Out of range").findAll(snapshot).count(), "other fields have none:\n$snapshot")
-        assertEquals(listOf("Name: Too long; maximum 20 characters allowed"), racer.issues.awaitOnce().map { it.description })
+        assertTrue(snapshot.indexOf("characters:") in snapshot.indexOf(tooLong)..snapshot.indexOf("\"City\""), "the issue is under the name:\n$snapshot")
+        assertEquals(1, Regex("characters:|Must be from").findAll(snapshot).count(), "other fields have none:\n$snapshot")
+        assertEquals(listOf("Name: 26 of 20 characters: 6 too many"), racer.issues.awaitOnce().map { it.description })
 
         setValue(input.path, "Ann")
-        waitFor(description = "the issue to go") { !snapshot().contains("Too long") }
+        waitFor(description = "the issue to go") { !snapshot().contains("characters:") }
         assertEquals(emptyList(), racer.issues.awaitOnce())
+    }
+
+    @Test
+    fun aSummaryAboveTheFormNamesEachProblemByItsFieldAndKeepsTheMessageUnderIt() = uiTest(content = {
+        col {
+            submitAttempted = context.submitAttempted
+            notSavedSummary(racer)
+            with(module()) {
+                field(racer, FieldsTestRacer.name)
+                field(racer, FieldsTestRacer.address)
+            }
+        }
+    }) {
+        setValue(findWithAction("Provo", "setValue")!!.path, "A city with a long name")
+        assertTrue("Not saved" !in snapshot(), "nothing before a submit attempt:\n${snapshot()}")
+        submitAttempted.value = true
+        waitForText("Not saved. 2 problems:")
+        val snapshot = snapshot()
+        val nameLine = "Name: 26 of 20 characters: 6 too many"
+        val cityLine = "Address, City: 23 of 20 characters: 3 too many"
+        assertTrue(snapshot.indexOf(nameLine) in 0 until snapshot.indexOf(tooLong), "the summary is above the form:\n$snapshot")
+        assertTrue(snapshot.indexOf(cityLine) in 0 until snapshot.indexOf(tooLong), "a nested field is named under its record:\n$snapshot")
+        assertEquals(2, Regex("26 of 20 characters").findAll(snapshot).count(), "the message is under the field too:\n$snapshot")
+        val button = assertNotNull(Regex("(\\S+): 0: Button \\[click]\\s+\\S+: 0: TextView = \"$nameLine").find(snapshot), "the line can be clicked:\n$snapshot")
+        click(button.groupValues[1])
+        setValue(findWithAction(tooLong, "setValue")!!.path, "Ann")
+        waitForText("Not saved. 1 problem:")
+    }
+
+    @Test
+    fun aListItemsProblemIsNamedByItsPlace() {
+        val team = Signal(ValidationTestRoster(listOf(ValidationTestMember("Ann"), ValidationTestMember("x".repeat(12))))).validated()
+        uiTest(content = {
+            col {
+                submitAttempted = context.submitAttempted
+                notSavedSummary(team)
+                with(module()) { field(team, ValidationTestRoster.members) }
+            }
+        }) {
+            submitAttempted.value = true
+            waitForText("Members, Item 2, Name: 12 of 10 characters: 2 too many")
+        }
     }
 
     @Test
@@ -128,7 +170,7 @@ class ValidationRenderingTest {
         setValue(findWithAction(tooLong, "setValue")!!.path, "Ann")
         waitFor(description = "the draft to change") { draft.state.getOrNull()?.name == "Ann" }
         setValue(findWithAction("Ann", "setValue")!!.path, tooLong)
-        waitForText("Too long")
+        waitForText("characters:")
         assertEquals(listOf("name", "city"), editorsBuilt)
     }
 
@@ -164,7 +206,7 @@ class ValidationRenderingTest {
                 submitAttempted.value = true
                 waitFor(description = "the bib to be editable") { findWithAction("7", "setValue") != null }
                 assertNull(findWithAction(tooLong, "setValue"), snapshot())
-                assertTrue("Too long" !in snapshot(), snapshot())
+                assertTrue("characters:" !in snapshot(), snapshot())
                 assertEquals(emptyList(), racer.issues.awaitOnce())
             }
         }

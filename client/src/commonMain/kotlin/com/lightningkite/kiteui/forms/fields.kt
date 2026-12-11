@@ -1,5 +1,14 @@
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.kiteui.models.Align
+import com.lightningkite.kiteui.models.ErrorSemantic
+import com.lightningkite.kiteui.views.Element
+import com.lightningkite.kiteui.views.ElementContext
+import com.lightningkite.kiteui.views.l2.submitAttempted
+import com.lightningkite.kiteui.views.lazyContextAddon
+import com.lightningkite.kiteui.views.themed
+import com.lightningkite.reactive.core.remember
+import com.lightningkite.reactive.lensing.validation.IssueTracking
 import com.lightningkite.kiteui.models.Dimension
 import com.lightningkite.kiteui.models.px
 import com.lightningkite.kiteui.models.rem
@@ -131,6 +140,39 @@ internal fun Map<String, String>.issueFor(path: AnyOptic<*>): String? {
 }
 
 /**
+ * This issue's problems, a line each, named under [label]: "Phone: …" for the field's own, "Emergency Contact, Phone: …"
+ * for one a field inside it already named.  An issue a field reports names where it is in its description, so a
+ * description that is only its summary is one nobody has named yet.
+ */
+internal fun Issue.namedUnder(label: String): String =
+    if (description == summary) summary.lines().joinToString("\n") { "$label: $it" }
+    else description.lines().joinToString("\n") { "$label, $it" }
+
+// Each field's current issue and the field drawn for it, for a line of notSavedSummary to bring into view.
+internal val ElementContext.issueTargets: MutableMap<Issue, Element> by lazyContextAddon { mutableMapOf() }
+
+/**
+ * For the top of a record's form: once a save was attempted (KiteUI's `submitAttempted`) and [record] has issues,
+ * "Not saved." with how many problems and a line for each, naming its field as the form labels it; clicking a line
+ * brings that field into view.  Write it before the form, in the same container, so the form's fields are found.
+ */
+public fun ViewWriter.notSavedSummary(record: IssueTracking): RowOrCol {
+    // Read first, so it is kept on the container the fields are then written in.
+    val targets = context.issueTargets
+    val submitAttempted = context.submitAttempted
+    val lines = remember { record.issues().flatMap { issue -> issue.description.lines().map { issue to it } } }
+    return shownWhen { submitAttempted() && lines().isNotEmpty() }.themed(ErrorSemantic).col {
+        text { ::content { lines().size.let { if (it == 1) "Not saved. 1 problem:" else "Not saved. $it problems:" } } }
+        colOfExpensive(lines) { (issue, line) ->
+            button {
+                text(line)
+                onClick { targets[issue]?.scrollIntoView(horizontal = null, vertical = Align.Center) }
+            }
+        }
+    }
+}
+
+/**
  * Edits [field] of [on], reporting on its node, while the editor is shown, what [FormModule.validators] find wrong with
  * it and why its permissions' update restrictions would refuse it.
  */
@@ -149,11 +191,16 @@ internal fun <T> ElementWriter.CanAddTheme.editableField(form: FormModule, on: M
         val problems = listOfNotNull(annotationIssue, limitedToIssue())
         if (problems.isEmpty()) null else Issue(problems.joinToString("\n"))
     }
+    val targets = context.issueTargets
     swapView {
+        val element = this
+        var reported: Issue? = null
         value.reportReactive {
             val issues = editing.issues()
-            if (issues.isEmpty()) null
-            else Issue(issues.joinToString("\n") { it.summary }, "${field.label}: ${issues.joinToString("; ") { it.summary }}")
+            reported?.let { targets.remove(it) }
+            reported = if (issues.isEmpty()) null
+            else Issue(issues.joinToString("\n") { it.summary }, issues.joinToString("\n") { it.namedUnder(field.label) })
+            reported?.also { targets[it] = element }
         }
         ::shown { visibility() != FieldVisibility.HIDDEN }
         swapping(current = { visibility() }) {
