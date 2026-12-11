@@ -182,6 +182,33 @@ class PlacesSelectionTest {
     }
 
     @Test
+    fun explainListsEveryRendererConsideredAndWhatBecameOfIt() {
+        module.register(TypeMatch.exactly(String.serializer()), Place.Line, TestView("text", priority = { 0.5f }))
+        module.register(TypeMatch.exactly(Int.serializer()), Place.Line, TestView("number"))
+        module.register(TypeMatch.annotated(Multiline::class, TypeMatch.exactly(String.serializer())), Place.Line, TestView("multiline", priority = { 1.5f }))
+        module.register(TypeMatch.anything, Place.Line, TestView("json", developer = true, priority = { 0.25f }))
+        module.register(TypeMatch.exactly(String.serializer()), Place.Block, TestView<String>("short", priority = { null }))
+        module.register(TypeMatch.exactly(String.serializer()), TestView("input", priority = { 1.5f }))
+        module.register(TypeMatch.exactly(String.serializer()), TestView("picker", alternative = true, priority = { 0.5f }))
+        assertEquals(
+            """
+            Viewing kotlin.String at Block, remembered under Block:Task.notes:
+              at Block:
+                short  -     not applicable: priority is null
+              at Line, drawn from here:
+                multiline  1.5   chosen
+                text       0.5   offered
+                json       0.25  developer, hidden
+                number     -     not applicable: the match failed
+            Editing kotlin.String, remembered under Block:Task.notes:
+                input   1.5   chosen
+                picker  0.5   alternative, offered
+            """.trimIndent(),
+            module.explain(notes.copy(place = Place.Block)),
+        )
+    }
+
+    @Test
     fun anAppRendererTyingTheLibrarysWarnsAndAboveTwoWinsSilently() {
         val tied = FormModule().apply {
             defaults()

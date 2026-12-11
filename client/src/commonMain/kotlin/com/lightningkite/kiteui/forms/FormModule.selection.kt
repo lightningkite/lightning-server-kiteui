@@ -124,16 +124,65 @@ private fun FormModule.warnIfTied(context: RenderContext<*>, drawing: String, ca
     if (drawnFrom.size < 2 || drawnFrom[0].priority != drawnFrom[1].priority) return
     val (first, second) = drawnFrom
     val type = context.serializer.descriptor.serialName
-    warnOnce(
-        "tie $drawing $type",
-        "${first.renderer.id.raw} and ${second.renderer.id.raw} both have priority ${first.priority} to $drawing $type, " +
+    // Marked as warned before explaining, since explaining selects again and so comes back here.
+    if (!warned.add("tie $drawing $type")) return
+    println(
+        "WARN: ${first.renderer.id.raw} and ${second.renderer.id.raw} both have priority ${first.priority} to $drawing $type, " +
             "so ${first.renderer.id.raw}, registered first, is used. Give one a higher priority; the library's own " +
-            "renderers stay within 0 to 2.",
+            "renderers stay within 0 to 2.\n" + explain(context)
     )
 }
 
 private fun FormModule.warnOnce(key: String, message: String) {
     if (warned.add(key)) println("WARN: $message")
+}
+
+/** Every renderer considered for this context and what became of it, for finding out why one was chosen. */
+public fun FormModule.explain(context: RenderContext<*>): String {
+    val shown = context.notNull()
+    val type = context.serializer.descriptor.serialName
+    val viewing = viewCandidates(shown)
+    val viewed = viewRenderer(shown, viewing).id
+    val lines = mutableListOf("Viewing $type at ${context.place}, remembered under ${choiceKey(shown).raw}:")
+    for (place in generateSequence(context.place) { it.fallback }) {
+        val used = place == viewing.place
+        lines += "  at $place" + if (used) ", drawn from here:" else ":"
+        lines += explained(shown, viewRegistrations[place].orEmpty(), ignoringNullability = true, offered = if (used) offered(viewing.candidates) else null, chosen = viewed)
+    }
+    lines += "Editing $type, remembered under ${choiceKey(context).raw}:"
+    lines += explained(context, editRegistrations, ignoringNullability = false, offered = offered(editCandidates(context)), chosen = editRenderer(context).id)
+    return lines.joinToString("\n")
+}
+
+// One line per registration: those that apply by descending priority, then those that don't. [offered] is null at a
+// place that isn't drawn from.
+private fun FormModule.explained(
+    context: RenderContext<*>,
+    registrations: List<Registration>,
+    ignoringNullability: Boolean,
+    offered: List<Renderer<*>>?,
+    chosen: RendererId,
+): List<String> {
+    class Row(val id: String, val priority: Float?, val outcome: String)
+    val rows = registrations.map { registration ->
+        val renderer = registration.renderer
+        val inside = registration.within == null || registration.within.isSatisfiedBy(context.enclosing)
+        val matched = inside && registration.match.accepts(context, ignoringNullability)
+        val priority = if (matched) priority(registration, context) else null
+        val outcome = when {
+            !inside -> "not applicable: outside its enclosure"
+            !matched -> "not applicable: the match failed"
+            priority == null -> "not applicable: priority is null"
+            offered == null -> "applies, but not drawn from this place"
+            renderer.id == chosen -> "chosen"
+            offered.any { it.id == renderer.id } -> "offered"
+            else -> "hidden"
+        }
+        val kind = if (renderer.developer) "developer, " else if (renderer.alternative) "alternative, " else ""
+        Row(renderer.id.raw, priority, kind + outcome)
+    }.sortedWith(compareBy({ it.priority == null }, { -(it.priority ?: 0f) }))
+    val idWidth = rows.maxOfOrNull { it.id.length } ?: 0
+    return rows.map { "    ${it.id.padEnd(idWidth)}  ${(it.priority?.toString() ?: "-").padEnd(4)}  ${it.outcome}" }
 }
 
 internal fun FormModule.choiceKey(context: RenderContext<*>): ChoiceKey {
