@@ -73,20 +73,26 @@ The core of the library is a pluggable **form rendering system** in `client/.../
 - **Places** (`Place`): where a value is drawn. `Line` (a cell, a chip), `Block` (a value in full), `Title`, `Card`,
   `Detail` (a record as a page), `Section` (a collection inside a page), `Page` (a collection filling a page). A place
   with nothing registered falls back (`Title`/`Card` → `Line`, `Detail` → `Block`, `Page` → `Section` → `Block`).
-  Selection never throws: where only alternatives apply the first is drawn, and where nothing is registered at all
+  Selection never throws: where only alternatives apply the highest is drawn, and where nothing is registered at all
   the value is drawn as JSON with one warning.
 - **Two interfaces**: a `ViewRenderer<T>` draws at one place (`view`, plus `empty` for an absent value and
   `exportTexts` for spreadsheets); an `EditRenderer<T>` edits (`edit`), wherever. Both are `Renderer<T>`: a stable `id`,
   a `name` and one-sentence `intent` for the switcher, `alternative`/`developer` (offered, never the default),
-  `drawsLabel`, `width` (arranges columns and rows, never picks) and `fits`. A view for `T` draws a `T?` too (the
-  module draws "Not set", or "—" in a line); an editor for `T?` is registered for `T?` itself.
-- **Matches** are built on `TypeMatch`'s companion, most specific first, which is also their priority:
+  `drawsLabel`, `width` (arranges columns and rows, never picks) and `priority`. A view for `T` draws a `T?` too (the
+  module draws "Not set", or "—" in a line); an editor for `T?` is registered for `T?` itself (`exactly` and `kind`
+  edit only what can't be null; a `shape` sees the nullable descriptor).
+- **Matches** say structurally what a renderer applies to, built on `TypeMatch`'s companion:
   `TypeMatch.field(Model.path)`, `TypeMatch.annotated(Annotation::class, match)`, `TypeMatch.exactly(serializer)`,
-  `TypeMatch.shape(name) { descriptor -> … }`, `TypeMatch.kind(StructureKind.LIST, …)`, `TypeMatch.anything`. Each
-  match class states its own `accepts` and `specificity`. An annotated match ranks as annotated whatever it wraps: the
-  reference renderer, `annotated(References, anything)`, relies on beating an id type's `exactly(Uuid)`. Among
-  equals the later registration wins, so an app's beats the library's; `within = Enclosure(place, rendererId)` limits a
-  registration to drawings inside that enclosure and outranks unscoped ones.
+  `TypeMatch.shape(name) { descriptor -> … }`, `TypeMatch.kind(StructureKind.LIST, …)`, `TypeMatch.anything`;
+  `within = Enclosure(place, rendererId)` limits a registration to drawings inside that enclosure.
+- **Priority** picks among the renderers a match lets through: `Renderer.priority(context, module): Float?`, default
+  `1f`, null where the renderer doesn't apply. The highest that is neither `alternative` nor `developer` is the
+  default. The library's renderers use 0 to 2, so an app replaces one by giving its renderer a priority above 2. Put
+  what can be said structurally in the match; a priority that reads the context is for what a match can't see (the
+  serializer's class, the module's types, whether a row of buttons fits). Two different renderers tied at the top
+  draw the first registered, with one warning per place and type; registration order decides nothing else, and the
+  library has no ties of its own (`PlacesSelectionTest`). `module.explain(context)` lists every renderer considered
+  and what became of it.
 - **Registering**: `register(match, place, viewRenderer)` and `register(match, editRenderer)`. A new type usually needs
   a view at `Line` (which every other place falls back to) and an editor. From `SpecialTypeRenderers.kt`:
   ```kotlin
@@ -95,17 +101,20 @@ The core of the library is a pluggable **form rendering system** in `client/.../
   ```
 - **Overriding one place or one field**: register only there. The admin draws every record's page without its `_id`
   by registering at `Detail` alone (`credentials.kt`, `RecordPage` in `DetailAdminScreen.kt`):
-  `register(TypeMatch.kind(StructureKind.CLASS), Place.Detail, RecordPage)`. One field of one model, from `PlacesSelectionTest`:
-  `register(TypeMatch.field(PlacesTask.notes), Place.Line, TestView("field"))`.
+  `register(TypeMatch.kind(StructureKind.CLASS), Place.Detail, RecordPage)` (the library has nothing at `Detail`, so
+  the default priority does). Where the library has a renderer, the override says it replaces it with a priority above
+  2; one field of one model, from `PlacesInRenderersTest`, whose `Shouted` has
+  `override fun priority(context: RenderContext<String>, module: FormModule): Float = 3f`:
+  `register(TypeMatch.field(FieldsTestRacer.club), Place.Line, Shouted)`.
 - **Drawing**: `module.view(context, value)()` and `module.form(context, validated)()` draw with the renderer chosen
   for `context.place`; `RenderContext` carries the serializer, the field's annotations, `location` (the record and path
   being edited), `place`, `enclosing`, `route`, and the `label` a `drawsLabel` renderer draws itself. The module appends
   `Enclosure(place whose registration was used, renderer.id)` to the context it hands a renderer, so a renderer drawing
   a part builds the part's context with the internal `context.child(serializer, place, location, annotations)`, which
   keeps that chain; `within` and `field()` overrides then reach the part.
-- **Options and choices**: `options(context)` / `editOptions(context)` list the default, other renderers of the same
-  match level and the library's less specific defaults, alternatives, then developer ones when
-  `offerDeveloperRenderers` is on. A choice is kept in `remembered` (a `MutableReactive<Map<ChoiceKey, RendererId>>`
+- **Options and choices**: `options(context)` / `editOptions(context)` list the default, the other renderers that
+  apply, alternatives, then developer ones when `offerDeveloperRenderers` is on, each by descending priority (so an
+  app's override never hides the library's renderer). A choice is kept in `remembered` (a `MutableReactive<Map<ChoiceKey, RendererId>>`
   the app persists, keyed by place and model and field, or route for a collection), and ignored once no longer
   offered. `rendererMenu(context, options)` is the switcher: a small three-dot menu for the end of a label's line, each option by
   name and intent. It shows for a collection or card with two or more options, and for a single value only with

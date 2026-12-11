@@ -10,10 +10,13 @@ Removed, with what replaces each:
 
 - `Renderer` with `view`/`form`/`cellView`/`cellForm`/`labeledForm`/`labeledView`/`columnWidth`/`priority` →
   `ViewRenderer<T>` (`view` at one `Place`, `empty`, `exportTexts`) and `EditRenderer<T>` (`edit`), both `Renderer<T>`
-  (`id`, `name`, `intent`, `alternative`, `developer`, `drawsLabel`, `width`, `fits`).
-- `Selector` and `priority` → `TypeMatch` (a sealed class) built on its companion, most specific first:
-  `TypeMatch.field`, `TypeMatch.annotated`, `TypeMatch.exactly`, `TypeMatch.shape`, `TypeMatch.kind`,
-  `TypeMatch.anything`; among equals the later registration wins.
+  (`id`, `name`, `intent`, `alternative`, `developer`, `drawsLabel`, `width`, `priority`).
+- `Selector` → `TypeMatch` (a sealed class) built on its companion: `TypeMatch.field`, `TypeMatch.annotated`,
+  `TypeMatch.exactly`, `TypeMatch.shape`, `TypeMatch.kind`, `TypeMatch.anything`. Among the renderers whose match
+  accepts a value, `Renderer.priority(context, module): Float?` (default `1f`, null where it doesn't apply) picks the
+  default; the library's renderers use 0 to 2, so an app replaces one with a priority above 2. A tie between two
+  renderers at the top draws the first registered and warns once; registration order decides nothing else.
+  `FormModule.explain(context)` lists every renderer considered for a context and what became of it.
 - `register(selector, renderer)` → `register(match, place, viewRenderer, within?)` and `register(match, editRenderer, within?)`.
 - `FormModule.select`, `selectAll`, `selectionKey`, `rendererSelections`, `enableRendererSwitching` → `options`,
   `editOptions`, `remembered` (choices by `ChoiceKey`, persisted by the app) and `offerDeveloperRenderers`.
