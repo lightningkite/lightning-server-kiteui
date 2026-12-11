@@ -347,6 +347,10 @@ public class FormModule {
         return visibilityUnder(permissions.awaitOnce(), byRules, saved, path)
     }
 
+    /** [visibility] by the annotations and the saved-`_id` rule alone, known without loading the permissions. */
+    internal fun <R> rulesVisibility(location: FieldLocation<R>): FieldVisibility =
+        if (location.record is Draft<*>) savedRulesVisibility(location.path) else annotationVisibility(location.path)
+
     private fun savedRulesVisibility(path: AnyOptic<*>): FieldVisibility {
         val byAnnotation = annotationVisibility(path)
         val isOwnId = path.fields.singleOrNull()?.name == "_id"

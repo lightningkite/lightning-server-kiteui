@@ -34,7 +34,10 @@ import com.lightningkite.services.database.optics.Field
 import com.lightningkite.services.database.optics.Optic
 import com.lightningkite.services.database.validation.AnnotationValidators
 import kotlinx.serialization.InternalSerializationApi
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.StructureKind
 
 /** One labeled field: an editor when editable, a view when read-only, nothing when hidden. */
 context(form: FormModule)
@@ -62,7 +65,7 @@ public fun <T> ElementWriter.CanAddTheme.field(
  */
 context(form: FormModule)
 public fun <T> ElementWriter.CanAddTheme.fields(on: MutableValidated<T>, paths: List<Optic<T, *>>) {
-    val fields = paths.map { FormField(it, it.fields.last().displayName, FieldLocation(on, it), it.ownerSerialName(), emptyList()) }
+    val fields = form.markingRequired(paths.map { FormField(it, it.fields.last().displayName, FieldLocation(on, it), it.ownerSerialName(), emptyList()) })
     col {
         permissionsFailedNotice(form, on, paths)
         fieldRows(form, fields, sizeToContent = true) { editableField(form, on, it) }
@@ -95,9 +98,13 @@ internal class FormField<T>(
     val path: Optic<T, *>,
     val label: String,
     val location: FieldLocation<*>,
-    ownerSerialName: String?,
-    enclosing: List<Enclosure>,
+    private val ownerSerialName: String?,
+    private val enclosing: List<Enclosure>,
+    /** Said after the label on the form only, such as " *" for a required field; issues name the field by [label]. */
+    val mark: String = "",
 ) {
+    fun marked(mark: String): FormField<T> = FormField(path, label, location, ownerSerialName, enclosing, mark)
+
     val leaf: Field<*, *> = path.fields.last()
     val context: RenderContext<Any?> = RenderContext(
         path.readSerializer,
@@ -137,6 +144,42 @@ private fun <T> Optic<T, *>.ownerSerializer(record: T): KSerializer<T>? =
 internal fun Map<String, String>.issueFor(path: AnyOptic<*>): String? {
     val key = path.fields.joinToString(".") { it.name }
     return this[key] ?: entries.firstOrNull { (at, _) -> at.startsWith("$key.") && at.removePrefix("$key.").all { it.isDigit() } }?.value
+}
+
+/**
+ * Whether a field must be filled in: it can't be null, its type gives it no default, and it isn't a yes-or-no (unticked
+ * is an answer) or a collection (empty is one).
+ */
+@OptIn(ExperimentalSerializationApi::class, InternalSerializationApi::class)
+internal fun Field<*, *>.isRequired(): Boolean {
+    val descriptor = serializer.descriptor
+    val hasDefault = when (this) {
+        is Field.Generated<*, *> -> parent.descriptor.isElementOptional(index)
+        // A server's schema marks only a computed default (Clock.System.now()) optional; a fixed one is in defaultJson.
+        is Field.FromVirtualField -> source.optional || source.defaultJson != null
+        else -> false
+    }
+    return !descriptor.isNullable && !hasDefault && descriptor.kind != PrimitiveKind.BOOLEAN &&
+        descriptor.kind != StructureKind.LIST && descriptor.kind != StructureKind.MAP
+}
+
+/**
+ * [fields] with the minority of those the annotations leave editable marked in their labels: when most are required,
+ * "(optional)" after each optional one, otherwise " *" after each required one.
+ */
+internal fun <T> FormModule.markingRequired(fields: List<FormField<T>>): List<FormField<T>> {
+    val editable = fields.filter { rulesVisibility(it.location) == FieldVisibility.EDIT }
+    val required = editable.filter { it.leaf.isRequired() }
+    if (required.isEmpty()) return fields
+    val markOptional = required.size * 2 > editable.size
+    return fields.map { field ->
+        when {
+            field !in editable -> field
+            markOptional && field !in required -> field.marked(" (optional)")
+            !markOptional && field in required -> field.marked(" *")
+            else -> field
+        }
+    }
 }
 
 /**
@@ -232,8 +275,8 @@ private fun ViewWriter.fieldEditor(form: FormModule, field: FormField<*>, value:
         when {
             field.leaf.doesNotNeedLabel -> form.form(field.context, value)()
             sentence != null -> withSentence(sentence) { form.form(field.context, value)() }
-            form.editRenderer(field.context).drawsLabel -> form.form(field.context.copy(label = field.label, description = description), value)()
-            else -> fieldWithoutBorder(field.label, description, validate = value) { form.form(field.context, value)() }
+            form.editRenderer(field.context).drawsLabel -> form.form(field.context.copy(label = field.label + field.mark, description = description), value)()
+            else -> fieldWithoutBorder(field.label + field.mark, description, validate = value) { form.form(field.context, value)() }
         }
     }
 }

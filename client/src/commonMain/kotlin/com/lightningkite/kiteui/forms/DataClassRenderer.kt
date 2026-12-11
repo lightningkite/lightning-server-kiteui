@@ -150,7 +150,7 @@ internal class Fields(override val developer: Boolean) : ViewRenderer<Any?>, Edi
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Any?>, value: MutableValidated<Any?>) {
-        val fields = childFields(context, value, module)
+        val fields = module.markingRequired(childFields(context, value, module))
         col {
             sectionHeading(context)
             if (context.location == null) fieldRows(module, fields, sizeToContent = true) { editableField(module, value, it) }
