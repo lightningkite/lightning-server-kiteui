@@ -97,6 +97,9 @@ private const val APP_NAME = "Lightning Server Admin"
 /** Below this width the app bar's badge and account button shrink to make room for the title. */
 private val NARROW_BAR = 40.rem
 
+/** The widest a record's form or read view is drawn; on a wider window its lines get too long to follow. */
+internal val FORM_MAX_WIDTH = 60.rem
+
 /**
  * Main application entry point for the Lightning Server admin panel.
  *

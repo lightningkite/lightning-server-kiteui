@@ -80,7 +80,7 @@ class NewItemAdminPage(val collectionName: String) : Page {
             } ?: Condition.Always
         }
         scrolling.col {
-            card.col {
+            sizeConstraints(maxWidth = FORM_MAX_WIDTH).card.col {
                 reactive {
                     clearChildren()
                     val forms = adminFormModuleCreate()

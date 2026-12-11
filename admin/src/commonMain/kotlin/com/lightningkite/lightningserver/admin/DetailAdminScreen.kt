@@ -226,7 +226,7 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
                         }
                     }
                 }
-                swapView {
+                sizeConstraints(maxWidth = FORM_MAX_WIDTH).swapView {
                     swapping(current = { editingNow() }) { edit ->
                         if (edit) editor(forms, mc, item)
                         else forms.view(RenderContext(mc.serializer, place = Place.Detail), item)()
