@@ -51,9 +51,10 @@ internal object SimpleFilter : EditRenderer<Condition<Any?>> {
     override val intent = "Filters a record a field at a time, each row a field, a comparison and a value."
     override fun width(context: RenderContext<Condition<Any?>>, module: FormModule): Dimension = 20.rem
 
-    override fun fits(context: RenderContext<Condition<Any?>>, module: FormModule): Boolean {
-        val type = (context.serializer as? ConditionSerializer<*>)?.inner ?: return false
-        return type.fields != null && !type.descriptor.isInline
+    // Above fill in the blank (1), for a condition on a record, which only the serializer tells.
+    override fun priority(context: RenderContext<Condition<Any?>>, module: FormModule): Float? {
+        val type = (context.serializer as? ConditionSerializer<*>)?.inner ?: return null
+        return if (type.fields != null && !type.descriptor.isInline) 2f else null
     }
 
     @Suppress("UNCHECKED_CAST")

@@ -26,6 +26,7 @@ internal object JsonText : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("json")
     override val name = "JSON"
     override val intent = "Shows and types the value as JSON."
+    override fun priority(context: RenderContext<Any?>, module: FormModule): Float = 0.1f
     override val developer = true
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 20.rem
 

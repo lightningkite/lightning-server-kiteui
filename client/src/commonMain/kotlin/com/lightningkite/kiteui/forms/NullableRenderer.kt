@@ -24,7 +24,7 @@ internal object OptionalValue : EditRenderer<Any?> {
     override val name = "Optional"
     override val intent = "Ticks whether there is a value, and edits it when there is."
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension? = module.width(context.notNull())?.plus(2.rem)
-    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean = context.serializer.descriptor.isNullable
+    override fun priority(context: RenderContext<Any?>, module: FormModule): Float = 0.4f
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Any?>, value: MutableValidated<Any?>) {

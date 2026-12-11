@@ -117,6 +117,8 @@ internal object MultilineText : ViewRenderer<String>, EditRenderer<String> {
     override val id = RendererId("multiline")
     override val name = "Multiline text"
     override val intent = "Shows and types text that runs over several lines."
+    // Above plain text (1), which matches the same field.
+    override fun priority(context: RenderContext<String>, module: FormModule): Float = 2f
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<String>, value: Reactive<String>) {
@@ -143,6 +145,8 @@ internal object FirstLine : ViewRenderer<String> {
     override val id = RendererId("first-line")
     override val name = "First line"
     override val intent = "Shows the first line of long text, cut short to fit a cell."
+    // Above plain text (1), which matches the same field.
+    override fun priority(context: RenderContext<String>, module: FormModule): Float = 2f
     override fun width(context: RenderContext<String>, module: FormModule): Dimension = 30.rem
 
     context(module: FormModule)

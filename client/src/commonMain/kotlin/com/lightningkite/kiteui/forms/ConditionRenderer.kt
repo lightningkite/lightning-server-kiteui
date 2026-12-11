@@ -31,6 +31,8 @@ internal object ConditionSentence : ViewRenderer<Condition<Any?>> {
     override val id = RendererId("sentence")
     override val name = "Sentence"
     override val intent = "Reads the condition as a sentence."
+    // Above fill in the blank (1), which is offered beside it in a block.
+    override fun priority(context: RenderContext<Condition<Any?>>, module: FormModule): Float = 1.5f
     override fun width(context: RenderContext<Condition<Any?>>, module: FormModule): Dimension = 20.rem
 
     context(module: FormModule)
@@ -45,7 +47,8 @@ internal object ConditionFillIn : ViewRenderer<Condition<Any?>>, EditRenderer<Co
     override val name = "Fill in the blank"
     override val intent = "Builds any condition, nested ones included, a part at a time."
     override fun width(context: RenderContext<Condition<Any?>>, module: FormModule): Dimension = 20.rem
-    override fun fits(context: RenderContext<Condition<Any?>>, module: FormModule): Boolean = context.serializer is ConditionSerializer<*>
+    // The serializer itself, which a match can't see, is what this reads the parts from.
+    override fun priority(context: RenderContext<Condition<Any?>>, module: FormModule): Float? = if (context.serializer is ConditionSerializer<*>) 1f else null
 
     private val wording: Map<String, String> = mapOf(
         Condition.Never.serializer().descriptor.serialName to "nothing",

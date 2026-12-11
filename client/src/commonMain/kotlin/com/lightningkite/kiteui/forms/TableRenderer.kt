@@ -44,8 +44,9 @@ public object Table : ViewRenderer<Any?> {
     override val intent: String = "Shows the records as rows of a table, a column per field."
     override val drawsLabel: Boolean = true
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 10.rem
-    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean =
-        !context.serializer.descriptor.isNullable && context.serializer.listElement()?.fields != null
+    // Records only, which their serializer's fields tell; above the list (0.8) and a set's cards (0.85).
+    override fun priority(context: RenderContext<Any?>, module: FormModule): Float? =
+        if (context.serializer.listElement()?.fields != null) 0.9f else null
 
     @Suppress("UNCHECKED_CAST")
     @OptIn(ExperimentalKiteUi::class)

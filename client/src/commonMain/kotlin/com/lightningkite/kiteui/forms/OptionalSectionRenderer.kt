@@ -30,9 +30,10 @@ internal object OptionalSection : EditRenderer<Any?> {
     override val name = "Add / Remove"
     override val intent = "Adds the section when it is absent and removes it when it is there."
     override val drawsLabel = true
-    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean {
-        val inner = context.serializer.nullElement() ?: return false
-        return !inner.descriptor.isInline && !inner.fields.isNullOrEmpty() && !module.hasOwnEditor(context.notNull())
+    // Above the optional value's checkbox (0.4), for a record the module knows has no editor of its own.
+    override fun priority(context: RenderContext<Any?>, module: FormModule): Float? {
+        val inner = context.serializer.nullElement() ?: return null
+        return if (!inner.descriptor.isInline && !inner.fields.isNullOrEmpty() && !module.hasOwnEditor(context.notNull())) 0.5f else null
     }
 
     context(module: FormModule)

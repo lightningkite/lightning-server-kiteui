@@ -24,7 +24,9 @@ internal object Wrapped : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val name = "Value"
     override val intent = "Shows and edits the value it wraps, as that value's own renderer does."
 
-    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean = context.serializer is WrappingSerializer<*, *>
+    // Told apart by the serializer's class, which a match can't see.  Above every renderer matched by kind or shape (at
+    // most 1.2), since its descriptor reports the kind and nullability of what it wraps.
+    override fun priority(context: RenderContext<Any?>, module: FormModule): Float? = if (context.serializer is WrappingSerializer<*, *>) 1.5f else null
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension? = module.width(inner(context).second)
 
     @Suppress("UNCHECKED_CAST")

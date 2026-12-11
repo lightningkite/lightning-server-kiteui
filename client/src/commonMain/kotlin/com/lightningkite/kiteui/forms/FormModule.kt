@@ -115,7 +115,6 @@ public class FormModule {
         val match: TypeMatch<*>,
         val renderer: Renderer<*>,
         val within: Enclosure?,
-        val library: Boolean,
     ) {
         val plain: Boolean get() = !renderer.alternative && !renderer.developer
     }
@@ -123,8 +122,7 @@ public class FormModule {
     internal val viewRegistrations = mutableMapOf<Place, MutableList<Registration>>()
     internal val editRegistrations = mutableListOf<Registration>()
 
-    internal var registeringLibrary: Boolean = false
-    internal val warnedUnmatched: MutableSet<String> = mutableSetOf()
+    internal val warned: MutableSet<String> = mutableSetOf()
     internal val warnedUnknownOwners: MutableSet<String> = mutableSetOf()
 
     // Worked out once per type: a table asks for its title on every row.
@@ -152,20 +150,20 @@ public class FormModule {
 
     /** Draws values that [match] accepts at [place] with [renderer]; with [within], only inside that enclosure. */
     public fun <T> register(match: TypeMatch<T>, place: Place, renderer: ViewRenderer<T>, within: Enclosure? = null) {
-        viewRegistrations.getOrPut(place) { mutableListOf() }.add(Registration(match, renderer, within, registeringLibrary))
+        viewRegistrations.getOrPut(place) { mutableListOf() }.add(Registration(match, renderer, within))
     }
 
     /** Edits values that [match] accepts with [renderer]; with [within], only inside that enclosure. */
     public fun <T> register(match: TypeMatch<T>, renderer: EditRenderer<T>, within: Enclosure? = null) {
-        editRegistrations.add(Registration(match, renderer, within, registeringLibrary))
+        editRegistrations.add(Registration(match, renderer, within))
     }
 
-    /** The default first, then alternatives, then developer ones if allowed. */
+    /** The default first, then the others that apply by descending priority, then alternatives, then developer ones if allowed. */
     @Suppress("UNCHECKED_CAST")
     public fun <T> options(context: RenderContext<T>): List<ViewRenderer<T>> =
-        offered(viewCandidates(context).registrations) as List<ViewRenderer<T>>
+        offered(viewCandidates(context).candidates) as List<ViewRenderer<T>>
 
-    /** The default first, then alternatives, then developer ones if allowed. */
+    /** The default first, then the others that apply by descending priority, then alternatives, then developer ones if allowed. */
     @Suppress("UNCHECKED_CAST")
     public fun <T> editOptions(context: RenderContext<T>): List<EditRenderer<T>> =
         offered(editCandidates(context)) as List<EditRenderer<T>>

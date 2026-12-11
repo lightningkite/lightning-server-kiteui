@@ -27,6 +27,7 @@ class PlacesInRenderersTest {
         override val id = RendererId("shouted")
         override val name = "Shouted"
         override val intent = "Shows text in capitals, to tell it from the library's."
+        override fun priority(context: RenderContext<String>, module: FormModule): Float = 3f
 
         context(module: FormModule)
         override fun ElementWriter.CanAddTheme.view(context: RenderContext<String>, value: Reactive<String>) {
@@ -103,7 +104,7 @@ class PlacesInRenderersTest {
             }
         }) {
             for (shown in listOf("red", "blue", "✓", "laps", "3")) waitForText(shown)
-            assertEquals(emptySet(), module.warnedUnmatched)
+            assertEquals(emptySet(), module.warned)
         }
     }
 
@@ -112,7 +113,7 @@ class PlacesInRenderersTest {
         val module = FormModule()
         uiTest(content = { module.view(RenderContext(PlacesTask.serializer(), place = Place.Section), task)() }) {
             waitForText("walk dog")
-            assertEquals(setOf("view Task Section"), module.warnedUnmatched)
+            assertEquals(setOf("view Task Section"), module.warned)
         }
     }
 
@@ -123,6 +124,7 @@ class PlacesInRenderersTest {
             override val id = RendererId("recorder")
             override val name = "Recorder"
             override val intent = "Notes the choice key of each record it draws."
+            override fun priority(context: RenderContext<PlacesTask>, module: FormModule): Float = 3f
 
             context(module: FormModule)
             override fun ElementWriter.CanAddTheme.view(context: RenderContext<PlacesTask>, value: Reactive<PlacesTask>) {

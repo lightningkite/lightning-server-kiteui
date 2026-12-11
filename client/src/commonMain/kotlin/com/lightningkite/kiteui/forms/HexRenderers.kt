@@ -22,6 +22,8 @@ internal class Hex<T>(
     override val id = RendererId("hex")
     override val name = "Hex"
     override val intent = "Shows and types the number in hexadecimal, for bit flags and codes."
+    // Above JSON (0.1), so a Byte, which only developer renderers draw, is hex.
+    override fun priority(context: RenderContext<T>, module: FormModule): Float = 0.5f
     override val developer = true
     override fun width(context: RenderContext<T>, module: FormModule): Dimension = width
 

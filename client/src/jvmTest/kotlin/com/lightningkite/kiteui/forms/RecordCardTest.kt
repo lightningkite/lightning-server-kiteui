@@ -70,6 +70,7 @@ class RecordCardTest {
                 override val id = RendererId("racer-card")
                 override val name = "Racer"
                 override val intent = "The app's own card for a racer."
+                override fun priority(context: RenderContext<FieldsTestRacer>, module: FormModule): Float = 3f
 
                 context(module: FormModule)
                 override fun ElementWriter.CanAddTheme.view(context: RenderContext<FieldsTestRacer>, value: Reactive<FieldsTestRacer>) {

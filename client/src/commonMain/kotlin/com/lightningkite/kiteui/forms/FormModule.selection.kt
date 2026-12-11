@@ -14,7 +14,7 @@ internal fun <T> FormModule.viewRenderer(context: RenderContext<T>): ViewRendere
 // there rather than nothing, and the warning says so.
 @Suppress("UNCHECKED_CAST")
 internal fun <T> FormModule.viewRenderer(context: RenderContext<T>, candidates: ViewCandidates): ViewRenderer<T> {
-    chosen(context, candidates.registrations)?.let { return it as ViewRenderer<T> }
+    chosen(context, candidates.candidates)?.let { return it as ViewRenderer<T> }
     val type = context.serializer.descriptor.serialName
     warnOnce("view $type ${context.place}", "Nothing is registered to view $type at ${context.place} or the places it falls back to, so it is drawn as JSON. Was defaults() called?")
     return JsonText as ViewRenderer<T>
@@ -31,28 +31,30 @@ internal fun <T> FormModule.editRenderer(context: RenderContext<T>): EditRendere
 /** The width [context]'s editor wants; null for the whole width.  A view's width is for a table column. */
 internal fun <T> FormModule.width(context: RenderContext<T>): Dimension? = editRenderer(context).width(context, this)
 
-// The remembered choice; else the default; or where only alternatives apply, the first of them.
-private fun FormModule.chosen(context: RenderContext<*>, candidates: List<Registration>): Renderer<*>? {
+/** A registration that applies to a context, with the priority its renderer gives itself there. */
+internal class Candidate(val registration: Registration, val priority: Float) {
+    val renderer: Renderer<*> get() = registration.renderer
+}
+
+// The remembered choice while it is offered; else the first offered, which is the default.
+private fun FormModule.chosen(context: RenderContext<*>, candidates: List<Candidate>): Renderer<*>? {
     val choice = remembered.state.get()[choiceKey(context)]
     val offered = offered(candidates)
-    return offered.firstOrNull { it.id == choice } ?: defaultOf(candidates)?.renderer ?: offered.firstOrNull()
+    return offered.firstOrNull { it.id == choice } ?: offered.firstOrNull()
 }
 
-// A developer renderer is the default only when nothing plain applies, since `TypeMatch.anything` (JSON) is always beside it.
-private fun defaultOf(candidates: List<Registration>): Registration? =
-    candidates.firstOrNull { it.plain } ?: candidates.firstOrNull { it.renderer.developer }
-
-internal fun FormModule.offered(candidates: List<Registration>): List<Renderer<*>> {
-    val default = defaultOf(candidates) ?: return candidates.filter { it.renderer.alternative }.map { it.renderer }.distinct()
-    val level = default.match.specificity
-    val plain = candidates.filter { it.plain && (it.match.specificity == level || (it.library && it.match.specificity > level)) }
+// [candidates] come highest priority first.  Where nothing plain applies, the best alternative is drawn; where only
+// developer renderers apply, the best of them is, offered or not (Hex for a Byte, beside JSON).
+internal fun FormModule.offered(candidates: List<Candidate>): List<Renderer<*>> {
+    val plain = candidates.filter { it.registration.plain }
     val alternatives = candidates.filter { it.renderer.alternative && !it.renderer.developer }
-    val developer = if (offerDeveloperRenderers) candidates.filter { it.renderer.developer } else emptyList()
-    return (listOf(default) + plain + alternatives + developer).map { it.renderer }.distinct()
+    val developer = candidates.filter { it.renderer.developer }
+    val shownDeveloper = if (offerDeveloperRenderers || (plain.isEmpty() && alternatives.isEmpty())) developer else emptyList()
+    return (plain + alternatives + shownDeveloper).map { it.renderer }.distinctBy { it.id }
 }
 
-/** The registrations a view is chosen from, and the place they are registered at, which may be a fallback. */
-internal class ViewCandidates(val place: Place, val registrations: List<Registration>)
+/** The candidates a view is chosen from, and the place they are registered at, which may be a fallback. */
+internal class ViewCandidates(val place: Place, val candidates: List<Candidate>)
 
 /**
  * The place's candidates, or else its fallback's: the first place in the chain where something plain applies, or
@@ -61,54 +63,77 @@ internal class ViewCandidates(val place: Place, val registrations: List<Registra
 internal fun FormModule.viewCandidates(context: RenderContext<*>): ViewCandidates {
     val chain = generateSequence(context.place) { it.fallback }.toList()
     val byPlace = chain.associateWith { candidates(context, viewRegistrations[it].orEmpty(), ignoringNullability = true) }
-    val place = chain.firstOrNull { place -> byPlace.getValue(place).any { it.plain && it.match != AnythingMatch } }
-        ?: chain.firstOrNull { place -> byPlace.getValue(place).any { it.match != AnythingMatch } }
+    val place = chain.firstOrNull { place -> byPlace.getValue(place).any { it.registration.plain && it.registration.match != AnythingMatch } }
+        ?: chain.firstOrNull { place -> byPlace.getValue(place).any { it.registration.match != AnythingMatch } }
         ?: chain.firstOrNull { byPlace.getValue(it).isNotEmpty() }
         ?: return ViewCandidates(context.place, emptyList())
-    val registrations = byPlace.getValue(place)
-    warnIfOnlyAnything(context, registrations)
-    return ViewCandidates(place, registrations)
+    val candidates = byPlace.getValue(place)
+    warnIfOnlyAnything(context, candidates)
+    warnIfTied(context, "view at $place", candidates)
+    return ViewCandidates(place, candidates)
 }
 
 /** Where [FormModule.options] for [context] are registered, which may be a fallback of its place. */
 internal fun FormModule.drawnAt(context: RenderContext<*>): Place = viewCandidates(context.notNull()).place
 
-internal fun FormModule.editCandidates(context: RenderContext<*>): List<Registration> {
+internal fun FormModule.editCandidates(context: RenderContext<*>): List<Candidate> {
     val candidates = candidates(context, editRegistrations, ignoringNullability = false)
     warnIfOnlyAnything(context, candidates)
+    warnIfTied(context, "edit", candidates)
     return candidates
 }
 
-private fun FormModule.candidates(context: RenderContext<*>, registrations: List<Registration>, ignoringNullability: Boolean): List<Registration> =
-    // Reversed so that, the sort being stable, a later registration comes first among equals.
-    registrations.asReversed()
-        .filter { applies(it, context, ignoringNullability) }
-        .sortedWith(compareBy({ it.within == null }, { it.match.specificity }))
+// Highest priority first; the sort is stable, so among equals the first registered comes first.
+private fun FormModule.candidates(context: RenderContext<*>, registrations: List<Registration>, ignoringNullability: Boolean): List<Candidate> =
+    registrations
+        .mapNotNull { registration ->
+            if (!registration.matches(context, ignoringNullability)) null
+            else priority(registration, context)?.let { Candidate(registration, it) }
+        }
+        .sortedByDescending { it.priority }
+
+private fun Registration.matches(context: RenderContext<*>, ignoringNullability: Boolean): Boolean =
+    (within == null || within.isSatisfiedBy(context.enclosing)) && match.accepts(context, ignoringNullability)
 
 @Suppress("UNCHECKED_CAST")
-private fun FormModule.applies(registration: Registration, context: RenderContext<*>, ignoringNullability: Boolean): Boolean =
-    (registration.within == null || registration.within.isSatisfiedBy(context.enclosing)) &&
-        registration.match.accepts(context, ignoringNullability) &&
-        (registration.renderer as Renderer<Any?>).fits(context as RenderContext<Any?>, this)
+private fun FormModule.priority(registration: Registration, context: RenderContext<*>): Float? =
+    (registration.renderer as Renderer<Any?>).priority(context as RenderContext<Any?>, this)
 
 // Whether a plain editor other than the record's fields takes [context], such as a coordinate's, a date range's or
 // a sealed class's own editor: the one statement of "a single value, though a class", which the record's renderers
 // read. It asks the registrations because an app makes a type single-valued just by registering an editor for it.
-// The cheap tests come first: Fields.fits asks this very question.
+// The cheap tests come first: Fields.priority asks this very question.
 internal fun FormModule.hasOwnEditor(context: RenderContext<*>): Boolean = editRegistrations.any { registration ->
     registration.renderer !is Fields && registration.match != AnythingMatch && registration.plain &&
-        applies(registration, context, ignoringNullability = false)
+        registration.matches(context, ignoringNullability = false) && priority(registration, context) != null
 }
 
-private fun FormModule.warnIfOnlyAnything(context: RenderContext<*>, candidates: List<Registration>) {
-    if (candidates.isEmpty() || candidates.any { it.match != AnythingMatch }) return
+private fun FormModule.warnIfOnlyAnything(context: RenderContext<*>, candidates: List<Candidate>) {
+    if (candidates.isEmpty() || candidates.any { it.registration.match != AnythingMatch }) return
     val type = context.serializer.descriptor.serialName
     val field = context.location?.path?.fields?.joinToString(".") { it.name }
     warnOnce("$type $field", "No renderer matches $type${field?.let { " at $it" } ?: ""}, so it is drawn by a catch-all renderer.")
 }
 
+// Registration order settles a tie, which nobody chose, so it is never silent.
+private fun FormModule.warnIfTied(context: RenderContext<*>, drawing: String, candidates: List<Candidate>) {
+    val drawnFrom = candidates.filter { it.registration.plain }
+        .ifEmpty { candidates.filter { it.renderer.alternative && !it.renderer.developer } }
+        .ifEmpty { candidates.filter { it.renderer.developer } }
+        .distinctBy { it.renderer.id }
+    if (drawnFrom.size < 2 || drawnFrom[0].priority != drawnFrom[1].priority) return
+    val (first, second) = drawnFrom
+    val type = context.serializer.descriptor.serialName
+    warnOnce(
+        "tie $drawing $type",
+        "${first.renderer.id.raw} and ${second.renderer.id.raw} both have priority ${first.priority} to $drawing $type, " +
+            "so ${first.renderer.id.raw}, registered first, is used. Give one a higher priority; the library's own " +
+            "renderers stay within 0 to 2.",
+    )
+}
+
 private fun FormModule.warnOnce(key: String, message: String) {
-    if (warnedUnmatched.add(key)) println("WARN: $message")
+    if (warned.add(key)) println("WARN: $message")
 }
 
 internal fun FormModule.choiceKey(context: RenderContext<*>): ChoiceKey {

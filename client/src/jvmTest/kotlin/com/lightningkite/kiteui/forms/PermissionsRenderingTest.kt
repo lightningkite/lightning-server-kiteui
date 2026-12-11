@@ -53,6 +53,7 @@ class PermissionsRenderingTest {
             override val id = RendererId("counted-text")
             override val name = "Counted text"
             override val intent = "Text, noting each editor built."
+            override fun priority(context: RenderContext<String>, module: FormModule): Float = 3f
 
             context(module: FormModule)
             override fun ElementWriter.CanAddTheme.edit(context: RenderContext<String>, value: MutableValidated<String>) {

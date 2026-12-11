@@ -43,6 +43,7 @@ internal object ItemCount : ViewRenderer<Any?> {
     override val id = RendererId("item-count")
     override val name = "Count"
     override val intent = "Shows how many items there are."
+    override fun priority(context: RenderContext<Any?>, module: FormModule): Float = 0.8f
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 10.rem
 
     context(module: FormModule)
@@ -62,9 +63,7 @@ internal object ListCards : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val intent = "Shows each item in a card of its own, one under another."
     override val drawsLabel = true
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 10.rem
-    // A set is edited as a set; see SetCards.
-    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean =
-        !context.serializer.descriptor.isNullable && !context.serializer.descriptor.isSet
+    override fun priority(context: RenderContext<Any?>, module: FormModule): Float = 0.8f
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {

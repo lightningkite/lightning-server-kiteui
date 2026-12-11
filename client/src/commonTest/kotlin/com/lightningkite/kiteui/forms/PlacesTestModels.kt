@@ -26,12 +26,12 @@ class TestView<T>(
     id: String,
     override val alternative: Boolean = false,
     override val developer: Boolean = false,
-    private val fitsWhen: (RenderContext<T>) -> Boolean = { true },
+    private val priority: (RenderContext<T>) -> Float? = { 1f },
 ) : ViewRenderer<T>, EditRenderer<T> {
     override val id: RendererId = RendererId(id)
     override val name: String = id
     override val intent: String = id
-    override fun fits(context: RenderContext<T>, module: FormModule): Boolean = fitsWhen(context)
+    override fun priority(context: RenderContext<T>, module: FormModule): Float? = priority(context)
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<T>, value: Reactive<T>): Unit = error("not drawn here")

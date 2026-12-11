@@ -70,6 +70,7 @@ class CountingRenderer : ViewRenderer<String> {
     override val id: RendererId = RendererId("counting")
     override val name: String = "Counting"
     override val intent: String = "Counts the columns it exports."
+    override fun priority(context: RenderContext<String>, module: FormModule): Float = 3f
     val calls = mutableListOf<List<Any?>>()
 
     context(module: FormModule)

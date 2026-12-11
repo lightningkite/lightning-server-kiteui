@@ -24,6 +24,7 @@ class AppRendererTest {
         override val id = RendererId("shouted")
         override val name = "Shouted"
         override val intent = "Shows text in capitals, to tell it from the library's."
+        override fun priority(context: RenderContext<String>, module: FormModule): Float = 3f
 
         context(module: FormModule)
         override fun ElementWriter.CanAddTheme.view(context: RenderContext<String>, value: Reactive<String>) {

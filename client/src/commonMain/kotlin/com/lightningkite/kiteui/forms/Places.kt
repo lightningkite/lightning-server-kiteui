@@ -60,7 +60,15 @@ public interface Renderer<T> {
     public val drawsLabel: Boolean get() = false
     /** The width this wants when packed into a table column or a row of fields. Used only to arrange, never to pick a renderer. */
     public fun width(context: RenderContext<T>, module: FormModule): Dimension? = null
-    public fun fits(context: RenderContext<T>, module: FormModule): Boolean = true
+
+    /**
+     * How well this suits the context, or null if it doesn't apply here.
+     * The highest among the renderers that match is the default.
+     *
+     * The library's own renderers use 0 to 2, so an app that wants to replace one gives its renderer a priority above
+     * 2.  Two renderers tied at the top draw the one registered first, with a warning.
+     */
+    public fun priority(context: RenderContext<T>, module: FormModule): Float? = 1f
 }
 
 public interface ViewRenderer<T> : Renderer<T> {
@@ -83,17 +91,12 @@ public interface EditRenderer<T> : Renderer<T> {
     public fun ElementWriter.CanAddTheme.edit(context: RenderContext<T>, value: MutableValidated<T>)
 }
 
-/** What a renderer applies to. The builders are listed most specific first; that order is the priority. */
+/** What a renderer applies to.  Among the renderers whose match accepts a value, [Renderer.priority] picks one. */
 public sealed class TypeMatch<T> {
     /**
-     * Lower is more specific.  A more specific match wins whatever order things were registered in, and it decides
-     * which other renderers the switcher offers beside the default.
-     */
-    internal abstract val specificity: Int
-
-    /**
      * Viewing ignores nullability, so a renderer for `T` draws a `T?` too.  Editing doesn't:
-     * `TypeMatch.exactly(X.serializer())` edits only `X`, and `TypeMatch.exactly(X.serializer().nullable)` only `X?`.
+     * `TypeMatch.exactly(X.serializer())` edits only `X`, and `TypeMatch.exactly(X.serializer().nullable)` only `X?`;
+     * `TypeMatch.kind(LIST)` edits only a list that can't be null.  A shape's test sees the nullable descriptor.
      */
     internal abstract fun accepts(context: RenderContext<*>, ignoringNullability: Boolean): Boolean
 
@@ -129,8 +132,6 @@ private fun RenderContext<*>.descriptor(ignoringNullability: Boolean): SerialDes
     serializer.descriptor.let { if (ignoringNullability) it.nonNullOriginal else it }
 
 internal class FieldMatch<T>(val path: Optic<*, T>) : TypeMatch<T>() {
-    override val specificity: Int get() = 0
-
     // The type too: an item of a list field, or one option of a sealed field, sits at the field without being its value.
     override fun accepts(context: RenderContext<*>, ignoringNullability: Boolean): Boolean =
         context.location?.path?.fields?.takeLast(path.fields.size) == path.fields &&
@@ -138,9 +139,6 @@ internal class FieldMatch<T>(val path: Optic<*, T>) : TypeMatch<T>() {
 }
 
 internal class AnnotatedMatch<T>(val annotation: KClass<out Annotation>, val type: TypeMatch<T>) : TypeMatch<T>() {
-    // Whatever it wraps, as [AnnotatedByNameMatch].
-    override val specificity: Int get() = 1
-
     override fun accepts(context: RenderContext<*>, ignoringNullability: Boolean): Boolean {
         val annotations = context.descriptor(ignoringNullability).annotations + context.fieldAnnotations.mapNotNull { it.toAnnotationOrNull() }
         return type.accepts(context, ignoringNullability) && annotations.any { annotation.isInstance(it) }
@@ -148,16 +146,11 @@ internal class AnnotatedMatch<T>(val annotation: KClass<out Annotation>, val typ
 }
 
 internal class AnnotatedByNameMatch<T>(val fqn: String, val type: TypeMatch<T>) : TypeMatch<T>() {
-    // Whatever it wraps, so the reference renderer, annotated(References, anything), beats an id type's own exactly().
-    override val specificity: Int get() = 1
-
     override fun accepts(context: RenderContext<*>, ignoringNullability: Boolean): Boolean =
         type.accepts(context, ignoringNullability) && context.hasAnnotation(fqn)
 }
 
 internal class ExactMatch<T>(val descriptor: SerialDescriptor) : TypeMatch<T>() {
-    override val specificity: Int get() = 2
-
     override fun accepts(context: RenderContext<*>, ignoringNullability: Boolean): Boolean {
         val expected = if (ignoringNullability) descriptor.nonNullOriginal else descriptor
         return context.descriptor(ignoringNullability).serialNameFQN() == expected.serialNameFQN()
@@ -165,19 +158,14 @@ internal class ExactMatch<T>(val descriptor: SerialDescriptor) : TypeMatch<T>() 
 }
 
 internal class ShapeMatch(val name: String, val test: (SerialDescriptor) -> Boolean) : TypeMatch<Any?>() {
-    override val specificity: Int get() = 3
-
     override fun accepts(context: RenderContext<*>, ignoringNullability: Boolean): Boolean = test(context.descriptor(ignoringNullability))
 }
 
 internal class KindMatch(val kinds: Set<SerialKind>) : TypeMatch<Any?>() {
-    override val specificity: Int get() = 4
-
-    override fun accepts(context: RenderContext<*>, ignoringNullability: Boolean): Boolean = context.descriptor(ignoringNullability).kind in kinds
+    override fun accepts(context: RenderContext<*>, ignoringNullability: Boolean): Boolean =
+        context.descriptor(ignoringNullability).let { it.kind in kinds && !it.isNullable }
 }
 
 internal object AnythingMatch : TypeMatch<Any?>() {
-    override val specificity: Int get() = 5
-
     override fun accepts(context: RenderContext<*>, ignoringNullability: Boolean): Boolean = true
 }

@@ -11,17 +11,13 @@ import kotlinx.serialization.descriptors.SerialKind
 import kotlinx.serialization.descriptors.StructureKind
 
 /**
- * Registers the library's renderers.
+ * Registers the library's renderers, whose priorities are within 0 to 2.
  *
  * ```kotlin
  * val module = FormModule().apply { defaults() }
  * ```
  */
 public fun FormModule.defaults() {
-    registeringLibrary = true
-
-    // Each of these registers renderers that nothing else in the library matches as closely, so their order doesn't
-    // matter.
     registerPrimitives()
     registerDateTimes()
     registerDateRanges()
@@ -42,57 +38,47 @@ public fun FormModule.defaults() {
     registerHex()
     registerCsv()
 
-    // Where two of the library's renderers match a type equally, the later one wins (the selection rule), so the
-    // order below is policy.  Each such pair is here, and nowhere else.
-
-    // A nullable value is edited behind a checkbox, unless a later editor at the same level takes it: a nullable
-    // record's Add / Remove section, or a nullable enum's dropdown or buttons, which offer "N/A" or "None" themselves.
+    // A value that may be absent is edited behind a checkbox, or, if it is a record, as a section to add or remove.
     val nullable = TypeMatch.shape("nullable") { it.isNullable }
     register(nullable, OptionalValue)
     register(nullable, OptionalSection)
-    val nullableEnum = TypeMatch.shape("nullable enum") { it.isNullable && it.kind == SerialKind.ENUM }
-    register(nullableEnum, Dropdown)
-    // An enum of a few short options is a row of buttons where it fits, with the dropdown offered beside it.
-    register(TypeMatch.kind(SerialKind.ENUM), Segmented)
-    register(nullableEnum, Segmented)
 
-    // A list: side by side before one under another, so the list is the default and the chips are offered beside it;
-    // the table after both, so a list of records (the only list it fits) is a table.
-    val list = TypeMatch.kind(StructureKind.LIST)
-    register(list, Place.Line, ItemCount)
-    register(list, Place.Block, HorizontalChips)
-    register(list, HorizontalChips)
+    // A list or a set: counted in a line, a table if it holds records.
+    val collection = TypeMatch.kind(StructureKind.LIST)
+    register(collection, Place.Line, ItemCount)
+    register(collection, Place.Block, Table)
+    register(collection, Place.Section, Table)
+    // A list, not a set (that is edited as a set): its cards, with chips offered beside them.
+    val list = TypeMatch.shape("list") { it.kind == StructureKind.LIST && !it.isSet && !it.isNullable }
     register(list, Place.Block, ListCards)
     register(list, Place.Section, ListCards)
     register(list, ListCards)
-    register(list, Place.Block, Table)
-    register(list, Place.Section, Table)
+    val offeredChips = HorizontalChips(0.5f)
+    register(list, Place.Block, offeredChips)
+    register(list, offeredChips)
+    // The admin's sort menu.
     val sortParts = TypeMatch.shape("sort parts") {
-        it.kind == StructureKind.LIST && it.getElementDescriptor(0).serialNameFQN() == SortPartSerializer(NothingSerializer()).descriptor.serialNameFQN()
+        it.kind == StructureKind.LIST && !it.isNullable &&
+            it.getElementDescriptor(0).serialNameFQN() == SortPartSerializer(NothingSerializer()).descriptor.serialNameFQN()
     }
-    register(sortParts, Place.Block, HorizontalChips)
-    register(sortParts, HorizontalChips)
-
-    // A set: its cards, then the table, so a set of records is a table; then the checkboxes, which fit only a set of
-    // enum values and win there.
-    val set = TypeMatch.shape("set") { it.isSet }
+    val sortChips = HorizontalChips(1.2f)
+    register(sortParts, Place.Block, sortChips)
+    register(sortParts, sortChips)
+    val set = TypeMatch.shape("set") { it.isSet && !it.isNullable }
     register(set, Place.Block, SetCards)
     register(set, SetCards)
-    register(set, Place.Block, Table)
-    val enumSet = TypeMatch.shape("enum set") { it.isSet && it.getElementDescriptor(0).kind == SerialKind.ENUM }
+    val enumSet = TypeMatch.shape("enum set") { it.isSet && !it.isNullable && it.getElementDescriptor(0).kind == SerialKind.ENUM }
     register(enumSet, Place.Line, EnumCheckboxes)
     register(enumSet, Place.Block, EnumCheckboxes)
     register(enumSet, EnumCheckboxes)
 
-    // A condition reads as a sentence in a block, with fill in the blank offered beside it; it is edited by the simple
-    // filter where that fits (conditions on records), and otherwise by fill in the blank.
+    // A condition reads as a sentence, with fill in the blank offered beside it in a block; it is edited by the simple
+    // filter where that applies (conditions on records), and otherwise by fill in the blank.
     @Suppress("UNCHECKED_CAST")
     val condition = TypeMatch.exactly(Condition.serializer(NothingSerializer())) as TypeMatch<Condition<Any?>>
     register(condition, Place.Line, ConditionSentence)
-    register(condition, Place.Block, ConditionFillIn)
     register(condition, Place.Block, ConditionSentence)
+    register(condition, Place.Block, ConditionFillIn)
     register(condition, ConditionFillIn)
     register(condition, SimpleFilter)
-
-    registeringLibrary = false
 }

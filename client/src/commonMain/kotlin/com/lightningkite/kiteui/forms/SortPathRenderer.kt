@@ -36,7 +36,8 @@ internal object SortChoice : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val name = "Sort"
     override val intent = "Picks a field to sort by and the direction."
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 20.rem
-    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean = context.serializer is SortPartSerializer<*>
+    // Told apart by the serializer's class, which a match can't see.
+    override fun priority(context: RenderContext<Any?>, module: FormModule): Float? = if (context.serializer is SortPartSerializer<*>) 1f else null
 
     private val stringTypes = setOf(
         Char.serializer().descriptor.serialName,

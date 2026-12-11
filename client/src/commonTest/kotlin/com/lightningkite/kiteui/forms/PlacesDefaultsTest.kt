@@ -77,7 +77,7 @@ class PlacesDefaultsTest {
         assertSame<Any?>(SealedOptions, module.viewRenderer(RenderContext(PlacesShape.serializer(), place = Place.Line)))
         assertSame<Any?>(VirtualSealedOptions, module.editRenderer(RenderContext(virtual(PlacesShape.serializer()))))
         assertSame<Any?>(VirtualSealedOptions, module.viewRenderer(RenderContext(virtual(PlacesShape.serializer()), place = Place.Line)))
-        assertTrue(module.warnedUnmatched.isEmpty(), module.warnedUnmatched.toString())
+        assertTrue(module.warned.isEmpty(), module.warned.toString())
     }
 
     // A wrapping serializer forwards its descriptor, inline flag included, to what it wraps, so it is told apart by its
@@ -92,7 +92,7 @@ class PlacesDefaultsTest {
         val code = virtual(PlacesCode.serializer())
         assertEquals(false, code.descriptor.isInline)
         assertEquals("text", module.editRenderer(RenderContext(code))?.id?.raw)
-        assertTrue(module.warnedUnmatched.isEmpty(), module.warnedUnmatched.toString())
+        assertTrue(module.warned.isEmpty(), module.warned.toString())
     }
 
     @Test
@@ -177,7 +177,7 @@ class PlacesDefaultsTest {
         val unknown = RenderContext(kotlinx.serialization.ContextualSerializer(Any::class))
         assertSame<Any?>(JsonText, module.editRenderer(unknown))
         assertSame<Any?>(JsonText, unknown.viewedAt(Place.Line))
-        assertTrue(module.warnedUnmatched.isNotEmpty())
+        assertTrue(module.warned.isNotEmpty())
     }
 
     @Test
@@ -196,7 +196,7 @@ class PlacesDefaultsTest {
         assertSame<Any?>(EnumCheckboxes, levels.viewedAt(Place.Block))
         val names = RenderContext(SetSerializer(String.serializer()))
         assertSame<Any?>(SetCards, module.editRenderer(names))
-        assertTrue(module.editOptions(names).none { it == ListCards || it == HorizontalChips }, "a list editor would turn the set into a list")
+        assertTrue(module.editOptions(names).none { it == ListCards || it is HorizontalChips }, "a list editor would turn the set into a list")
     }
 
     @Test

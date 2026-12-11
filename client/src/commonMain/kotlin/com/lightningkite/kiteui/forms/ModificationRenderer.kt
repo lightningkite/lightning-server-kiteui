@@ -32,7 +32,8 @@ internal object ModificationFillIn : ViewRenderer<Modification<Any?>>, EditRende
     override val name = "Fill in the blank"
     override val intent = "Builds a change a part at a time: what to do, then the value to do it with."
     override fun width(context: RenderContext<Modification<Any?>>, module: FormModule): Dimension = 20.rem
-    override fun fits(context: RenderContext<Modification<Any?>>, module: FormModule): Boolean = context.serializer is ModificationSerializer<*>
+    // The serializer itself, which a match can't see, is what this reads the parts from.
+    override fun priority(context: RenderContext<Modification<Any?>>, module: FormModule): Float? = if (context.serializer is ModificationSerializer<*>) 1f else null
 
     private val wording: Map<String, String> = mapOf(
         Modification.Nothing.serializer().descriptor.serialName to "no change",

@@ -31,9 +31,9 @@ internal object RecordTitle : ViewRenderer<Any?> {
     override val name = "Title"
     override val intent = "Names the record by its title fields."
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 30.rem
-    // A type with an editor of its own, like a coordinate, is drawn by that renderer in a line too.
-    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean =
-        !context.serializer.fields.isNullOrEmpty() && !module.hasOwnEditor(context)
+    // A type with an editor of its own, like a coordinate, is drawn by that renderer in a line too; the module knows.
+    override fun priority(context: RenderContext<Any?>, module: FormModule): Float? =
+        if (!context.serializer.fields.isNullOrEmpty() && !module.hasOwnEditor(context)) 0.6f else null
 
     // At the record's own place, so an override of a title field at Title changes the heading and not a cell.
     private fun titleContext(context: RenderContext<Any?>, path: Optic<Any?, *>, location: FieldLocation<*>?): RenderContext<Any?> =
@@ -70,8 +70,9 @@ internal object RecordCard : ViewRenderer<Any?> {
     override val id = RendererId("record-card")
     override val name = "Card"
     override val intent = "Shows the record's title, status and main fields, and opens it."
-    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean =
-        module.typeInfo(context.serializer.descriptor.serialName) != null
+    // Only a stored record has a page to open; the module knows which are.
+    override fun priority(context: RenderContext<Any?>, module: FormModule): Float? =
+        if (module.typeInfo(context.serializer.descriptor.serialName) != null) 0.6f else null
 
     @Suppress("UNCHECKED_CAST")
     context(module: FormModule)
@@ -121,9 +122,9 @@ internal class Fields(override val developer: Boolean) : ViewRenderer<Any?>, Edi
     override val intent = "Shows and edits each field, in rows."
     override val drawsLabel = true
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 30.rem
-    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean =
-        !context.serializer.descriptor.isNullable && !context.serializer.fields.isNullOrEmpty() &&
-            module.hasOwnEditor(context) == developer
+    // On a type with an editor of its own, which the module knows, this is only for developers.
+    override fun priority(context: RenderContext<Any?>, module: FormModule): Float? =
+        if (!context.serializer.fields.isNullOrEmpty() && module.hasOwnEditor(context) == developer) 0.6f else null
 
     /**
      * The fields to show of [value], each located in the record being edited: the record that holds [value] when the

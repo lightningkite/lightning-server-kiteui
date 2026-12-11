@@ -33,6 +33,7 @@ internal object EntryCount : ViewRenderer<Any?> {
     override val id = RendererId("entry-count")
     override val name = "Count"
     override val intent = "Shows how many entries there are."
+    override fun priority(context: RenderContext<Any?>, module: FormModule): Float = 0.8f
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 10.rem
 
     context(module: FormModule)
@@ -48,7 +49,7 @@ internal object MapEntries : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val intent = "Shows each key beside its value, and adds and removes entries."
     override val drawsLabel = true
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 10.rem
-    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean = !context.serializer.descriptor.isNullable
+    override fun priority(context: RenderContext<Any?>, module: FormModule): Float = 0.8f
 
     @Suppress("UNCHECKED_CAST")
     private fun partContexts(context: RenderContext<Any?>): Pair<RenderContext<Any?>, RenderContext<Any?>> =

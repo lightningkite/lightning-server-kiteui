@@ -32,7 +32,9 @@ internal object SealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val name = "Options"
     override val intent = "Picks which kind it is from a list, then shows or edits that kind's fields."
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 20.rem
-    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean = context.serializer is AbstractPolymorphicSerializer<*>
+    // Told apart by the serializer's class, which a match can't see; below a sealed type's own renderer (1), such as a
+    // condition's or a modification's.
+    override fun priority(context: RenderContext<Any?>, module: FormModule): Float? = if (context.serializer is AbstractPolymorphicSerializer<*>) 0.9f else null
 
     private fun optionContext(context: RenderContext<Any?>, option: KSerializer<Any?>): RenderContext<Any?> =
         context.child(option, context.place, context.location, context.fieldAnnotations)

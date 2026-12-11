@@ -29,7 +29,9 @@ internal object MySealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val name = "Options"
     override val intent = "Picks which kind it is from a list, then shows or edits that kind's fields."
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 20.rem
-    override fun fits(context: RenderContext<Any?>, module: FormModule): Boolean = context.serializer is MySealedClassSerializerInterface<*>
+    // Told apart by the serializer's class, which a match can't see; below a sealed type's own renderer (1), such as a
+    // condition's or a modification's.
+    override fun priority(context: RenderContext<Any?>, module: FormModule): Float? = if (context.serializer is MySealedClassSerializerInterface<*>) 0.9f else null
 
     @Suppress("UNCHECKED_CAST")
     private fun options(context: RenderContext<Any?>) = (context.serializer as MySealedClassSerializerInterface<Any>).options
@@ -76,7 +78,7 @@ internal object MySealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
 }
 
 internal fun FormModule.registerMySealed() {
-    // Its descriptor is a CLASS, like a data class's; fits tells them apart.
+    // Its descriptor is a CLASS, like a data class's; the priority tells them apart.
     register(TypeMatch.kind(StructureKind.CLASS), Place.Line, MySealedOptions)
     register(TypeMatch.kind(StructureKind.CLASS), MySealedOptions)
 }
