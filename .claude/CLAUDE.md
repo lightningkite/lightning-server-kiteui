@@ -65,7 +65,10 @@ Three main modules:
 ### Form Generation System (Renderer Places)
 
 The core of the library is a pluggable **form rendering system** in `client/.../kiteui/forms/`, controlled by
-`FormModule` (the core types are in `Places.kt`; `defaults()` registers the built-ins).
+`FormModule` (`defaults()` registers the built-ins). `FormModule.kt` holds the module's state and public API,
+`FormModule.selection.kt` how a renderer is chosen (candidates, default, offered options, remembered choice, choice key),
+`permissions.kt` visibility, permissions and validation, `Places.kt` the places, ids, renderer interfaces and
+`TypeMatch`, and `RenderContext.kt` the context and `Enclosure`.
 
 - **Places** (`Place`): where a value is drawn. `Line` (a cell, a chip), `Block` (a value in full), `Title`, `Card`,
   `Detail` (a record as a page), `Section` (a collection inside a page), `Page` (a collection filling a page). A place
@@ -77,20 +80,23 @@ The core of the library is a pluggable **form rendering system** in `client/.../
   a `name` and one-sentence `intent` for the switcher, `alternative`/`developer` (offered, never the default),
   `drawsLabel`, `width` (arranges columns and rows, never picks) and `fits`. A view for `T` draws a `T?` too (the
   module draws "Not set", or "—" in a line); an editor for `T?` is registered for `T?` itself.
-- **Matches**, most specific first, which is also their priority: `field(Model.path)`, `annotated(Annotation::class,
-  match)`, `exactly(serializer)`, `shape(name) { descriptor -> … }`, `kind(StructureKind.LIST, …)`, `anything`. Among
+- **Matches** are built on `TypeMatch`'s companion, most specific first, which is also their priority:
+  `TypeMatch.field(Model.path)`, `TypeMatch.annotated(Annotation::class, match)`, `TypeMatch.exactly(serializer)`,
+  `TypeMatch.shape(name) { descriptor -> … }`, `TypeMatch.kind(StructureKind.LIST, …)`, `TypeMatch.anything`. Each
+  match class states its own `accepts` and `specificity`. An annotated match ranks as annotated whatever it wraps: the
+  reference renderer, `annotated(References, anything)`, relies on beating an id type's `exactly(Uuid)`. Among
   equals the later registration wins, so an app's beats the library's; `within = Enclosure(place, rendererId)` limits a
   registration to drawings inside that enclosure and outranks unscoped ones.
 - **Registering**: `register(match, place, viewRenderer)` and `register(match, editRenderer)`. A new type usually needs
   a view at `Line` (which every other place falls back to) and an editor. From `SpecialTypeRenderers.kt`:
   ```kotlin
-  register(exactly(Cents.serializer()), Place.Line, Dollars)   // Dollars: ViewRenderer<Cents>, EditRenderer<Cents>
-  register(exactly(Cents.serializer()), Dollars)
+  register(TypeMatch.exactly(Cents.serializer()), Place.Line, Dollars)   // Dollars: ViewRenderer<Cents>, EditRenderer<Cents>
+  register(TypeMatch.exactly(Cents.serializer()), Dollars)
   ```
 - **Overriding one place or one field**: register only there. The admin draws every record's page without its `_id`
   by registering at `Detail` alone (`credentials.kt`, `RecordPage` in `DetailAdminScreen.kt`):
-  `register(kind(StructureKind.CLASS), Place.Detail, RecordPage)`. One field of one model, from `PlacesSelectionTest`:
-  `register(field(PlacesTask.notes), Place.Line, TestView("field"))`.
+  `register(TypeMatch.kind(StructureKind.CLASS), Place.Detail, RecordPage)`. One field of one model, from `PlacesSelectionTest`:
+  `register(TypeMatch.field(PlacesTask.notes), Place.Line, TestView("field"))`.
 - **Drawing**: `module.view(context, value)()` and `module.form(context, validated)()` draw with the renderer chosen
   for `context.place`; `RenderContext` carries the serializer, the field's annotations, `location` (the record and path
   being edited), `place`, `enclosing`, `route`, and the `label` a `drawsLabel` renderer draws itself. The module appends
@@ -197,7 +203,7 @@ Related files: `admin/src/commonMain/kotlin/com/lightningkite/lightningserver/ad
 
 ## Key Files
 
-- `client/src/commonMain/kotlin/com/lightningkite/kiteui/forms/FormModule.kt` - Form registry
+- `client/src/commonMain/kotlin/com/lightningkite/kiteui/forms/FormModule.kt` - Form registry (selection in `FormModule.selection.kt`)
 - `client/src/commonMain/kotlin/com/lightningkite/lightningserver/db/ModelCache.kt` - Caching system
 - `client/src/commonMain/kotlin/com/lightningkite/lightningserver/db/CoverageIndex.kt` - What the cache knows
 - `client/src/commonMain/kotlin/com/lightningkite/kiteui/auth/` - Auth components

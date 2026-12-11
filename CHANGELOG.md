@@ -11,8 +11,9 @@ Removed, with what replaces each:
 - `Renderer` with `view`/`form`/`cellView`/`cellForm`/`labeledForm`/`labeledView`/`columnWidth`/`priority` →
   `ViewRenderer<T>` (`view` at one `Place`, `empty`, `exportTexts`) and `EditRenderer<T>` (`edit`), both `Renderer<T>`
   (`id`, `name`, `intent`, `alternative`, `developer`, `drawsLabel`, `width`, `fits`).
-- `Selector` and `priority` → `TypeMatch` builders, most specific first: `field`, `annotated`, `exactly`, `shape`,
-  `kind`, `anything`; among equals the later registration wins.
+- `Selector` and `priority` → `TypeMatch` (a sealed class) built on its companion, most specific first:
+  `TypeMatch.field`, `TypeMatch.annotated`, `TypeMatch.exactly`, `TypeMatch.shape`, `TypeMatch.kind`,
+  `TypeMatch.anything`; among equals the later registration wins.
 - `register(selector, renderer)` → `register(match, place, viewRenderer, within?)` and `register(match, editRenderer, within?)`.
 - `FormModule.select`, `selectAll`, `selectionKey`, `rendererSelections`, `enableRendererSwitching` → `options`,
   `editOptions`, `remembered` (choices by `ChoiceKey`, persisted by the app) and `offerDeveloperRenderers`.
@@ -25,7 +26,8 @@ Removed, with what replaces each:
 - `ColumnInfo(path, module)`, `ColumnInfo(path, renderer)`, `renderer()` and `columnWidth()` →
   `ColumnInfo(path, rendererSelected: RendererId?)`; a saved view's old renderer name is ignored.
 - The nullable view renderers → `ViewRenderer.empty`; a view for `T` draws a `T?`.
-- `DataClassRenderer`/`TableRenderer` as special cases → registrations for `kind(CLASS)` and `kind(LIST)`.
+- `DataClassRenderer`/`TableRenderer` as special cases → registrations for `TypeMatch.kind(CLASS)` and
+  `TypeMatch.kind(LIST)`.
 
 Added: `Place`, `RendererId`, `ChoiceKey` (both serializable), `Enclosure`, `RenderContext.place`/`enclosing`/`route`/
 `label`/`description`, `FormModule.chosen(context)` and `rendererMenu(context, options)`: a small menu naming the current
