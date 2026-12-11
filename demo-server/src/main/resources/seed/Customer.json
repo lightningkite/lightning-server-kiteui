@@ -1,0 +1,131 @@
+[
+  {
+    "_id": "acfca69d-75a5-4514-a41c-93aa72f98a28",
+    "firstName": "Margaret",
+    "lastName": "Hendricks",
+    "companyName": null,
+    "email": "mhendricks@example.com",
+    "phone": "+19785550131",
+    "mobilePhone": "+19785550188",
+    "preferredContact": "Text",
+    "billingAddress": {
+      "line1": "14 Juniper Point Rd",
+      "line2": "",
+      "city": "Salem",
+      "state": "MA",
+      "postalCode": "01970"
+    },
+    "serviceAddress": null,
+    "accessNotes": "Side gate code 4471. Two friendly labs; keep the back gate latched.",
+    "source": "Referral",
+    "referredBy": "5d9d175e-af57-4213-ae0c-54516e4c697d",
+    "accountManager": "e40739d7-bcc3-4684-ac20-640bb68f4f68",
+    "taxExempt": false,
+    "taxExemptCertificate": null,
+    "marketingOptIn": false,
+    "tags": [
+      "lawn",
+      "repeat"
+    ],
+    "createdAt": "2024-03-11T14:20:00Z"
+  },
+  {
+    "_id": "5d9d175e-af57-4213-ae0c-54516e4c697d",
+    "firstName": "David",
+    "lastName": "Okafor",
+    "companyName": null,
+    "email": "david.okafor@example.com",
+    "phone": "+19785550144",
+    "mobilePhone": null,
+    "preferredContact": "Email",
+    "billingAddress": {
+      "line1": "3 Ocean Ave",
+      "line2": "",
+      "city": "Marblehead",
+      "state": "MA",
+      "postalCode": "01945"
+    },
+    "serviceAddress": null,
+    "accessNotes": "",
+    "source": "Google",
+    "referredBy": null,
+    "accountManager": null,
+    "taxExempt": false,
+    "taxExemptCertificate": null,
+    "marketingOptIn": false,
+    "tags": [],
+    "createdAt": "2023-08-02T13:00:00Z"
+  },
+  {
+    "_id": "6a975bcb-a631-4d1e-ab78-2f60f9d7a9a8",
+    "firstName": "Linda",
+    "lastName": "Ciccone",
+    "companyName": "Ciccone Family Dental",
+    "email": "office@ciccone-dental.example",
+    "phone": "+19785550190",
+    "mobilePhone": "+16175550112",
+    "preferredContact": "Phone",
+    "billingAddress": {
+      "line1": "200 Cabot St",
+      "line2": "Suite 4",
+      "city": "Beverly",
+      "state": "MA",
+      "postalCode": "01915"
+    },
+    "serviceAddress": {
+      "line1": "200 Cabot St",
+      "line2": "Rear lot and dumpster pad",
+      "city": "Beverly",
+      "state": "MA",
+      "postalCode": "01915"
+    },
+    "accessNotes": "Commercial. Plow before 7am on weekdays; patients arrive 7:30. Invoice to the office manager, not Dr. Ciccone.",
+    "source": "Nextdoor",
+    "referredBy": null,
+    "accountManager": "f4fd183d-42aa-4426-a462-6a438b97e6fa",
+    "taxExempt": false,
+    "taxExemptCertificate": null,
+    "marketingOptIn": false,
+    "tags": [
+      "commercial",
+      "snow",
+      "net-30"
+    ],
+    "createdAt": "2022-11-15T16:45:00Z"
+  },
+  {
+    "_id": "4b249e99-b350-4100-a3e3-1b4100898883",
+    "firstName": "Robert",
+    "lastName": "Kowalski",
+    "companyName": null,
+    "email": null,
+    "phone": "+19785550107",
+    "mobilePhone": null,
+    "preferredContact": "Mail",
+    "billingAddress": {
+      "line1": "PO Box 88",
+      "line2": "",
+      "city": "Rockport",
+      "state": "MA",
+      "postalCode": "01966"
+    },
+    "serviceAddress": {
+      "line1": "41 Old Garden Path",
+      "line2": "",
+      "city": "Rockport",
+      "state": "MA",
+      "postalCode": "01966"
+    },
+    "accessNotes": "No email. Call the landline between 9 and 5; he does not answer unknown numbers, leave a message and he calls back.",
+    "source": "YardSign",
+    "referredBy": null,
+    "accountManager": null,
+    "taxExempt": false,
+    "taxExemptCertificate": null,
+    "marketingOptIn": false,
+    "tags": [
+      "seasonal"
+    ],
+    "createdAt": "2025-05-20T12:10:00Z"
+  }
+]

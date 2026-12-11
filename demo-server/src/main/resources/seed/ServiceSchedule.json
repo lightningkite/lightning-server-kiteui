@@ -1,0 +1,139 @@
+[
+  {
+    "_id": "67f785ea-e820-4cd8-a0a5-9f6e5900d398",
+    "name": "Weekly mow — Hendricks",
+    "customer": "acfca69d-75a5-4514-a41c-93aa72f98a28",
+    "customerName": "Margaret Hendricks",
+    "service": "LawnMowing",
+    "season": {
+      "start": "2027-04-05",
+      "endInclusive": "2027-10-29"
+    },
+    "frequency": "Weekly",
+    "days": [
+      "TUESDAY",
+      "FRIDAY"
+    ],
+    "arriveAfter": "08:00",
+    "arriveBefore": "11:30",
+    "expectedMinutes": 45,
+    "crewLead": "e40739d7-bcc3-4684-ac20-640bb68f4f68",
+    "crew": [
+      "e40739d7-bcc3-4684-ac20-640bb68f4f68",
+      "f9f3021e-a875-4503-a769-12aaeaa9aa36"
+    ],
+    "pricePerVisit": 5500,
+    "billing": "Monthly",
+    "skipDates": [
+      "2027-05-28",
+      "2027-07-02",
+      "2027-07-06",
+      "2027-09-03"
+    ],
+    "pausedUntil": null,
+    "timeZone": "America/New_York",
+    "visitInstructions": "Front and back lawns, string-trim the fence line and around the beds, blow the driveway and the patio.\nSide gate code 4471; two dogs, friendly, keep the gate latched.\nBag clippings from the front only; mulch the back.\nDo NOT mow the wildflower strip along the back fence (marked with stakes) until after Labor Day.",
+    "active": true,
+    "createdAt": "2026-12-01T15:00:00Z"
+  },
+  {
+    "_id": "0bc4a3e8-864a-4716-af27-9a8082119336",
+    "name": "Snow — Ciccone Dental lot",
+    "customer": "6a975bcb-a631-4d1e-ab78-2f60f9d7a9a8",
+    "customerName": "Ciccone Family Dental",
+    "service": "SnowRemoval",
+    "season": {
+      "start": "2026-11-15",
+      "endInclusive": "2027-03-31"
+    },
+    "frequency": "Weekly",
+    "days": [
+      "MONDAY",
+      "TUESDAY",
+      "WEDNESDAY",
+      "THURSDAY",
+      "FRIDAY"
+    ],
+    "arriveAfter": "04:30",
+    "arriveBefore": "07:00",
+    "expectedMinutes": 60,
+    "crewLead": "f9f3021e-a875-4503-a769-12aaeaa9aa36",
+    "crew": [
+      "f9f3021e-a875-4503-a769-12aaeaa9aa36",
+      "1259fe54-70a3-4047-a5d5-9887162c1ed4"
+    ],
+    "pricePerVisit": 22000,
+    "billing": "PrepaidSeason",
+    "skipDates": [
+      "2026-12-25",
+      "2027-01-01"
+    ],
+    "pausedUntil": null,
+    "timeZone": "America/New_York",
+    "visitInstructions": "Plow and salt rear lot and dumpster pad before 7:00. Storms over 2 in only.",
+    "active": true,
+    "createdAt": "2026-10-31T13:00:00Z"
+  },
+  {
+    "_id": "86dd7814-b87b-4024-ad05-27cd22f3bd1c",
+    "name": "Biweekly clean — Okafor",
+    "customer": "5d9d175e-af57-4213-ae0c-54516e4c697d",
+    "customerName": "David Okafor",
+    "service": "HouseCleaning",
+    "season": {
+      "start": "2026-01-05",
+      "endInclusive": "2026-12-31"
+    },
+    "frequency": "EveryTwoWeeks",
+    "days": [
+      "WEDNESDAY"
+    ],
+    "arriveAfter": "09:00",
+    "arriveBefore": "10:00",
+    "expectedMinutes": 180,
+    "crewLead": "811b0e19-3f08-45a5-a9a5-813853ee45d2",
+    "crew": [
+      "811b0e19-3f08-45a5-a9a5-813853ee45d2"
+    ],
+    "pricePerVisit": 16000,
+    "billing": "PerVisit",
+    "skipDates": [
+      "2026-11-25"
+    ],
+    "pausedUntil": "2026-12-16",
+    "timeZone": "America/New_York",
+    "visitInstructions": "Key under the blue planter.",
+    "active": true,
+    "createdAt": "2025-12-20T14:00:00Z"
+  },
+  {
+    "_id": "9f1d5693-318f-45c4-a7f8-2edbab15aaa6",
+    "name": "windows",
+    "customer": "4b249e99-b350-4100-a3e3-1b4100898883",
+    "customerName": "Robert Kowalski",
+    "service": "WindowCleaning",
+    "season": {
+      "start": "2026-05-01",
+      "endInclusive": "2026-10-31"
+    },
+    "frequency": "EveryFourWeeks",
+    "days": [
+      "THURSDAY"
+    ],
+    "arriveAfter": "09:00",
+    "arriveBefore": "17:00",
+    "expectedMinutes": 90,
+    "crewLead": "1a8bda5e-c931-428b-af07-38d57273761b",
+    "crew": [
+      "1a8bda5e-c931-428b-af07-38d57273761b"
+    ],
+    "pricePerVisit": 12000,
+    "billing": "PerVisit",
+    "skipDates": [],
+    "pausedUntil": null,
+    "timeZone": "America/New_York",
+    "visitInstructions": "Outside only.",
+    "active": false,
+    "createdAt": "2026-04-20T14:00:00Z"
+  }
+]

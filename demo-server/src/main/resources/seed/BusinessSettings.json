@@ -1,0 +1,227 @@
+[
+  {
+    "_id": "b825e8ca-f77c-4738-ad6b-7f8b01ef8dae",
+    "businessName": "Harbor Home Services",
+    "legalName": "Harbor Home Services LLC",
+    "phone": "+19785550100",
+    "email": "office@harborhome.example",
+    "address": {
+      "line1": "48 Rantoul St",
+      "line2": "Unit 3",
+      "city": "Beverly",
+      "state": "MA",
+      "postalCode": "01915"
+    },
+    "logo": null,
+    "brandColor": "#1F5F7A",
+    "timeZone": "America/New_York",
+    "weekStartsOn": "SUNDAY",
+    "dateFormat": "MonthDayYear",
+    "distanceUnit": "Miles",
+    "businessHours": [
+      {
+        "day": "MONDAY",
+        "opens": "07:00",
+        "closes": "17:30"
+      },
+      {
+        "day": "TUESDAY",
+        "opens": "07:00",
+        "closes": "17:30"
+      },
+      {
+        "day": "WEDNESDAY",
+        "opens": "07:00",
+        "closes": "17:30"
+      },
+      {
+        "day": "THURSDAY",
+        "opens": "07:00",
+        "closes": "17:30"
+      },
+      {
+        "day": "FRIDAY",
+        "opens": "07:00",
+        "closes": "17:30"
+      },
+      {
+        "day": "SATURDAY",
+        "opens": "08:00",
+        "closes": "12:00"
+      }
+    ],
+    "invoicePrefix": "INV-",
+    "nextInvoiceNumber": 1054,
+    "defaultTerms": "Net30",
+    "defaultTaxRate": 0.0625,
+    "lateFeeRate": 0.015,
+    "lateFeeGraceDays": 15,
+    "sendInvoiceReminders": true,
+    "reminderDaysBeforeDue": 3,
+    "acceptCards": true,
+    "acceptAch": true,
+    "acceptChecks": true,
+    "passCardFeesToCustomer": true,
+    "invoiceFooter": "Thank you for your business! Payment is due by the date shown above. Pay online at harborhome.example/pay, by check to Harbor Home Services LLC, 48 Rantoul St Unit 3, Beverly MA 01915, or by ACH (details on request). A late fee of 1.5% per month applies to balances more than 15 days past due. Questions about this invoice? Call the office at (978) 555-0100, Monday to Friday 7–5:30.",
+    "requireSignatureOnCompletion": true,
+    "requirePhotosOnCompletion": true,
+    "autoAssignNewWorkOrders": false,
+    "defaultPriority": "Normal",
+    "notifyOnNewWorkOrder": [
+      "Email",
+      "Sms"
+    ],
+    "newWorkOrderEmail": "dispatch@harborhome.example",
+    "textCustomersOnTheWay": true,
+    "quietHoursStart": "20:00",
+    "quietHoursEnd": "07:30",
+    "updatedAt": "2026-11-03T15:22:00Z",
+    "updatedBy": "a799056a-290c-43e6-ab9e-b45e8ffcb60f"
+  },
+  {
+    "_id": "ff6e2112-5a8c-419e-a70e-8140d4c0f850",
+    "businessName": "Cedar Hill Lawn & Snow",
+    "legalName": "Cedar Hill Grounds, Inc.",
+    "phone": "+15085550190",
+    "email": null,
+    "address": {
+      "line1": "12 Depot Rd",
+      "line2": "",
+      "city": "Hudson",
+      "state": "MA",
+      "postalCode": "01749"
+    },
+    "logo": null,
+    "brandColor": "#2E7D32",
+    "timeZone": "America/New_York",
+    "weekStartsOn": "SUNDAY",
+    "dateFormat": "MonthDayYear",
+    "distanceUnit": "Miles",
+    "businessHours": [
+      {
+        "day": "MONDAY",
+        "opens": "08:00",
+        "closes": "17:00"
+      },
+      {
+        "day": "TUESDAY",
+        "opens": "08:00",
+        "closes": "17:00"
+      },
+      {
+        "day": "WEDNESDAY",
+        "opens": "08:00",
+        "closes": "17:00"
+      },
+      {
+        "day": "THURSDAY",
+        "opens": "08:00",
+        "closes": "17:00"
+      },
+      {
+        "day": "FRIDAY",
+        "opens": "08:00",
+        "closes": "17:00"
+      }
+    ],
+    "invoicePrefix": "INV-",
+    "nextInvoiceNumber": 1001,
+    "defaultTerms": "Net15",
+    "defaultTaxRate": 0.0625,
+    "lateFeeRate": 0,
+    "lateFeeGraceDays": 10,
+    "sendInvoiceReminders": true,
+    "reminderDaysBeforeDue": 3,
+    "acceptCards": true,
+    "acceptAch": false,
+    "acceptChecks": true,
+    "passCardFeesToCustomer": false,
+    "invoiceFooter": "",
+    "requireSignatureOnCompletion": true,
+    "requirePhotosOnCompletion": false,
+    "autoAssignNewWorkOrders": true,
+    "defaultPriority": "Normal",
+    "notifyOnNewWorkOrder": [
+      "Email"
+    ],
+    "newWorkOrderEmail": null,
+    "textCustomersOnTheWay": true,
+    "quietHoursStart": "21:00",
+    "quietHoursEnd": "07:00",
+    "updatedAt": "2026-04-01T12:00:00Z",
+    "updatedBy": null
+  },
+  {
+    "_id": "3d9d7b83-3950-400d-a7ab-3cfb41f84529",
+    "businessName": "Sparkle Window Co",
+    "legalName": "",
+    "phone": null,
+    "email": "hello@sparkle.example",
+    "address": {
+      "line1": "",
+      "line2": "",
+      "city": "",
+      "state": "MA",
+      "postalCode": ""
+    },
+    "logo": null,
+    "brandColor": "#3366ff",
+    "timeZone": "America/New_York",
+    "weekStartsOn": "SUNDAY",
+    "dateFormat": "MonthDayYear",
+    "distanceUnit": "Miles",
+    "businessHours": [
+      {
+        "day": "MONDAY",
+        "opens": "08:00",
+        "closes": "17:00"
+      },
+      {
+        "day": "TUESDAY",
+        "opens": "08:00",
+        "closes": "17:00"
+      },
+      {
+        "day": "WEDNESDAY",
+        "opens": "08:00",
+        "closes": "17:00"
+      },
+      {
+        "day": "THURSDAY",
+        "opens": "08:00",
+        "closes": "17:00"
+      },
+      {
+        "day": "FRIDAY",
+        "opens": "08:00",
+        "closes": "17:00"
+      }
+    ],
+    "invoicePrefix": "INV-",
+    "nextInvoiceNumber": 1001,
+    "defaultTerms": "Net30",
+    "defaultTaxRate": 0.0625,
+    "lateFeeRate": 0,
+    "lateFeeGraceDays": 10,
+    "sendInvoiceReminders": false,
+    "reminderDaysBeforeDue": 3,
+    "acceptCards": false,
+    "acceptAch": false,
+    "acceptChecks": true,
+    "passCardFeesToCustomer": false,
+    "invoiceFooter": "",
+    "requireSignatureOnCompletion": true,
+    "requirePhotosOnCompletion": false,
+    "autoAssignNewWorkOrders": false,
+    "defaultPriority": "Normal",
+    "notifyOnNewWorkOrder": [
+      "Email"
+    ],
+    "newWorkOrderEmail": null,
+    "textCustomersOnTheWay": true,
+    "quietHoursStart": "21:00",
+    "quietHoursEnd": "07:00",
+    "updatedAt": "2026-12-08T14:59:00Z",
+    "updatedBy": null
+  }
+]

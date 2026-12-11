@@ -37,6 +37,7 @@ kotlin {
                 api(ls.sessions.shared)
                 api(ls.files.shared)
                 api(ls.media.shared)
+                api(sa.currency)
             }
             kotlin {
                 srcDir(file("build/generated/ksp/common/commonMain/kotlin"))

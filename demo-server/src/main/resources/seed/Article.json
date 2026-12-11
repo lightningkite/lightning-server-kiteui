@@ -1,0 +1,92 @@
+[
+  {
+    "_id": "2fee6f7a-b4bf-433a-a5da-1c44b91085ea",
+    "title": "When to aerate your lawn (and when not to)",
+    "slug": "when-to-aerate-your-lawn",
+    "summary": "Core aeration is the best thing you can do for a tired lawn, but timing matters. Here is when to do it on the North Shore, how to tell if your lawn needs it, and what to do after.",
+    "body": "Core aeration is the single best thing you can do for a tired lawn, and the timing matters more than most people think.\n\n## When to aerate\n\nIn New England, aerate cool-season grass (bluegrass, fescue, rye) in **late August through September**, when the soil is still warm and the grass is growing hard. A second, lighter pass in **April** helps compacted lawns.\n\nAvoid aerating:\n\n- in the heat of July, when the grass is stressed;\n- right after a heavy rain (the machine smears the holes shut);\n- within a month of a crabgrass pre-emergent.\n\n## How to tell if your lawn needs it\n\nPush a screwdriver into the lawn. If it stops after an inch or two, the soil is compacted. Puddles that linger, thin grass along paths, and thatch thicker than half an inch are other signs.\n\n## After aerating\n\nLeave the cores on the lawn; they break down in a week or two. This is the best time to overseed: the seed falls into the holes and germinates in good contact with the soil. Water lightly every day for two weeks.\n\nQuestions? Call us at (978) 555-0100 and ask for Priya.",
+    "status": "InReview",
+    "section": "LawnCare",
+    "tags": [
+      "lawn",
+      "aeration",
+      "fall",
+      "overseeding"
+    ],
+    "coverImage": null,
+    "coverAlt": "A lawn after core aeration, with plugs of soil scattered across the grass",
+    "gallery": [],
+    "attachments": [],
+    "author": "716908da-7cfb-4e62-a103-c46d710faa9c",
+    "authorName": "Priya Raman",
+    "publishAt": "2027-08-20T12:00:00Z",
+    "seo": {
+      "metaTitle": "When to aerate your lawn in Massachusetts",
+      "metaDescription": "Late August to September is the best time to core-aerate cool-season lawns on the North Shore. Signs your lawn needs it and how to overseed after.",
+      "noIndex": false
+    },
+    "featured": false,
+    "allowComments": true,
+    "relatedArticles": [
+      "a338e7f9-0cd8-4c0f-afda-1b394fcd56ed"
+    ],
+    "publishedAt": null,
+    "createdAt": "2026-11-30T15:00:00Z",
+    "updatedAt": "2026-12-08T14:10:00Z"
+  },
+  {
+    "_id": "a338e7f9-0cd8-4c0f-afda-1b394fcd56ed",
+    "title": "Overseeding 101",
+    "slug": "overseeding-101",
+    "summary": "Thicken a thin lawn without starting over.",
+    "body": "Short version: seed after aerating, water daily for two weeks.",
+    "status": "Published",
+    "section": "LawnCare",
+    "tags": [
+      "lawn",
+      "overseeding"
+    ],
+    "coverImage": null,
+    "coverAlt": "Young grass coming up",
+    "gallery": [],
+    "attachments": [],
+    "author": "716908da-7cfb-4e62-a103-c46d710faa9c",
+    "authorName": "Priya Raman",
+    "publishAt": null,
+    "seo": null,
+    "featured": true,
+    "allowComments": true,
+    "relatedArticles": [],
+    "publishedAt": "2026-09-02T12:00:00Z",
+    "createdAt": "2026-08-20T14:00:00Z",
+    "updatedAt": "2026-09-02T12:00:00Z"
+  },
+  {
+    "_id": "1b8ecefa-3efc-4a6a-add0-f54ee54d1f61",
+    "title": "Ice dams: what to do before you call a roofer",
+    "slug": "ice-dams-what-to-do",
+    "summary": "Ice dams form when heat escapes into the roof. Here is how to stop the leak now and prevent it next winter.",
+    "body": "Ice dams form when...",
+    "status": "Scheduled",
+    "section": "Seasonal",
+    "tags": [
+      "winter",
+      "roof",
+      "gutters"
+    ],
+    "coverImage": null,
+    "coverAlt": "",
+    "gallery": [],
+    "attachments": [],
+    "author": "76a147dd-9200-4d70-a058-a92b716aa457",
+    "authorName": "Marcus Bell",
+    "publishAt": "2026-12-15T13:00:00Z",
+    "seo": null,
+    "featured": false,
+    "allowComments": true,
+    "relatedArticles": [],
+    "publishedAt": null,
+    "createdAt": "2026-12-01T15:00:00Z",
+    "updatedAt": "2026-12-04T15:00:00Z"
+  }
+]
