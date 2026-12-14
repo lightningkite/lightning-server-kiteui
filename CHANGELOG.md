@@ -10,13 +10,16 @@ Removed, with what replaces each:
 
 - `Renderer` with `view`/`form`/`cellView`/`cellForm`/`labeledForm`/`labeledView`/`columnWidth`/`priority` →
   `ViewRenderer<T>` (`view` at one `Place`, `empty`, `exportTexts`) and `EditRenderer<T>` (`edit`), both `Renderer<T>`
-  (`id`, `name`, `intent`, `alternative`, `developer`, `drawsLabel`, `width`, `priority`).
-- `Selector` → `TypeMatch` (a sealed class) built on its companion: `TypeMatch.field`, `TypeMatch.annotated`,
-  `TypeMatch.exactly`, `TypeMatch.shape`, `TypeMatch.kind`, `TypeMatch.anything`. Among the renderers whose match
-  accepts a value, `Renderer.priority(context, module): Float?` (default `1f`, null where it doesn't apply) picks the
-  default; the library's renderers use 0 to 2, so an app replaces one with a priority above 2. A tie between two
-  renderers at the top draws the first registered and warns once; registration order decides nothing else.
-  `FormModule.explain(context)` lists every renderer considered for a context and what became of it.
+  (`id`, `name`, `intent`, `developer`, `drawsLabel`, `width`). A renderer no longer says when it applies or how
+  strongly; its registration does. `alternative` is gone: register such a renderer at a low priority (under 0.5).
+- `Selector` and `Renderer.priority` → `RendererMatch<T>`, one data class whose conditions (`specificField`,
+  `requireAnnotations`, `requireAnnotationNames`, `requireKinds`, `requireSerialName`, `requireNullable`,
+  `requireOther`) must all hold, with the registration's `priority: Double` (default 1.0);
+  `RendererMatch.type(serializer)` matches one type by serial name and, when editing, its nullability. The highest
+  priority among the registrations that apply is the default; the library's use 0 to 2, so an app replaces one with
+  a priority above 2. A tie between two renderers at the top draws the first registered and warns once;
+  registration order decides nothing else. `FormModule.explain(context)` lists every registration considered for a
+  context, with its priority and conditions, and what became of it.
 - `register(selector, renderer)` → `register(match, place, viewRenderer, within?)` and `register(match, editRenderer, within?)`.
 - `FormModule.select`, `selectAll`, `selectionKey`, `rendererSelections`, `enableRendererSwitching` → `options`,
   `editOptions`, `remembered` (choices by `ChoiceKey`, persisted by the app) and `offerDeveloperRenderers`.
@@ -29,8 +32,8 @@ Removed, with what replaces each:
 - `ColumnInfo(path, module)`, `ColumnInfo(path, renderer)`, `renderer()` and `columnWidth()` →
   `ColumnInfo(path, rendererSelected: RendererId?)`; a saved view's old renderer name is ignored.
 - The nullable view renderers → `ViewRenderer.empty`; a view for `T` draws a `T?`.
-- `DataClassRenderer`/`TableRenderer` as special cases → registrations for `TypeMatch.kind(CLASS)` and
-  `TypeMatch.kind(LIST)`.
+- `DataClassRenderer`/`TableRenderer` as special cases → registrations for `RendererMatch(requireKinds = setOf(CLASS))`
+  and `RendererMatch(requireKinds = setOf(LIST))`.
 
 Added: `Place`, `RendererId`, `ChoiceKey` (both serializable), `Enclosure`, `RenderContext.place`/`enclosing`/`route`/
 `label`/`description`, `FormModule.chosen(context)` and `rendererMenu(context, options)`: a small menu naming the current
