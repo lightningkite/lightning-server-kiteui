@@ -13,7 +13,7 @@ class RequiredMarksRenderingTest {
         val order = Signal(RequiredTestOrder(Uuid.random(), "", urgent = false, tags = listOf(), number = 1)).validated()
         val module = FormModule().apply { defaults() }
         uiTest(content = {
-            with(module) { fields(order, listOf(RequiredTestOrder.summary, RequiredTestOrder.note, RequiredTestOrder.code, RequiredTestOrder.urgent)) }
+            with(module) { fieldsForm(order, RequiredTestOrder.summary, RequiredTestOrder.note, RequiredTestOrder.code, RequiredTestOrder.urgent) }
         }) {
             waitForText("Summary *")
             val snapshot = snapshot()

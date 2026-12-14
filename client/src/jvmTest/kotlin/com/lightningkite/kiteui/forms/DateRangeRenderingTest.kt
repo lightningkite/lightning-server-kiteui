@@ -24,7 +24,7 @@ class DateRangeRenderingTest {
     @Test
     fun aValidEndIsWritten() {
         val saved = Signal(StatusTestRecord(employed = OngoingLocalDateRange(dec4, dec4)))
-        uiTest(content = { with(module) { field(saved.validated(), StatusTestRecord.employed) } }) {
+        uiTest(content = { with(module) { fieldForm(saved.validated(), StatusTestRecord.employed) } }) {
             val end = findAll("2026-12-04").filter { "setValue" in it.actions }.last()
             setValue(end.path, "2027-01-10")
             waitFor(description = "the end to be written") { saved.value.employed == OngoingLocalDateRange(dec4, jan10) }
@@ -39,7 +39,7 @@ class DateRangeRenderingTest {
         uiTest(content = {
             col {
                 submitAttempted = context.submitAttempted
-                with(module) { field(record, StatusTestRecord.employed) }
+                with(module) { fieldForm(record, StatusTestRecord.employed) }
             }
         }) {
             setValue(findWithAction("2027-01-10", "setValue")!!.path, "2026-11-01")
@@ -55,7 +55,7 @@ class DateRangeRenderingTest {
     @Test
     fun noEndDateClearsAndRestoresTheEnd() {
         val saved = Signal(StatusTestRecord(employed = OngoingLocalDateRange(dec4, jan10)))
-        uiTest(content = { with(module) { field(saved.validated(), StatusTestRecord.employed) } }) {
+        uiTest(content = { with(module) { fieldForm(saved.validated(), StatusTestRecord.employed) } }) {
             val checkbox = suspend { snapshot().lines().first { "toggle" in it }.trim().substringBefore(":") }
             toggle(checkbox())
             waitFor(description = "the end to be cleared") { saved.value.employed == OngoingLocalDateRange(dec4, null) }
@@ -72,8 +72,8 @@ class DateRangeRenderingTest {
         uiTest(content = {
             col {
                 with(module) {
-                    field(saved, StatusTestRecord.employed)
-                    field(saved, StatusTestRecord.season)
+                    fieldView(saved, StatusTestRecord.employed)
+                    fieldView(saved, StatusTestRecord.season)
                 }
             }
         }) {

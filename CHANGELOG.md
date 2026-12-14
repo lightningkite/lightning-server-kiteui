@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Forms: renames from the release review (breaking)
+
+- `field`/`fields` → `fieldForm` and `fieldsForm` (a `MutableValidated`, editing) and `fieldView` and `fieldsView` (a `Reactive`, read-only). The `fields` ones take `vararg paths` instead of a `List`; pass a list with `*paths.toTypedArray()`. `fieldsView` takes `enclosing` by name after the paths.
+- `notSavedSummary` is gone from the library; it is presentation, and now lives in the admin. The library exposes `ElementContext.elementShowing(issue)`, the field currently showing an issue, for bringing it into view.
+
 ### Forms: renderer places (breaking)
 
 A renderer now says where it draws. See "Form Generation System" in `.claude/CLAUDE.md`.
@@ -24,7 +29,7 @@ Removed, with what replaces each:
 - `FormModule.select`, `selectAll`, `selectionKey`, `rendererSelections`, `enableRendererSwitching` → `options`,
   `editOptions`, `remembered` (choices by `ChoiceKey`, persisted by the app) and `offerDeveloperRenderers`.
 - `labeledFormWithSwitcher`/`labeledViewWithSwitcher`, `subrendererSelector` and the `labeledForm`/`labeledView`/
-  `cellForm`/`cellView` helpers → `field`/`fields` and the new `rendererMenu(context, options)`.
+  `cellForm`/`cellView` helpers → `fieldForm`/`fieldView`, `fieldsForm`/`fieldsView` and the new `rendererMenu(context, options)`.
 - Cell views → views registered at `Place.Line`; in-cell editing is gone.
 - `extraWidth`/`columnWidth` → `Renderer.width(context, module)`.
 - `Renderer.exportTexts` → `ViewRenderer.exportTexts`, taken from the renderer chosen at `Line`;
@@ -47,7 +52,7 @@ Admin: "Show View Type Switcher" is now "Developer Views" (`AdminSettings.develo
 
 ### Forms
 
-- **Added `field(on, path, label)` and `fields(on, paths)`**, context functions on `FormModule` for arranging a form by hand: `with(module) { field(racer, Racer.name); fields(racer, defaultFields(Racer.serializer()) - setOf(Racer.name)) }`. Passing a `MutableValidated<T>` renders editors, a `Reactive<T>` views; a field that annotations hide renders nothing. Paths may be nested (`Racer.address.notNull.city`).
+- **Added `fieldForm`/`fieldView(on, path, label)` and `fieldsForm`/`fieldsView(on, vararg paths)`**, context functions on `FormModule` for arranging a form by hand: `with(module) { fieldForm(racer, Racer.name); fieldsForm(racer, *(defaultFields(Racer.serializer()) - setOf(Racer.name)).toTypedArray()) }`. Passing a `MutableValidated<T>` renders editors, a `Reactive<T>` views; a field that annotations hide renders nothing. Paths may be nested (`Racer.address.notNull.city`).
 - **Added `FormModule.defaultFields(serializer)`** (the fields annotations don't hide) and **`FormModule.fieldOrder`** (`FieldOrder.Importance`, the default, or `FieldOrder.Declared`).
 - **Added `FormModule.visibility(record, path)`**, a `Reactive<FieldVisibility>` for one field of a record: the most restrictive of `visibilitySettings` over every field the path passes through.
 - **Removed `FormModule.effectiveVisibility(context)` and `Field.fieldVisibility(module)`** (breaking); use `FormModule.visibility(record, path)`. **Removed the unused `Field.visibility(module)`** (breaking).

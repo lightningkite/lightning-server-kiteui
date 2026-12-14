@@ -89,7 +89,7 @@ class AppRendererTest {
             assertTextVisible("—", "page")
             assertTextVisible("Striders", "page")
         }
-        uiTest(content = { with(module) { field(blank, FieldsTestRacer.name) } }) {
+        uiTest(content = { with(module) { fieldView(blank, FieldsTestRacer.name) } }) {
             waitForText("Not set")
             assertTrue("\"Name\"" in snapshot(), snapshot())
         }

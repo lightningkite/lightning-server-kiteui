@@ -5,7 +5,6 @@ import com.lightningkite.kiteui.QueryParameter
 import com.lightningkite.kiteui.Routable
 import com.lightningkite.kiteui.forms.displayName
 import com.lightningkite.kiteui.forms.RenderContext
-import com.lightningkite.kiteui.forms.notSavedSummary
 import com.lightningkite.kiteui.models.Align
 import com.lightningkite.kiteui.views.card
 import com.lightningkite.kiteui.views.l2.toast

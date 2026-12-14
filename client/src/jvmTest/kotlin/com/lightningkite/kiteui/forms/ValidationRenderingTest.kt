@@ -1,6 +1,7 @@
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.kiteui.testing.uiTest
+import com.lightningkite.kiteui.views.ElementContext
 import com.lightningkite.kiteui.views.ElementWriter
 import com.lightningkite.kiteui.views.direct.TextInput
 import com.lightningkite.kiteui.views.direct.col
@@ -70,9 +71,9 @@ class ValidationRenderingTest {
     private fun ElementWriter.form(module: FormModule) = col {
         submitAttempted = context.submitAttempted
         with(module) {
-            field(racer, FieldsTestRacer.name)
-            field(racer, FieldsTestRacer.address.notNull.city)
-            field(racer, FieldsTestRacer.bib)
+            fieldForm(racer, FieldsTestRacer.name)
+            fieldForm(racer, FieldsTestRacer.address.notNull.city)
+            fieldForm(racer, FieldsTestRacer.bib)
         }
     }
 
@@ -94,30 +95,32 @@ class ValidationRenderingTest {
     }
 
     @Test
-    fun aSummaryAboveTheFormNamesEachProblemByItsFieldAndKeepsTheMessageUnderIt() = uiTest(content = {
-        col {
-            submitAttempted = context.submitAttempted
-            notSavedSummary(racer)
-            with(module()) {
-                field(racer, FieldsTestRacer.name)
-                field(racer, FieldsTestRacer.address)
+    fun theRecordsIssuesAreNamedByTheirFieldsAndEachIsShownByItsField() {
+        lateinit var formContext: ElementContext
+        uiTest(content = {
+            col {
+                formContext = context
+                submitAttempted = context.submitAttempted
+                with(module()) {
+                    fieldForm(racer, FieldsTestRacer.name)
+                    fieldForm(racer, FieldsTestRacer.address)
+                }
             }
+        }) {
+            setValue(findWithAction("Provo", "setValue")!!.path, "A city with a long name")
+            submitAttempted.value = true
+            waitForText("23 of 20 characters")
+            val issues = racer.issues.awaitOnce()
+            assertEquals(
+                setOf("Name: 26 of 20 characters: 6 too many", "Address, City: 23 of 20 characters: 3 too many"),
+                issues.map { it.description }.toSet(),
+            )
+            issues.forEach { assertNotNull(formContext.elementShowing(it), "${it.description} has its field") }
+
+            setValue(findWithAction(tooLong, "setValue")!!.path, "Ann")
+            waitFor(description = "the name's issue to go") { !snapshot().contains("26 of 20") }
+            assertEquals(listOf("Address, City: 23 of 20 characters: 3 too many"), racer.issues.awaitOnce().map { it.description })
         }
-    }) {
-        setValue(findWithAction("Provo", "setValue")!!.path, "A city with a long name")
-        assertTrue("Not saved" !in snapshot(), "nothing before a submit attempt:\n${snapshot()}")
-        submitAttempted.value = true
-        waitForText("Not saved. 2 problems:")
-        val snapshot = snapshot()
-        val nameLine = "Name: 26 of 20 characters: 6 too many"
-        val cityLine = "Address, City: 23 of 20 characters: 3 too many"
-        assertTrue(snapshot.indexOf(nameLine) in 0 until snapshot.indexOf(tooLong), "the summary is above the form:\n$snapshot")
-        assertTrue(snapshot.indexOf(cityLine) in 0 until snapshot.indexOf(tooLong), "a nested field is named under its record:\n$snapshot")
-        assertEquals(2, Regex("26 of 20 characters").findAll(snapshot).count(), "the message is under the field too:\n$snapshot")
-        val button = assertNotNull(Regex("(\\S+): 0: Button \\[click]\\s+\\S+: 0: TextView = \"$nameLine").find(snapshot), "the line can be clicked:\n$snapshot")
-        click(button.groupValues[1])
-        setValue(findWithAction(tooLong, "setValue")!!.path, "Ann")
-        waitForText("Not saved. 1 problem:")
     }
 
     @Test
@@ -126,12 +129,12 @@ class ValidationRenderingTest {
         uiTest(content = {
             col {
                 submitAttempted = context.submitAttempted
-                notSavedSummary(team)
-                with(module()) { field(team, ValidationTestRoster.members) }
+                with(module()) { fieldForm(team, ValidationTestRoster.members) }
             }
         }) {
             submitAttempted.value = true
-            waitForText("Members, Item 2, Name: 12 of 10 characters: 2 too many")
+            waitForText("12 of 10 characters")
+            assertEquals(listOf("Members, Item 2, Name: 12 of 10 characters: 2 too many"), team.issues.awaitOnce().map { it.description })
         }
     }
 
@@ -229,7 +232,7 @@ class ValidationRenderingTest {
         uiTest(content = {
             col {
                 submitAttempted = context.submitAttempted
-                with(module()) { field(saved.validated(), FieldsTestRacer._id) }
+                with(module()) { fieldForm(saved.validated(), FieldsTestRacer._id) }
             }
         }) {
             submitAttempted.value = true
@@ -242,14 +245,14 @@ class ValidationRenderingTest {
     @Test
     fun aSavedRecordsIdIsReadOnlyAndANewOnesIsEditable() {
         val id = saved.value._id.toString()
-        uiTest(content = { with(module()) { field(racer, FieldsTestRacer._id) } }) {
+        uiTest(content = { with(module()) { fieldForm(racer, FieldsTestRacer._id) } }) {
             waitForText(id)
             assertNull(findWithAction(id, "setValue"), snapshot())
         }
-        uiTest(content = { with(module().apply { savedIdsEditable = true }) { field(racer, FieldsTestRacer._id) } }) {
+        uiTest(content = { with(module().apply { savedIdsEditable = true }) { fieldForm(racer, FieldsTestRacer._id) } }) {
             waitFor(description = "the id to be editable") { findWithAction(id, "setValue") != null }
         }
-        uiTest(content = { with(module()) { field(saved.validated(), FieldsTestRacer._id) } }) {
+        uiTest(content = { with(module()) { fieldForm(saved.validated(), FieldsTestRacer._id) } }) {
             waitFor(description = "the id to be editable") { findWithAction(id, "setValue") != null }
         }
     }

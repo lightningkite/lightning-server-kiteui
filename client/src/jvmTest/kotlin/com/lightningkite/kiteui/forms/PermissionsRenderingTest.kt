@@ -80,7 +80,7 @@ class PermissionsRenderingTest {
         val module = module {
             allowAllBut { copy(readMask = Mask(listOf(Condition<FieldsTestRacer> { it.bib eq 8 } to Modification<FieldsTestRacer> { it.name assign "" }))) }
         }
-        with(module) { col { field(racer, FieldsTestRacer.name); field(racer, FieldsTestRacer.bib) } }
+        with(module) { col { fieldForm(racer, FieldsTestRacer.name); fieldForm(racer, FieldsTestRacer.bib) } }
     }) {
         waitFor(description = "the bib to render") { snapshot().contains("\"Bib\"") }
         assertTrue(!snapshot().contains("Ann"), snapshot())
@@ -89,7 +89,7 @@ class PermissionsRenderingTest {
     @Test
     fun aRestrictedFieldIsAViewAndAnUnrestrictedOneAnEditor() = uiTest(content = {
         val module = module { allowAllBut { copy(updateRestrictions = updateRestrictions { it.name.cannotBeModified() }) } }
-        with(module) { col { field(racer, FieldsTestRacer.name); field(racer, FieldsTestRacer.address.notNull.city) } }
+        with(module) { col { fieldForm(racer, FieldsTestRacer.name); fieldForm(racer, FieldsTestRacer.address.notNull.city) } }
     }) {
         waitFor(description = "the city to be editable") { findWithAction("Provo", "setValue") != null }
         assertTrue(snapshot().contains("Ann"), snapshot())
@@ -100,7 +100,7 @@ class PermissionsRenderingTest {
     fun fieldsAreReadOnlyUntilPermissionsLoad() {
         val loaded = CompletableDeferred<ModelPermissions<FieldsTestRacer>>()
         uiTest(content = {
-            with(module { loaded.await() }) { field(racer, FieldsTestRacer.name) }
+            with(module { loaded.await() }) { fieldForm(racer, FieldsTestRacer.name) }
         }) {
             waitFor(description = "the name to show") { snapshot().contains("Ann") }
             assertNull(findWithAction("Ann", "setValue"), snapshot())
@@ -125,7 +125,7 @@ class PermissionsRenderingTest {
             // As the admin builds its module: in a reactive calculation the screens read.
             val forms = remember { builds++; module(::awaitLoadedPermissions) }
             uiTest(content = {
-                col { reactive { clearChildren(); with(forms()) { field(racer, FieldsTestRacer.name) } } }
+                col { reactive { clearChildren(); with(forms()) { fieldForm(racer, FieldsTestRacer.name) } } }
             }) {
                 waitFor(description = "the name to show") { snapshot().contains("Ann") }
                 assertNull(findWithAction("Ann", "setValue"), snapshot())
@@ -141,7 +141,7 @@ class PermissionsRenderingTest {
 
     @Test
     fun failingToLoadPermissionsLeavesTheFieldsReadOnlyAndSaysSoOnce() = uiTest(content = {
-        with(module { error("no permissions endpoint") }) { fields(racer, listOf(FieldsTestRacer.name, FieldsTestRacer.address)) }
+        with(module { error("no permissions endpoint") }) { fieldsForm(racer, FieldsTestRacer.name, FieldsTestRacer.address) }
     }) {
         waitForText("Your permissions couldn't be loaded")
         val snapshot = snapshot()
@@ -168,7 +168,7 @@ class PermissionsRenderingTest {
     private fun assertPermissionsFail(permissions: suspend () -> ModelPermissions<FieldsTestRacer>) {
         val warnings = warningsDuring {
             uiTest(content = {
-                with(module(permissions)) { fields(racer, listOf(FieldsTestRacer.name)) }
+                with(module(permissions)) { fieldsForm(racer, FieldsTestRacer.name) }
             }) {
                 waitForText("Your permissions couldn't be loaded")
                 assertNull(findWithAction("Ann", "setValue"), snapshot())
@@ -190,7 +190,7 @@ class PermissionsRenderingTest {
     fun cancellingThePermissionsLoadItselfIsNotAFailure() {
         val warnings = warningsDuring {
             uiTest(content = {
-                with(module { currentCoroutineContext().cancel(); awaitCancellation() }) { fields(racer, listOf(FieldsTestRacer.name)) }
+                with(module { currentCoroutineContext().cancel(); awaitCancellation() }) { fieldsForm(racer, FieldsTestRacer.name) }
             }) {
                 waitFor(description = "the name to show") { snapshot().contains("Ann") }
                 delay(200)
@@ -211,8 +211,8 @@ class PermissionsRenderingTest {
         val copy = module.copy()
         uiTest(content = {
             col {
-                with(module) { field(racer, FieldsTestRacer.name) }
-                with(copy) { field(racer, FieldsTestRacer.address.notNull.city) }
+                with(module) { fieldForm(racer, FieldsTestRacer.name) }
+                with(copy) { fieldForm(racer, FieldsTestRacer.address.notNull.city) }
             }
         }) {
             waitFor(description = "both fields to be editable") { findWithAction("Ann", "setValue") != null && findWithAction("Provo", "setValue") != null }
@@ -223,7 +223,7 @@ class PermissionsRenderingTest {
     @Test
     fun aRecordThatIsNotADraftIsNew() = uiTest(content = {
         val newRacer = saved.validated()
-        with(module { ModelPermissions() }) { field(newRacer, FieldsTestRacer.name) }
+        with(module { ModelPermissions() }) { fieldForm(newRacer, FieldsTestRacer.name) }
     }) {
         waitFor(description = "the name to be editable") { findWithAction("Ann", "setValue") != null }
     }
@@ -231,7 +231,7 @@ class PermissionsRenderingTest {
     @Test
     fun aLockedFieldUnderANullableDataClassIsLockedWhileItsSiblingStaysEditable() = uiTest(content = {
         val module = module { allowAllBut { copy(updateRestrictions = updateRestrictions { it.address.notNull.city.cannotBeModified() }) } }
-        with(module) { field(racer, FieldsTestRacer.address) }
+        with(module) { fieldForm(racer, FieldsTestRacer.address) }
     }) {
         waitFor(description = "the street to be editable") { findWithAction("Main St", "setValue") != null }
         assertTrue(snapshot().contains("Provo"), snapshot())
@@ -243,7 +243,7 @@ class PermissionsRenderingTest {
         val module = module {
             allowAllBut { copy(readMask = Mask(listOf(Condition<FieldsTestRacer> { it.bib eq 8 } to Modification<FieldsTestRacer> { it.address.notNull.city assign "" }))) }
         }
-        with(module) { field(racer, FieldsTestRacer.address) }
+        with(module) { fieldForm(racer, FieldsTestRacer.address) }
     }) {
         waitFor(description = "the street to be editable") { findWithAction("Main St", "setValue") != null }
         assertTrue(!snapshot().contains("Provo"), snapshot())
@@ -252,7 +252,7 @@ class PermissionsRenderingTest {
     @Test
     fun editingAndSavingRebuildOnlyWhatChanged() = uiTest(content = {
         val module = module { allowAllBut { copy(updateRestrictions = updateRestrictions { it.name requires (it.bib eq 7) }) } }
-        with(module) { col { field(racer, FieldsTestRacer.name); field(racer, FieldsTestRacer.address.notNull.city) } }
+        with(module) { col { fieldForm(racer, FieldsTestRacer.name); fieldForm(racer, FieldsTestRacer.address.notNull.city) } }
     }) {
         waitFor(description = "the name to be editable") { findWithAction("Ann", "setValue") != null }
         assertEquals(listOf("name", "city"), editorsBuilt)

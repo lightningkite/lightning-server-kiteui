@@ -37,7 +37,7 @@ import kotlinx.serialization.modules.SerializersModule
  *     defaults()
  *     register(RendererMatch.type(Rating.serializer(), priority = 3.0), Place.Line, Stars)
  * }
- * with(module) { field(task, Task.summary) }
+ * with(module) { fieldForm(task, Task.summary) }
  * ```
  *
  * How a renderer is chosen is in `FormModule.selection.kt`; field visibility, permissions and validation are in

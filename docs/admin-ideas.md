@@ -19,7 +19,7 @@ None at the moment.
 
 | Idea | Where |
 |---|---|
-| Field-level rendering: `field(on, path)` / `fields(on, paths)` | forms |
+| Field-level rendering: `fieldForm`/`fieldView(on, path)` / `fieldsForm`/`fieldsView(on, paths)` | forms |
 | Server permissions hide and lock individual fields | forms |
 | Validation issues under each field, shown after a submit attempt (after leaving a field still waits for a focus-lost hook) | forms, kiteui |
 | Table with weighted/fixed columns, sticky columns, stacked narrow layout, computed columns | kiteui L2, forms |

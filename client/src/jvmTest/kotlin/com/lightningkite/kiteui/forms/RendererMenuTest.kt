@@ -25,7 +25,7 @@ class RendererMenuTest {
     @Test
     fun choosingAFieldsRendererRemembersItAndRedrawsTheField() {
         val module = module(developer = true)
-        uiTest(content = { with(module) { field(racer as Reactive<FieldsTestRacer>, FieldsTestRacer.name) } }) {
+        uiTest(content = { with(module) { fieldView(racer as Reactive<FieldsTestRacer>, FieldsTestRacer.name) } }) {
             assertTrue("\"Ann\"" in snapshot() && "\"\"Ann\"\"" !in snapshot(), snapshot())
             val menu = assertNotNull(findClickable("MenuButton").firstOrNull(), snapshot())
             click(menu.path)
@@ -40,7 +40,7 @@ class RendererMenuTest {
     @Test
     fun anEditorsChoiceRedrawsTheEditor() {
         val module = module(developer = true)
-        uiTest(content = { with(module) { field(racer.validated(), FieldsTestRacer.bib) } }) {
+        uiTest(content = { with(module) { fieldForm(racer.validated(), FieldsTestRacer.bib) } }) {
             click(assertNotNull(findClickable("MenuButton").firstOrNull(), snapshot()).path)
             click(assertNotNull(findClickable("Hex (developer)").firstOrNull(), snapshot()).path)
             waitFor(description = "the bib to be edited in hex") { findWithAction("0x00000007", "setValue") != null }
@@ -51,7 +51,7 @@ class RendererMenuTest {
     fun aStaleRememberedChoiceIsIgnored() {
         remembered.value = mapOf(ChoiceKey("Block:com.lightningkite.kiteui.forms.FieldsTestRacer.name") to RendererId("gone"))
         val module = module(developer = true)
-        uiTest(content = { with(module) { field(racer as Reactive<FieldsTestRacer>, FieldsTestRacer.name) } }) {
+        uiTest(content = { with(module) { fieldView(racer as Reactive<FieldsTestRacer>, FieldsTestRacer.name) } }) {
             assertNotNull(findClickable("MenuButton").firstOrNull(), snapshot())
             assertTrue("\"Ann\"" in snapshot() && "\"\"Ann\"\"" !in snapshot(), snapshot())
         }
@@ -59,7 +59,7 @@ class RendererMenuTest {
 
     @Test
     fun aValueOffersNoChoiceWithoutDeveloperRenderers() {
-        uiTest(content = { with(module(developer = false)) { field(racer as Reactive<FieldsTestRacer>, FieldsTestRacer.name) } }) {
+        uiTest(content = { with(module(developer = false)) { fieldView(racer as Reactive<FieldsTestRacer>, FieldsTestRacer.name) } }) {
             waitForText("Ann")
             assertEquals(null, findClickable("MenuButton").firstOrNull(), snapshot())
             assertTrue("Show as" !in snapshot(), snapshot())

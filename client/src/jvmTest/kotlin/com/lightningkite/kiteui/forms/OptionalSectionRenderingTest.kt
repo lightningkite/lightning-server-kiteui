@@ -21,7 +21,7 @@ class OptionalSectionRenderingTest {
     @Test
     fun addCreatesTheDefaultAndRemoveClearsIt() {
         val saved = Signal(FieldsTestRacer(address = null))
-        uiTest(content = { with(module) { field(saved.validated(), FieldsTestRacer.address) } }) {
+        uiTest(content = { with(module) { fieldForm(saved.validated(), FieldsTestRacer.address) } }) {
             assertTrue("Remove" !in snapshot(), snapshot())
             click(findClickable("Add Address").first().path)
             waitFor(description = "the address to be added") { saved.value.address == FieldsTestAddress() }
@@ -37,7 +37,7 @@ class OptionalSectionRenderingTest {
     @Test
     fun editingANestedFieldWritesBack() {
         val saved = Signal(FieldsTestRacer(address = FieldsTestAddress(city = "Provo")))
-        uiTest(content = { with(module) { field(saved.validated(), FieldsTestRacer.address) } }) {
+        uiTest(content = { with(module) { fieldForm(saved.validated(), FieldsTestRacer.address) } }) {
             setValue(assertNotNull(findWithAction("Provo", "setValue"), snapshot()).path, "Orem")
             waitFor(description = "the city to be written back") { saved.value.address?.city == "Orem" }
         }
@@ -60,7 +60,7 @@ class OptionalSectionRenderingTest {
     fun aLockedNestedFieldStaysLockedAndTheSectionCantBeRemoved() {
         val draft = Draft(Signal(FieldsTestRacer(address = FieldsTestAddress(city = "Provo", street = "Main"))))
         val locked = moduleWith(ModelPermissions.allowAll<FieldsTestRacer>().copy(updateRestrictions = updateRestrictions { it.address.notNull.city.cannotBeModified() }))
-        uiTest(content = { with(locked) { field(draft.validated(), FieldsTestRacer.address) } }) {
+        uiTest(content = { with(locked) { fieldForm(draft.validated(), FieldsTestRacer.address) } }) {
             waitFor(description = "the street to be editable") { findWithAction("Main", "setValue") != null }
             assertTrue("Provo" in snapshot(), snapshot())
             assertNull(findWithAction("Provo", "setValue"), snapshot())
@@ -74,7 +74,7 @@ class OptionalSectionRenderingTest {
         val whitelisted = moduleWith(
             ModelPermissions.allowAll<FieldsTestRacer>().copy(updateRestrictions = updateRestrictions(UpdateRestrictions.Mode.Whitelist) { it.address.notNull.city.canBeModified() })
         )
-        uiTest(content = { with(whitelisted) { field(draft.validated(), FieldsTestRacer.address) } }) {
+        uiTest(content = { with(whitelisted) { fieldForm(draft.validated(), FieldsTestRacer.address) } }) {
             waitFor(description = "the city to be editable") { findWithAction("Provo", "setValue") != null }
             assertNull(findWithAction("Main", "setValue"), snapshot())
             assertTrue(findClickable("Remove").isEmpty(), snapshot())
@@ -85,7 +85,7 @@ class OptionalSectionRenderingTest {
     fun anAbsentSectionTheRulesInsideForbidIsNotSetRatherThanAddable() {
         val draft = Draft(Signal(FieldsTestRacer(address = null)))
         val locked = moduleWith(ModelPermissions.allowAll<FieldsTestRacer>().copy(updateRestrictions = updateRestrictions { it.address.notNull.city.cannotBeModified() }))
-        uiTest(content = { with(locked) { field(draft.validated(), FieldsTestRacer.address) } }) {
+        uiTest(content = { with(locked) { fieldForm(draft.validated(), FieldsTestRacer.address) } }) {
             waitForText("Not set")
             assertTrue(findClickable("Add Address").isEmpty(), snapshot())
         }
@@ -94,7 +94,7 @@ class OptionalSectionRenderingTest {
     @Test
     fun aSavedSectionTheRulesAllowCanBeRemovedAndAdded() {
         val draft = Draft(Signal(FieldsTestRacer(address = FieldsTestAddress(city = "Provo"))))
-        uiTest(content = { with(moduleWith(ModelPermissions.allowAll())) { field(draft.validated(), FieldsTestRacer.address) } }) {
+        uiTest(content = { with(moduleWith(ModelPermissions.allowAll())) { fieldForm(draft.validated(), FieldsTestRacer.address) } }) {
             waitFor(description = "Remove to be offered") { findClickable("Remove").isNotEmpty() }
             click(findClickable("Remove").first().path)
             waitFor(description = "Add to be offered") { findClickable("Add Address").isNotEmpty() }
@@ -104,7 +104,7 @@ class OptionalSectionRenderingTest {
     @Test
     fun theViewSaysNotSetWhenAbsent() {
         val saved: Reactive<FieldsTestRacer> = Signal(FieldsTestRacer(address = null))
-        uiTest(content = { with(module) { field(saved, FieldsTestRacer.address) } }) {
+        uiTest(content = { with(module) { fieldView(saved, FieldsTestRacer.address) } }) {
             val snapshot = snapshot()
             assertTrue("\"Address\"" in snapshot && "Not set" in snapshot, snapshot)
             assertEquals(0, findClickable("Add Address").size, snapshot)

@@ -37,7 +37,7 @@ class OptionsRenderingTest {
     @Test
     fun aListFieldDrawsItsOwnHeadingAndAddsItems() {
         val team = Signal(ValidationTestTeam(tags = listOf("fast")))
-        uiTest(content = { with(module) { field(team.validated(), ValidationTestTeam.tags) } }) {
+        uiTest(content = { with(module) { fieldForm(team.validated(), ValidationTestTeam.tags) } }) {
             assertEquals(1, Regex("\"Tags\"").findAll(snapshot()).count(), snapshot())
             assertNotNull(findWithAction("fast", "setValue"), snapshot())
             // The buttons are the item's remove button, then Add.

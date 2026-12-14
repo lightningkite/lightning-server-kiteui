@@ -20,10 +20,11 @@ import com.lightningkite.kiteui.forms.ReverseRelation
 import com.lightningkite.kiteui.forms.defaultColumns
 import com.lightningkite.kiteui.forms.defaultTitleFields
 import com.lightningkite.kiteui.forms.displayName
-import com.lightningkite.kiteui.forms.field
-import com.lightningkite.kiteui.forms.fields
+import com.lightningkite.kiteui.forms.elementShowing
+import com.lightningkite.kiteui.forms.fieldView
+import com.lightningkite.kiteui.forms.fieldsForm
+import com.lightningkite.kiteui.forms.fieldsView
 import com.lightningkite.kiteui.forms.naturalSort
-import com.lightningkite.kiteui.forms.notSavedSummary
 import com.lightningkite.kiteui.forms.pluralize
 import com.lightningkite.kiteui.forms.reverseRelations
 import com.lightningkite.kiteui.forms.statusChips
@@ -53,6 +54,7 @@ import com.lightningkite.reactive.core.Signal
 import com.lightningkite.reactive.core.remember
 import com.lightningkite.reactive.extensions.flatten
 import com.lightningkite.reactive.extensions.notNull
+import com.lightningkite.reactive.lensing.validation.IssueTracking
 import com.lightningkite.reactive.lensing.validation.ValidatedDraft
 import com.lightningkite.reactive.lensing.validation.issues
 import com.lightningkite.reactive.lensing.validation.validated
@@ -66,6 +68,27 @@ import com.lightningkite.services.database.optics.fields
 import kotlinx.serialization.KSerializer
 
 private val pencilIcon = Icon(1.rem, 1.rem, 0, -960, 960, 960, listOf("M180-180h44l472-471-44-44-472 471v44Zm-60 60v-128l575-574q8-8 19-12.5t23-4.5q11 0 22 4.5t20 12.5l44 44q9 9 13 20t4 22q0 11-4.5 22.5T823-694L248-120H120Zm659-617-41-41 41 41Zm-105 64-22-22 44 44-22-22Z"))
+
+/**
+ * For the top of a record's form: once a save was attempted (KiteUI's `submitAttempted`) and [record] has issues,
+ * "Not saved." with how many problems and a line for each; clicking a line brings the field showing it into view.
+ * Write it before the form, in the same container, so the form's fields are found.
+ */
+internal fun ViewWriter.notSavedSummary(record: IssueTracking) = run {
+    // Read first, so it is kept on the container the fields are then written in.
+    val formContext = context
+    val submitAttempted = context.submitAttempted
+    val lines = remember { record.issues().flatMap { issue -> issue.description.lines().map { issue to it } } }
+    shownWhen { submitAttempted() && lines().isNotEmpty() }.themed(ErrorSemantic).col {
+        text { ::content { lines().size.let { if (it == 1) "Not saved. 1 problem:" else "Not saved. $it problems:" } } }
+        colOfExpensive(lines) { (issue, line) ->
+            button {
+                text(line)
+                onClick { formContext.elementShowing(issue)?.scrollIntoView(horizontal = null, vertical = Align.Center) }
+            }
+        }
+    }
+}
 
 /** A record, read first; "Edit" switches to its form, which Save or Cancel leaves. */
 @Routable("collections/{collectionName}/detail/{itemId}")
@@ -269,7 +292,7 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
     private fun ViewWriter.editor(forms: FormModule, mc: ModelCache<UnknownModel, UnknownId>, item: ValidatedDraft<UnknownModel>) = col {
         val submitAttempted = context.submitAttempted
         val notSaved = notSavedSummary(item)
-        with(forms) { fields(item, defaultFields(mc.serializer)) }
+        with(forms) { fieldsForm(item, *defaultFields(mc.serializer).toTypedArray()) }
         atEnd.rowWrapping {
             button {
                 text("Cancel")
@@ -414,8 +437,8 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
                 reactive {
                     clearChildren()
                     with(adminFormModuleCreate()) {
-                        field(item as Reactive<UnknownModel>, relation.field)
-                        fields(item, defaultFields(type).filter { it.fields.map { it.name } != referencingField })
+                        fieldView(item as Reactive<UnknownModel>, relation.field)
+                        fieldsForm(item, *defaultFields(type).filter { it.fields.map { it.name } != referencingField }.toTypedArray())
                     }
                 }
             }
@@ -450,6 +473,6 @@ internal object RecordPage : ViewRenderer<Any?> {
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
-        fields(value, module.defaultFields(context.serializer).filter { it.name != "_id" }, context.enclosing)
+        fieldsView(value, *module.defaultFields(context.serializer).filter { it.name != "_id" }.toTypedArray(), enclosing = context.enclosing)
     }
 }

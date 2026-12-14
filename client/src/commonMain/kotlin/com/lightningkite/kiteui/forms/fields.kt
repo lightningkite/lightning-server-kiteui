@@ -1,14 +1,8 @@
 package com.lightningkite.kiteui.forms
 
-import com.lightningkite.kiteui.models.Align
-import com.lightningkite.kiteui.models.ErrorSemantic
 import com.lightningkite.kiteui.views.Element
 import com.lightningkite.kiteui.views.ElementContext
-import com.lightningkite.kiteui.views.l2.submitAttempted
 import com.lightningkite.kiteui.views.lazyContextAddon
-import com.lightningkite.kiteui.views.themed
-import com.lightningkite.reactive.core.remember
-import com.lightningkite.reactive.lensing.validation.IssueTracking
 import com.lightningkite.kiteui.models.Dimension
 import com.lightningkite.kiteui.models.px
 import com.lightningkite.kiteui.models.rem
@@ -41,7 +35,7 @@ import kotlinx.serialization.descriptors.StructureKind
 
 /** One labeled field: an editor when editable, a view when read-only, nothing when hidden. */
 context(form: FormModule)
-public fun <T> ElementWriter.CanAddTheme.field(
+public fun <T> ElementWriter.CanAddTheme.fieldForm(
     on: MutableValidated<T>,
     path: Optic<T, *>,
     label: String = path.fields.last().displayName,
@@ -51,7 +45,7 @@ public fun <T> ElementWriter.CanAddTheme.field(
 
 /** The same field, read-only. */
 context(form: FormModule)
-public fun <T> ElementWriter.CanAddTheme.field(
+public fun <T> ElementWriter.CanAddTheme.fieldView(
     on: Reactive<T>,
     path: Optic<T, *>,
     label: String = path.fields.last().displayName,
@@ -64,7 +58,10 @@ public fun <T> ElementWriter.CanAddTheme.field(
  * permissions couldn't be loaded, a line above them says so.
  */
 context(form: FormModule)
-public fun <T> ElementWriter.CanAddTheme.fields(on: MutableValidated<T>, paths: List<Optic<T, *>>) {
+public fun <T> ElementWriter.CanAddTheme.fieldsForm(on: MutableValidated<T>, vararg paths: Optic<T, *>): Unit = fieldListForm(on, paths.toList())
+
+context(form: FormModule)
+internal fun <T> ElementWriter.CanAddTheme.fieldListForm(on: MutableValidated<T>, paths: List<Optic<T, *>>) {
     val fields = form.markingRequired(paths.map { FormField(it, it.fields.last().displayName, FieldLocation(on, it), it.ownerSerialName(), emptyList()) })
     col {
         permissionsFailedNotice(form, on, paths)
@@ -74,7 +71,11 @@ public fun <T> ElementWriter.CanAddTheme.fields(on: MutableValidated<T>, paths: 
 
 /** The same fields, read-only; a renderer drawing them passes its context's [enclosing], so they are drawn inside it. */
 context(form: FormModule)
-public fun <T> ElementWriter.CanAddTheme.fields(on: Reactive<T>, paths: List<Optic<T, *>>, enclosing: List<Enclosure> = emptyList()) {
+public fun <T> ElementWriter.CanAddTheme.fieldsView(on: Reactive<T>, vararg paths: Optic<T, *>, enclosing: List<Enclosure> = emptyList()): Unit =
+    fieldListView(on, paths.toList(), enclosing)
+
+context(form: FormModule)
+internal fun <T> ElementWriter.CanAddTheme.fieldListView(on: Reactive<T>, paths: List<Optic<T, *>>, enclosing: List<Enclosure>) {
     val fields = paths.map { FormField(it, it.fields.last().displayName, FieldLocation(on, it), it.ownerSerialName(), enclosing) }
     col {
         permissionsFailedNotice(form, on, paths)
@@ -191,29 +192,11 @@ internal fun Issue.namedUnder(label: String): String =
     if (description == summary) summary.lines().joinToString("\n") { "$label: $it" }
     else description.lines().joinToString("\n") { "$label, $it" }
 
-// Each field's current issue and the field drawn for it, for a line of notSavedSummary to bring into view.
+// Each field's current issue and the field drawn for it.
 internal val ElementContext.issueTargets: MutableMap<Issue, Element> by lazyContextAddon { mutableMapOf() }
 
-/**
- * For the top of a record's form: once a save was attempted (KiteUI's `submitAttempted`) and [record] has issues,
- * "Not saved." with how many problems and a line for each, naming its field as the form labels it; clicking a line
- * brings that field into view.  Write it before the form, in the same container, so the form's fields are found.
- */
-public fun ViewWriter.notSavedSummary(record: IssueTracking): RowOrCol {
-    // Read first, so it is kept on the container the fields are then written in.
-    val targets = context.issueTargets
-    val submitAttempted = context.submitAttempted
-    val lines = remember { record.issues().flatMap { issue -> issue.description.lines().map { issue to it } } }
-    return shownWhen { submitAttempted() && lines().isNotEmpty() }.themed(ErrorSemantic).col {
-        text { ::content { lines().size.let { if (it == 1) "Not saved. 1 problem:" else "Not saved. $it problems:" } } }
-        colOfExpensive(lines) { (issue, line) ->
-            button {
-                text(line)
-                onClick { targets[issue]?.scrollIntoView(horizontal = null, vertical = Align.Center) }
-            }
-        }
-    }
-}
+/** The field currently showing this issue, for bringing it into view. */
+public fun ElementContext.elementShowing(issue: Issue): Element? = issueTargets[issue]
 
 /**
  * Edits [field] of [on], reporting on its node, while the editor is shown, what [FormModule.validators] find wrong with
@@ -248,8 +231,8 @@ internal fun <T> ElementWriter.CanAddTheme.editableField(form: FormModule, on: M
         ::shown { visibility() != FieldVisibility.HIDDEN }
         swapping(current = { visibility() }) {
             when (it) {
-                FieldVisibility.EDIT -> fieldEditor(form, field, checked)
-                FieldVisibility.READ -> fieldView(form, field, value)
+                FieldVisibility.EDIT -> editorOfField(form, field, checked)
+                FieldVisibility.READ -> viewOfField(form, field, value)
                 FieldVisibility.HIDDEN -> {}
             }
         }
@@ -263,12 +246,12 @@ internal fun <T> ElementWriter.CanAddTheme.readOnlyField(form: FormModule, on: R
     swapView {
         ::shown { visibility() != FieldVisibility.HIDDEN }
         swapping(current = { visibility() != FieldVisibility.HIDDEN }) { shown ->
-            if (shown) fieldView(form, field, value)
+            if (shown) viewOfField(form, field, value)
         }
     }
 }
 
-private fun ViewWriter.fieldEditor(form: FormModule, field: FormField<*>, value: MutableValidated<Any?>) {
+private fun ViewWriter.editorOfField(form: FormModule, field: FormField<*>, value: MutableValidated<Any?>) {
     val sentence = field.leaf.sentence
     val description = field.leaf.description
     withRendererMenu(form, field.context, form.editOptions(field.context)) {
@@ -281,7 +264,7 @@ private fun ViewWriter.fieldEditor(form: FormModule, field: FormField<*>, value:
     }
 }
 
-private fun ViewWriter.fieldView(form: FormModule, field: FormField<*>, value: Reactive<Any?>) {
+private fun ViewWriter.viewOfField(form: FormModule, field: FormField<*>, value: Reactive<Any?>) {
     val sentence = field.leaf.sentence
     val description = field.leaf.description
     val shown = field.context.notNull()
