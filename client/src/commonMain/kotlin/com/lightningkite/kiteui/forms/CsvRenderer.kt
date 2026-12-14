@@ -33,11 +33,6 @@ internal object Csv : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val intent = "Shows and types the records as comma-separated text."
     override val developer = true
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 15.rem
-    // Records only, which their serializer's fields tell.
-    override fun priority(context: RenderContext<Any?>, module: FormModule): Float? {
-        val element = context.serializer.listElement() ?: return null
-        return if (element.descriptor.kind == StructureKind.CLASS && !element.fields.isNullOrEmpty()) 0.2f else null
-    }
 
     @Suppress("UNCHECKED_CAST")
     context(module: FormModule)
@@ -199,7 +194,17 @@ internal object Csv : ViewRenderer<Any?>, EditRenderer<Any?> {
 }
 
 internal fun FormModule.registerCsv() {
-    register(TypeMatch.kind(StructureKind.LIST), Place.Block, Csv)
-    register(TypeMatch.kind(StructureKind.LIST), Place.Section, Csv)
-    register(TypeMatch.kind(StructureKind.LIST), Csv)
+    // Records only, which their serializer's fields tell.
+    val records = RendererMatch<Any?>(
+        requireKinds = setOf(StructureKind.LIST),
+        requireNullable = false,
+        requireOther = { context, _ ->
+            val element = context.serializer.listElement()
+            element != null && element.descriptor.kind == StructureKind.CLASS && !element.fields.isNullOrEmpty()
+        },
+        priority = 0.2,
+    )
+    register(records, Place.Block, Csv)
+    register(records, Place.Section, Csv)
+    register(records, Csv)
 }

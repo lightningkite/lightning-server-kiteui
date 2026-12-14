@@ -32,9 +32,6 @@ internal object SealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val name = "Options"
     override val intent = "Picks which kind it is from a list, then shows or edits that kind's fields."
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 20.rem
-    // Told apart by the serializer's class, which a match can't see; below a sealed type's own renderer (1), such as a
-    // condition's or a modification's.
-    override fun priority(context: RenderContext<Any?>, module: FormModule): Float? = if (context.serializer is AbstractPolymorphicSerializer<*>) 0.9f else null
 
     private fun optionContext(context: RenderContext<Any?>, option: KSerializer<Any?>): RenderContext<Any?> =
         context.child(option, context.place, context.location, context.fieldAnnotations)
@@ -79,6 +76,14 @@ internal object SealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
 }
 
 internal fun FormModule.registerNormalSealed() {
-    register(TypeMatch.kind(PolymorphicKind.SEALED), Place.Line, SealedOptions)
-    register(TypeMatch.kind(PolymorphicKind.SEALED), SealedOptions)
+    // Told apart by the serializer's class; below a sealed type's own renderer (1), such as a condition's or a
+    // modification's.
+    val sealed = RendererMatch<Any?>(
+        requireKinds = setOf(PolymorphicKind.SEALED),
+        requireNullable = false,
+        requireOther = { context, _ -> context.serializer is AbstractPolymorphicSerializer<*> },
+        priority = 0.9,
+    )
+    register(sealed, Place.Line, SealedOptions)
+    register(sealed, SealedOptions)
 }

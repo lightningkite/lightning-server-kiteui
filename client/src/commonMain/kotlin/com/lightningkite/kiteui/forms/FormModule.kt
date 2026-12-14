@@ -35,7 +35,7 @@ import kotlinx.serialization.modules.SerializersModule
  * ```kotlin
  * val module = FormModule().apply {
  *     defaults()
- *     register(TypeMatch.exactly(Rating.serializer()), Place.Line, Stars)
+ *     register(RendererMatch.type(Rating.serializer(), priority = 3.0), Place.Line, Stars)
  * }
  * with(module) { field(task, Task.summary) }
  * ```
@@ -112,12 +112,10 @@ public class FormModule {
     public var offerDeveloperRenderers: Boolean = false
 
     internal class Registration(
-        val match: TypeMatch<*>,
+        val match: RendererMatch<*>,
         val renderer: Renderer<*>,
         val within: Enclosure?,
-    ) {
-        val plain: Boolean get() = !renderer.alternative && !renderer.developer
-    }
+    )
 
     internal val viewRegistrations = mutableMapOf<Place, MutableList<Registration>>()
     internal val editRegistrations = mutableListOf<Registration>()
@@ -148,22 +146,22 @@ public class FormModule {
         it.offerDeveloperRenderers = offerDeveloperRenderers
     }
 
-    /** Draws values that [match] accepts at [place] with [renderer]; with [within], only inside that enclosure. */
-    public fun <T> register(match: TypeMatch<T>, place: Place, renderer: ViewRenderer<T>, within: Enclosure? = null) {
+    /** Draws values that [match] accepts at [place] with [renderer], at its priority; with [within], only inside that enclosure. */
+    public fun <T> register(match: RendererMatch<T>, place: Place, renderer: ViewRenderer<T>, within: Enclosure? = null) {
         viewRegistrations.getOrPut(place) { mutableListOf() }.add(Registration(match, renderer, within))
     }
 
-    /** Edits values that [match] accepts with [renderer]; with [within], only inside that enclosure. */
-    public fun <T> register(match: TypeMatch<T>, renderer: EditRenderer<T>, within: Enclosure? = null) {
+    /** Edits values that [match] accepts with [renderer], at its priority; with [within], only inside that enclosure. */
+    public fun <T> register(match: RendererMatch<T>, renderer: EditRenderer<T>, within: Enclosure? = null) {
         editRegistrations.add(Registration(match, renderer, within))
     }
 
-    /** The default first, then the others that apply by descending priority, then alternatives, then developer ones if allowed. */
+    /** The default first, then the others that apply by descending priority, then developer ones if allowed. */
     @Suppress("UNCHECKED_CAST")
     public fun <T> options(context: RenderContext<T>): List<ViewRenderer<T>> =
         offered(viewCandidates(context).candidates) as List<ViewRenderer<T>>
 
-    /** The default first, then the others that apply by descending priority, then alternatives, then developer ones if allowed. */
+    /** The default first, then the others that apply by descending priority, then developer ones if allowed. */
     @Suppress("UNCHECKED_CAST")
     public fun <T> editOptions(context: RenderContext<T>): List<EditRenderer<T>> =
         offered(editCandidates(context)) as List<EditRenderer<T>>

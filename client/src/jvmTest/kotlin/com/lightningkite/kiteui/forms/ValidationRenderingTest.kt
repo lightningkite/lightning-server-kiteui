@@ -44,11 +44,10 @@ class ValidationRenderingTest {
 
     private fun module(permissions: ModelPermissions<FieldsTestRacer> = ModelPermissions.allowAll()) = FormModule().apply {
         defaults()
-        register(TypeMatch.exactly(String.serializer()), object : EditRenderer<String> {
+        register(RendererMatch.type(String.serializer(), priority = 3.0), object : EditRenderer<String> {
             override val id = RendererId("counted-text")
             override val name = "Counted text"
             override val intent = "Text, noting each editor built."
-            override fun priority(context: RenderContext<String>, module: FormModule): Float = 3f
 
             context(module: FormModule)
             override fun ElementWriter.CanAddTheme.edit(context: RenderContext<String>, value: MutableValidated<String>) {
@@ -140,11 +139,10 @@ class ValidationRenderingTest {
     fun anInvalidFieldsEditorIsTintedOnceSubmitted() {
         lateinit var input: TextInput
         val module = module().apply {
-            register(TypeMatch.exactly(String.serializer()), object : EditRenderer<String> {
+            register(RendererMatch.type(String.serializer(), priority = 4.0), object : EditRenderer<String> {
                 override val id = RendererId("kept-text")
                 override val name = "Kept text"
                 override val intent = "Text, keeping its input to look at."
-                override fun priority(context: RenderContext<String>, module: FormModule): Float = 4f
 
                 context(module: FormModule)
                 override fun ElementWriter.CanAddTheme.edit(context: RenderContext<String>, value: MutableValidated<String>) {

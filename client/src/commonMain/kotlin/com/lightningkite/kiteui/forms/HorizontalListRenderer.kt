@@ -28,16 +28,14 @@ import kotlinx.serialization.KSerializer
 
 /**
  * The items side by side as chips, for short ones such as tags.  Each chip shows its item as a line, and editing one
- * opens its editor in a dialog.  Registered at two priorities: offered for any list, the default for a list of sort
- * parts.
+ * opens its editor in a dialog.
  */
-internal class HorizontalChips(private val priority: Float) : ViewRenderer<Any?>, EditRenderer<Any?> {
+internal object HorizontalChips : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("chips")
     override val name = "Side by side"
     override val intent = "Shows the items side by side as chips, each edited in a dialog."
     override val drawsLabel = true
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 15.rem
-    override fun priority(context: RenderContext<Any?>, module: FormModule): Float = priority
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {

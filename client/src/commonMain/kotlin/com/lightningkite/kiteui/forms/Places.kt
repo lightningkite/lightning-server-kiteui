@@ -11,7 +11,6 @@ import com.lightningkite.services.database.optics.Optic
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.SerialKind
 import kotlinx.serialization.descriptors.nonNullOriginal
 import kotlin.jvm.JvmInline
@@ -52,23 +51,12 @@ public interface Renderer<T> {
     public val name: String
     /** One sentence: what this option is for. */
     public val intent: String
-    /** Offered, never the default. */
-    public val alternative: Boolean get() = false
     /** Offered only when [FormModule.offerDeveloperRenderers] is on; never the default. */
     public val developer: Boolean get() = false
     /** Draws its own label, like a checkbox or an "Add…" section, so the parent adds none. */
     public val drawsLabel: Boolean get() = false
     /** The width this wants when packed into a table column or a row of fields. Used only to arrange, never to pick a renderer. */
     public fun width(context: RenderContext<T>, module: FormModule): Dimension? = null
-
-    /**
-     * How well this suits the context, or null if it doesn't apply here.
-     * The highest among the renderers that match is the default.
-     *
-     * The library's own renderers use 0 to 2, so an app that wants to replace one gives its renderer a priority above
-     * 2.  Two renderers tied at the top draw the one registered first, with a warning.
-     */
-    public fun priority(context: RenderContext<T>, module: FormModule): Float? = 1f
 }
 
 public interface ViewRenderer<T> : Renderer<T> {
@@ -91,81 +79,68 @@ public interface EditRenderer<T> : Renderer<T> {
     public fun ElementWriter.CanAddTheme.edit(context: RenderContext<T>, value: MutableValidated<T>)
 }
 
-/** What a renderer applies to.  Among the renderers whose match accepts a value, [Renderer.priority] picks one. */
-public sealed class TypeMatch<T> {
-    /**
-     * Viewing ignores nullability, so a renderer for `T` draws a `T?` too.  Editing doesn't:
-     * `TypeMatch.exactly(X.serializer())` edits only `X`, and `TypeMatch.exactly(X.serializer().nullable)` only `X?`;
-     * `TypeMatch.kind(LIST)` edits only a list that can't be null.  A shape's test sees the nullable descriptor.
-     */
-    internal abstract fun accepts(context: RenderContext<*>, ignoringNullability: Boolean): Boolean
+/**
+ * When a renderer applies and how strongly. Every condition given must hold; a null condition is not checked.
+ * The registration with the highest [priority] among those that apply is the default; the rest are offered in
+ * priority order. The library's own registrations use priorities from 0 to 2, so an app that wants to replace one
+ * uses a priority above 2; something meant to be offered but not chosen by default uses a low priority (under 0.5).
+ */
+public data class RendererMatch<T>(
+    /** This one field of this one model, wherever the model is drawn. */
+    val specificField: Optic<*, T>? = null,
+    /** The field or its type carries all of these. */
+    val requireAnnotations: Set<KClass<out Annotation>>? = null,
+    /** As [requireAnnotations], by fully qualified name, for an annotation that has no instance here (a server's schema). */
+    val requireAnnotationNames: Set<String>? = null,
+    /** The type is one of these kinds. */
+    val requireKinds: Set<SerialKind>? = null,
+    /** The type's serial name is one of these. */
+    val requireSerialName: Set<String>? = null,
+    /** Whether the type must be nullable or must not be; null accepts either. Viewing ignores it. */
+    val requireNullable: Boolean? = null,
+    /** Anything else. Checked last. */
+    val requireOther: ((RenderContext<*>, FormModule) -> Boolean)? = null,
+    val priority: Double = 1.0,
+) {
+    // Cheapest first: requireOther may ask the module about other registrations.
+    internal fun matches(context: RenderContext<*>, module: FormModule, ignoringNullability: Boolean): Boolean {
+        val descriptor = context.serializer.descriptor
+        if (requireNullable != null && !ignoringNullability && descriptor.isNullable != requireNullable) return false
+        if (requireKinds != null && descriptor.kind !in requireKinds) return false
+        if (requireSerialName != null && descriptor.nonNullOriginal.serialNameFQN() !in requireSerialName) return false
+        if (specificField != null) {
+            if (context.location?.path?.fields?.takeLast(specificField.fields.size) != specificField.fields) return false
+            // An item of a list field, or one option of a sealed field, sits at the field without being its value.
+            if (specificField.serializer.descriptor.nonNullOriginal.serialName != descriptor.nonNullOriginal.serialName) return false
+        }
+        if (requireAnnotationNames != null && !requireAnnotationNames.all { context.hasAnnotation(it) }) return false
+        if (requireAnnotations != null) {
+            val annotations = descriptor.annotations + context.fieldAnnotations.mapNotNull { it.toAnnotationOrNull() }
+            if (!requireAnnotations.all { required -> annotations.any { required.isInstance(it) } }) return false
+        }
+        if (requireOther != null && !requireOther(context, module)) return false
+        return true
+    }
+
+    /** The conditions this checks, for reading; empty for a match that takes anything. */
+    internal fun conditions(): List<String> = listOfNotNull(
+        specificField?.let { "field " + it.fields.joinToString(".") { field -> field.name } },
+        requireAnnotations?.let { "annotated " + it.joinToString(" and ") { annotation -> "@${annotation.simpleName}" } },
+        requireAnnotationNames?.let { "annotated " + it.joinToString(" and ") { name -> "@$name" } },
+        requireKinds?.let { "kind " + it.joinToString(" or ") },
+        requireSerialName?.let { it.joinToString(" or ") },
+        requireNullable?.let { if (it) "nullable" else "not nullable" },
+        requireOther?.let { "other" },
+    )
 
     public companion object {
-        /** One field of one model, wherever that model is drawn. */
-        public fun <R, T> field(path: Optic<R, T>): TypeMatch<T> {
-            require(path.fields.isNotEmpty()) { "field() needs a path through at least one field, not $path" }
-            return FieldMatch(path)
-        }
-
-        /** [type], where the field or the type carries [annotation]. */
-        public fun <T> annotated(annotation: KClass<out Annotation>, type: TypeMatch<T>): TypeMatch<T> = AnnotatedMatch(annotation, type)
-
-        // For an annotation whose serializable form can't be rebuilt into an instance, such as @References (its KClass
-        // value is stored as a serial name), so the KClass form never matches it on a field.
-        internal fun <T> annotated(fqn: String, type: TypeMatch<T>): TypeMatch<T> = AnnotatedByNameMatch(fqn, type)
-
-        /** One type, such as Rating, by its serial name, so a server's description of the same type matches too. */
-        public fun <T> exactly(serializer: KSerializer<T>): TypeMatch<T> = ExactMatch(serializer.descriptor)
-
-        /** Any type whose descriptor passes [test], such as an address or a week of days. [name] is for reading only. */
-        public fun shape(name: String, test: (SerialDescriptor) -> Boolean): TypeMatch<Any?> = ShapeMatch(name, test)
-
-        /** Any type of these kinds, such as ENUM, CLASS or LIST. */
-        public fun kind(vararg kinds: SerialKind): TypeMatch<Any?> = KindMatch(kinds.toSet())
-
-        /** Every type: the last resort. */
-        public val anything: TypeMatch<Any?> get() = AnythingMatch
+        /** One type by its serial name, the way a server's description of the same type is named. */
+        public fun <T> type(serializer: KSerializer<T>, priority: Double = 1.0): RendererMatch<T> = RendererMatch(
+            requireSerialName = setOf(serializer.descriptor.nonNullOriginal.serialNameFQN()),
+            // So type(X.serializer()) edits only an X, and type(X.serializer().nullable) only an X?.
+            requireNullable = serializer.descriptor.isNullable,
+            priority = priority,
+        )
     }
 }
 
-private fun RenderContext<*>.descriptor(ignoringNullability: Boolean): SerialDescriptor =
-    serializer.descriptor.let { if (ignoringNullability) it.nonNullOriginal else it }
-
-internal class FieldMatch<T>(val path: Optic<*, T>) : TypeMatch<T>() {
-    // The type too: an item of a list field, or one option of a sealed field, sits at the field without being its value.
-    override fun accepts(context: RenderContext<*>, ignoringNullability: Boolean): Boolean =
-        context.location?.path?.fields?.takeLast(path.fields.size) == path.fields &&
-            path.serializer.descriptor.nonNullOriginal.serialName == context.serializer.descriptor.nonNullOriginal.serialName
-}
-
-internal class AnnotatedMatch<T>(val annotation: KClass<out Annotation>, val type: TypeMatch<T>) : TypeMatch<T>() {
-    override fun accepts(context: RenderContext<*>, ignoringNullability: Boolean): Boolean {
-        val annotations = context.descriptor(ignoringNullability).annotations + context.fieldAnnotations.mapNotNull { it.toAnnotationOrNull() }
-        return type.accepts(context, ignoringNullability) && annotations.any { annotation.isInstance(it) }
-    }
-}
-
-internal class AnnotatedByNameMatch<T>(val fqn: String, val type: TypeMatch<T>) : TypeMatch<T>() {
-    override fun accepts(context: RenderContext<*>, ignoringNullability: Boolean): Boolean =
-        type.accepts(context, ignoringNullability) && context.hasAnnotation(fqn)
-}
-
-internal class ExactMatch<T>(val descriptor: SerialDescriptor) : TypeMatch<T>() {
-    override fun accepts(context: RenderContext<*>, ignoringNullability: Boolean): Boolean {
-        val expected = if (ignoringNullability) descriptor.nonNullOriginal else descriptor
-        return context.descriptor(ignoringNullability).serialNameFQN() == expected.serialNameFQN()
-    }
-}
-
-internal class ShapeMatch(val name: String, val test: (SerialDescriptor) -> Boolean) : TypeMatch<Any?>() {
-    override fun accepts(context: RenderContext<*>, ignoringNullability: Boolean): Boolean = test(context.descriptor(ignoringNullability))
-}
-
-internal class KindMatch(val kinds: Set<SerialKind>) : TypeMatch<Any?>() {
-    override fun accepts(context: RenderContext<*>, ignoringNullability: Boolean): Boolean =
-        context.descriptor(ignoringNullability).let { it.kind in kinds && !it.isNullable }
-}
-
-internal object AnythingMatch : TypeMatch<Any?>() {
-    override fun accepts(context: RenderContext<*>, ignoringNullability: Boolean): Boolean = true
-}

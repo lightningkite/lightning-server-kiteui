@@ -117,8 +117,6 @@ internal object MultilineText : ViewRenderer<String>, EditRenderer<String> {
     override val id = RendererId("multiline")
     override val name = "Multiline text"
     override val intent = "Shows and types text that runs over several lines."
-    // Above plain text (1), which matches the same field.
-    override fun priority(context: RenderContext<String>, module: FormModule): Float = 2f
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<String>, value: Reactive<String>) {
@@ -145,8 +143,6 @@ internal object FirstLine : ViewRenderer<String> {
     override val id = RendererId("first-line")
     override val name = "First line"
     override val intent = "Shows the first line of long text, cut short to fit a cell."
-    // Above plain text (1), which matches the same field.
-    override fun priority(context: RenderContext<String>, module: FormModule): Float = 2f
     override fun width(context: RenderContext<String>, module: FormModule): Dimension = 30.rem
 
     context(module: FormModule)
@@ -201,25 +197,27 @@ private fun Double.whole(): Double = takeIf { it % 1.0 == 0.0 } ?: throw Illegal
 // ===== Registration =====
 
 internal fun FormModule.registerPrimitives() {
-    register(TypeMatch.exactly(Boolean.serializer()), Place.Line, YesNo)
-    register(TypeMatch.exactly(Boolean.serializer()), Checkbox)
-    register(TypeMatch.exactly(Boolean.serializer().nullable), YesNoNotApplicable)
+    register(RendererMatch.type(Boolean.serializer()), Place.Line, YesNo)
+    register(RendererMatch.type(Boolean.serializer()), Checkbox)
+    register(RendererMatch.type(Boolean.serializer().nullable), YesNoNotApplicable)
 
-    register(TypeMatch.exactly(String.serializer()), Place.Line, Text)
-    register(TypeMatch.exactly(String.serializer()), TextInput)
-    register(TypeMatch.annotated(Multiline::class, TypeMatch.exactly(String.serializer())), Place.Line, FirstLine)
-    register(TypeMatch.annotated(Multiline::class, TypeMatch.exactly(String.serializer())), Place.Block, MultilineText)
-    register(TypeMatch.annotated(Multiline::class, TypeMatch.exactly(String.serializer())), MultilineText)
+    register(RendererMatch.type(String.serializer()), Place.Line, Text)
+    register(RendererMatch.type(String.serializer()), TextInput)
+    // Above plain text, which matches the same field.
+    val multiline = RendererMatch.type(String.serializer()).copy(requireAnnotations = setOf(Multiline::class), priority = 2.0)
+    register(multiline, Place.Line, FirstLine)
+    register(multiline, Place.Block, MultilineText)
+    register(multiline, MultilineText)
 
     val wholeNumber = RendererId("number")
     val decimal = RendererId("decimal")
-    register(TypeMatch.exactly(Int.serializer()), Place.Line, NumberView<Int>(wholeNumber, "Number", 10.rem) { TextFormat.Integer.reformat(it.toString()) })
-    register(TypeMatch.exactly(Int.serializer()), NumberInput(wholeNumber, "Number", 10.rem, { it.toDouble() }, { (it ?: throw IllegalArgumentException("Enter a whole number")).whole().toInt() }))
-    register(TypeMatch.exactly(Int.serializer().nullable), NumberInput(wholeNumber, "Number", 10.rem, { it?.toDouble() }, { it?.whole()?.toInt() }))
-    register(TypeMatch.exactly(Long.serializer()), Place.Line, NumberView<Long>(wholeNumber, "Number", 12.rem) { TextFormat.Integer.reformat(it.toString()) })
-    register(TypeMatch.exactly(Long.serializer()), NumberInput(wholeNumber, "Number", 12.rem, { it.toDouble() }, { (it ?: throw IllegalArgumentException("Enter a whole number")).whole().toLong() }))
-    register(TypeMatch.exactly(Long.serializer().nullable), NumberInput(wholeNumber, "Number", 12.rem, { it?.toDouble() }, { it?.whole()?.toLong() }))
-    register(TypeMatch.exactly(Double.serializer()), Place.Line, NumberView<Double>(decimal, "Decimal", 12.rem) { TextFormat.Decimal.reformat(it.toStringNoExponential()) })
-    register(TypeMatch.exactly(Double.serializer()), NumberInput(decimal, "Decimal", 12.rem, { it }, { it ?: throw IllegalArgumentException("Enter a number") }))
-    register(TypeMatch.exactly(Double.serializer().nullable), NumberInput(decimal, "Decimal", 12.rem, { it }, { it }))
+    register(RendererMatch.type(Int.serializer()), Place.Line, NumberView<Int>(wholeNumber, "Number", 10.rem) { TextFormat.Integer.reformat(it.toString()) })
+    register(RendererMatch.type(Int.serializer()), NumberInput(wholeNumber, "Number", 10.rem, { it.toDouble() }, { (it ?: throw IllegalArgumentException("Enter a whole number")).whole().toInt() }))
+    register(RendererMatch.type(Int.serializer().nullable), NumberInput(wholeNumber, "Number", 10.rem, { it?.toDouble() }, { it?.whole()?.toInt() }))
+    register(RendererMatch.type(Long.serializer()), Place.Line, NumberView<Long>(wholeNumber, "Number", 12.rem) { TextFormat.Integer.reformat(it.toString()) })
+    register(RendererMatch.type(Long.serializer()), NumberInput(wholeNumber, "Number", 12.rem, { it.toDouble() }, { (it ?: throw IllegalArgumentException("Enter a whole number")).whole().toLong() }))
+    register(RendererMatch.type(Long.serializer().nullable), NumberInput(wholeNumber, "Number", 12.rem, { it?.toDouble() }, { it?.whole()?.toLong() }))
+    register(RendererMatch.type(Double.serializer()), Place.Line, NumberView<Double>(decimal, "Decimal", 12.rem) { TextFormat.Decimal.reformat(it.toStringNoExponential()) })
+    register(RendererMatch.type(Double.serializer()), NumberInput(decimal, "Decimal", 12.rem, { it }, { it ?: throw IllegalArgumentException("Enter a number") }))
+    register(RendererMatch.type(Double.serializer().nullable), NumberInput(decimal, "Decimal", 12.rem, { it }, { it }))
 }

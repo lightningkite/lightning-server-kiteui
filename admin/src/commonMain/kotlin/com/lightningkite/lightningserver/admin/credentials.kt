@@ -8,7 +8,7 @@ import com.lightningkite.kiteui.forms.FieldVisibility
 import com.lightningkite.kiteui.forms.FormModule
 import com.lightningkite.kiteui.forms.Place
 import com.lightningkite.kiteui.forms.RendererId
-import com.lightningkite.kiteui.forms.TypeMatch
+import com.lightningkite.kiteui.forms.RendererMatch
 import kotlinx.serialization.descriptors.StructureKind
 import com.lightningkite.kiteui.forms.SignedIn
 import com.lightningkite.kiteui.forms.nowByMinute
@@ -182,7 +182,7 @@ val adminFormModule = remember {
     adminServer().formModule(adminAuthentication(), ::awaitPermissionsOf).also {
         it.signedIn = adminSignedIn
         it.remembered = rendererChoices
-        it.register(TypeMatch.kind(StructureKind.CLASS), Place.Detail, RecordPage)
+        it.register(RendererMatch(requireKinds = setOf(StructureKind.CLASS)), Place.Detail, RecordPage)
         val settings = formSettings()
         if (settings.showHiddenFields) {
             it.visibilitySettings.forEach { (fqn, visibility) ->

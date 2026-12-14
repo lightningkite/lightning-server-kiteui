@@ -39,7 +39,6 @@ internal object SetCards : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val intent = "Shows each item in turn, and adds and removes them."
     override val drawsLabel = true
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 10.rem
-    override fun priority(context: RenderContext<Any?>, module: FormModule): Float = 0.85f
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {

@@ -115,8 +115,8 @@ internal object ClosedDateRange : ViewRenderer<ClosedLocalDateRange>, EditRender
 }
 
 internal fun FormModule.registerDateRanges() {
-    register(TypeMatch.exactly(OngoingLocalDateRange.serializer()), Place.Line, OngoingDateRange)
-    register(TypeMatch.exactly(OngoingLocalDateRange.serializer()), OngoingDateRange)
-    register(TypeMatch.exactly(ClosedLocalDateRange.serializer()), Place.Line, ClosedDateRange)
-    register(TypeMatch.exactly(ClosedLocalDateRange.serializer()), ClosedDateRange)
+    register(RendererMatch.type(OngoingLocalDateRange.serializer()), Place.Line, OngoingDateRange)
+    register(RendererMatch.type(OngoingLocalDateRange.serializer()), OngoingDateRange)
+    register(RendererMatch.type(ClosedLocalDateRange.serializer()), Place.Line, ClosedDateRange)
+    register(RendererMatch.type(ClosedLocalDateRange.serializer()), ClosedDateRange)
 }

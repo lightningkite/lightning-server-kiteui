@@ -66,11 +66,10 @@ class RecordCardTest {
     @Test
     fun aModelOverrideAtCardDrawsEachCard() {
         val module = module { null }.apply {
-            register(TypeMatch.exactly(FieldsTestRacer.serializer()), Place.Card, object : ViewRenderer<FieldsTestRacer> {
+            register(RendererMatch.type(FieldsTestRacer.serializer(), priority = 3.0), Place.Card, object : ViewRenderer<FieldsTestRacer> {
                 override val id = RendererId("racer-card")
                 override val name = "Racer"
                 override val intent = "The app's own card for a racer."
-                override fun priority(context: RenderContext<FieldsTestRacer>, module: FormModule): Float = 3f
 
                 context(module: FormModule)
                 override fun ElementWriter.CanAddTheme.view(context: RenderContext<FieldsTestRacer>, value: Reactive<FieldsTestRacer>) {

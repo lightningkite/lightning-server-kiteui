@@ -27,7 +27,6 @@ class PlacesInRenderersTest {
         override val id = RendererId("shouted")
         override val name = "Shouted"
         override val intent = "Shows text in capitals, to tell it from the library's."
-        override fun priority(context: RenderContext<String>, module: FormModule): Float = 3f
 
         context(module: FormModule)
         override fun ElementWriter.CanAddTheme.view(context: RenderContext<String>, value: Reactive<String>) {
@@ -41,7 +40,7 @@ class PlacesInRenderersTest {
     fun aFieldOverrideInALineChangesThatColumnsCellsAndNothingElse() {
         val module = FormModule().apply {
             defaults()
-            register(TypeMatch.field(FieldsTestRacer.club), Place.Line, Shouted)
+            register(RendererMatch(specificField = FieldsTestRacer.club, priority = 3.0), Place.Line, Shouted)
         }
         val racers = listOf(FieldsTestRacer(name = "Ann", club = "Striders"))
         uiTest(content = {
@@ -60,7 +59,7 @@ class PlacesInRenderersTest {
     fun aFieldOverrideAtTitleChangesOnlyTheHeading() {
         val module = FormModule().apply {
             defaults()
-            register(TypeMatch.field(PlacesTask.summary), Place.Title, Shouted)
+            register(RendererMatch(specificField = PlacesTask.summary, priority = 3.0), Place.Title, Shouted)
         }
         uiTest(content = { module.view(RenderContext(PlacesTask.serializer(), place = Place.Title), task)() }) {
             waitForText("WALK DOG")
@@ -76,10 +75,22 @@ class PlacesInRenderersTest {
     }
 
     @Test
+    fun aLibraryRendererRegisteredForOneFieldAtTitleDrawsOnlyThatHeading() {
+        val module = FormModule().apply {
+            defaults()
+            register(RendererMatch(specificField = PlacesTask.summary, priority = 3.0), Place.Title, MultilineText)
+        }
+        fun summaryAt(place: Place) = RenderContext(String.serializer(), location = FieldLocation(task, PlacesTask.summary), place = place)
+        assertEquals(MultilineText.id, module.viewRenderer(summaryAt(Place.Title)).id)
+        assertEquals(Text.id, module.viewRenderer(summaryAt(Place.Line)).id)
+        assertEquals(Text.id, module.viewRenderer(RenderContext(String.serializer(), location = FieldLocation(task, PlacesTask.due), place = Place.Title)).id)
+    }
+
+    @Test
     fun aRegistrationWithinTheListReachesTheFieldsOfItsRecordsAndNothingOutside() {
         val module = FormModule().apply {
             // Within the list as the section it is registered at, though the page asks for Page and falls back to it.
-            register(TypeMatch.exactly(String.serializer()), Place.Line, Shouted, within = Enclosure(Place.Section, ListCards.id))
+            register(RendererMatch.type(String.serializer(), priority = 3.0), Place.Line, Shouted, within = Enclosure(Place.Section, ListCards.id))
             defaults()
             remembered = Signal(mapOf(ChoiceKey("Page:Task@/tasks") to ListCards.id))
         }
@@ -124,7 +135,6 @@ class PlacesInRenderersTest {
             override val id = RendererId("recorder")
             override val name = "Recorder"
             override val intent = "Notes the choice key of each record it draws."
-            override fun priority(context: RenderContext<PlacesTask>, module: FormModule): Float = 3f
 
             context(module: FormModule)
             override fun ElementWriter.CanAddTheme.view(context: RenderContext<PlacesTask>, value: Reactive<PlacesTask>) {
@@ -134,7 +144,7 @@ class PlacesInRenderersTest {
         }
         val module = FormModule().apply {
             defaults()
-            for (place in Place.entries) register(TypeMatch.exactly(PlacesTask.serializer()), place, recorder)
+            for (place in Place.entries) register(RendererMatch.type(PlacesTask.serializer(), priority = 3.0), place, recorder)
             remembered = Signal(
                 mapOf(
                     ChoiceKey("Block:Family.children") to ListCards.id,

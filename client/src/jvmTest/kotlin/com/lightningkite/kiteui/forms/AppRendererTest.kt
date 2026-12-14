@@ -24,7 +24,6 @@ class AppRendererTest {
         override val id = RendererId("shouted")
         override val name = "Shouted"
         override val intent = "Shows text in capitals, to tell it from the library's."
-        override fun priority(context: RenderContext<String>, module: FormModule): Float = 3f
 
         context(module: FormModule)
         override fun ElementWriter.CanAddTheme.view(context: RenderContext<String>, value: Reactive<String>) {
@@ -42,8 +41,8 @@ class AppRendererTest {
 
     private val module = FormModule().apply {
         defaults()
-        register(TypeMatch.exactly(String.serializer()), Place.Line, ShoutedText)
-        register(TypeMatch.exactly(String.serializer()), ShoutedText)
+        register(RendererMatch.type(String.serializer(), priority = 3.0), Place.Line, ShoutedText)
+        register(RendererMatch.type(String.serializer(), priority = 3.0), ShoutedText)
     }
     private val racer = Signal(FieldsTestRacer(name = "Ann", club = "Striders"))
 

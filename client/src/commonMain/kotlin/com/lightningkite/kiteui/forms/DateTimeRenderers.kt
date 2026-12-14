@@ -194,26 +194,26 @@ internal object OptionalTimeZoneSelect : EditRenderer<TimeZone?> {
 // ===== Registration =====
 
 internal fun FormModule.registerDateTimes() {
-    register(TypeMatch.exactly(Instant.serializer()), Place.Line, InstantText)
-    register(TypeMatch.exactly(Instant.serializer()), Place.Block, InstantRelative)
-    register(TypeMatch.exactly(Instant.serializer()), DateTimeInput<Instant>({ it.toLocalDateTime(TimeZone.currentSystemDefault()) }, { it?.toInstant(TimeZone.currentSystemDefault()) ?: throw IllegalArgumentException("Enter a date and time") }))
-    register(TypeMatch.exactly(Instant.serializer().nullable), DateTimeInput<Instant?>({ it?.toLocalDateTime(TimeZone.currentSystemDefault()) }, { it?.toInstant(TimeZone.currentSystemDefault()) }))
+    register(RendererMatch.type(Instant.serializer()), Place.Line, InstantText)
+    register(RendererMatch.type(Instant.serializer()), Place.Block, InstantRelative)
+    register(RendererMatch.type(Instant.serializer()), DateTimeInput<Instant>({ it.toLocalDateTime(TimeZone.currentSystemDefault()) }, { it?.toInstant(TimeZone.currentSystemDefault()) ?: throw IllegalArgumentException("Enter a date and time") }))
+    register(RendererMatch.type(Instant.serializer().nullable), DateTimeInput<Instant?>({ it?.toLocalDateTime(TimeZone.currentSystemDefault()) }, { it?.toInstant(TimeZone.currentSystemDefault()) }))
 
-    register(TypeMatch.exactly(LocalDateTime.serializer()), Place.Line, DateTimeText)
-    register(TypeMatch.exactly(LocalDateTime.serializer()), DateTimeInput<LocalDateTime>({ it }, { it ?: throw IllegalArgumentException("Enter a date and time") }))
-    register(TypeMatch.exactly(LocalDateTime.serializer().nullable), DateTimeInput<LocalDateTime?>({ it }, { it }))
+    register(RendererMatch.type(LocalDateTime.serializer()), Place.Line, DateTimeText)
+    register(RendererMatch.type(LocalDateTime.serializer()), DateTimeInput<LocalDateTime>({ it }, { it ?: throw IllegalArgumentException("Enter a date and time") }))
+    register(RendererMatch.type(LocalDateTime.serializer().nullable), DateTimeInput<LocalDateTime?>({ it }, { it }))
 
-    register(TypeMatch.exactly(LocalDate.serializer()), Place.Line, DateText)
-    register(TypeMatch.exactly(LocalDate.serializer()), DateInput<LocalDate>({ it }, { it ?: throw IllegalArgumentException("Enter a date") }))
-    register(TypeMatch.exactly(LocalDate.serializer().nullable), DateInput<LocalDate?>({ it }, { it }))
+    register(RendererMatch.type(LocalDate.serializer()), Place.Line, DateText)
+    register(RendererMatch.type(LocalDate.serializer()), DateInput<LocalDate>({ it }, { it ?: throw IllegalArgumentException("Enter a date") }))
+    register(RendererMatch.type(LocalDate.serializer().nullable), DateInput<LocalDate?>({ it }, { it }))
 
-    register(TypeMatch.exactly(LocalTime.serializer()), Place.Line, TimeText)
-    register(TypeMatch.exactly(LocalTime.serializer()), TimeInput<LocalTime>({ it }, { it ?: throw IllegalArgumentException("Enter a time") }))
-    register(TypeMatch.exactly(LocalTime.serializer().nullable), TimeInput<LocalTime?>({ it }, { it }))
+    register(RendererMatch.type(LocalTime.serializer()), Place.Line, TimeText)
+    register(RendererMatch.type(LocalTime.serializer()), TimeInput<LocalTime>({ it }, { it ?: throw IllegalArgumentException("Enter a time") }))
+    register(RendererMatch.type(LocalTime.serializer().nullable), TimeInput<LocalTime?>({ it }, { it }))
 
     // Deprecated only for storing a TimeZone; matching a field that already is one is what it's still for.
     @Suppress("DEPRECATION") val timeZone = TimeZone.serializer()
-    register(TypeMatch.exactly(timeZone), Place.Line, TimeZoneSelect)
-    register(TypeMatch.exactly(timeZone), TimeZoneSelect)
-    register(TypeMatch.exactly(timeZone.nullable), OptionalTimeZoneSelect)
+    register(RendererMatch.type(timeZone), Place.Line, TimeZoneSelect)
+    register(RendererMatch.type(timeZone), TimeZoneSelect)
+    register(RendererMatch.type(timeZone.nullable), OptionalTimeZoneSelect)
 }

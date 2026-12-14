@@ -32,9 +32,6 @@ internal object VirtualSealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val name = "Options"
     override val intent = "Picks which kind it is from a list, then shows or edits that kind's fields."
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 20.rem
-    // Told apart by the serializer's class, which a match can't see; below a sealed type's own renderer (1), such as a
-    // condition's or a modification's.
-    override fun priority(context: RenderContext<Any?>, module: FormModule): Float? = if (context.serializer is VirtualSealed.Concrete) 0.9f else null
 
     private fun VirtualSealedOption.displayName() = name.substringAfterLast('.').titleCase()
 
@@ -84,6 +81,14 @@ internal object VirtualSealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
 }
 
 internal fun FormModule.registerVirtualSealed() {
-    register(TypeMatch.kind(PolymorphicKind.SEALED), Place.Line, VirtualSealedOptions)
-    register(TypeMatch.kind(PolymorphicKind.SEALED), VirtualSealedOptions)
+    // Told apart by the serializer's class; below a sealed type's own renderer (1), such as a condition's or a
+    // modification's.
+    val virtualSealed = RendererMatch<Any?>(
+        requireKinds = setOf(PolymorphicKind.SEALED),
+        requireNullable = false,
+        requireOther = { context, _ -> context.serializer is VirtualSealed.Concrete },
+        priority = 0.9,
+    )
+    register(virtualSealed, Place.Line, VirtualSealedOptions)
+    register(virtualSealed, VirtualSealedOptions)
 }

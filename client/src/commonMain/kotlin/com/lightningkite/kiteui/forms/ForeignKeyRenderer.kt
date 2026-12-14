@@ -52,8 +52,6 @@ internal object ReferenceTitle : ViewRenderer<Any?> {
     override val name = "Title"
     override val intent = "Names the referenced record in a cell, without a link."
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 16.rem
-    // Above the id's own renderer (1, a Uuid's or a String's) and a record's title (0.6), where the module knows the type.
-    override fun priority(context: RenderContext<Any?>, module: FormModule): Float? = if (isReference(context, module)) 2f else null
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
@@ -95,8 +93,6 @@ internal object Reference : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val name = "Reference"
     override val intent = "Links to the referenced record, and picks one by searching."
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 16.rem
-    // Above the id's own renderer (1, a Uuid's or a String's) and a record's title (0.6), where the module knows the type.
-    override fun priority(context: RenderContext<Any?>, module: FormModule): Float? = if (isReference(context, module)) 2f else null
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
@@ -223,8 +219,15 @@ internal object Reference : ViewRenderer<Any?>, EditRenderer<Any?> {
 
 internal fun FormModule.registerForeignKey() {
     for (annotation in listOf(Annotations.References, Annotations.MultipleReferences)) {
-        register(TypeMatch.annotated(annotation, TypeMatch.anything), Place.Line, ReferenceTitle)
-        register(TypeMatch.annotated(annotation, TypeMatch.anything), Place.Block, Reference)
-        register(TypeMatch.annotated(annotation, TypeMatch.anything), Reference)
+        // Above the id's own renderer (1, a Uuid's or a String's) and a record's title (0.6), where the module knows
+        // the type.
+        val reference = RendererMatch<Any?>(
+            requireAnnotationNames = setOf(annotation),
+            requireOther = { context, module -> isReference(context, module) },
+            priority = 2.0,
+        )
+        register(reference, Place.Line, ReferenceTitle)
+        register(reference, Place.Block, Reference)
+        register(reference, Reference)
     }
 }

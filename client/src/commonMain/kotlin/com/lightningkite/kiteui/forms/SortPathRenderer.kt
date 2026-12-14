@@ -36,8 +36,6 @@ internal object SortChoice : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val name = "Sort"
     override val intent = "Picks a field to sort by and the direction."
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 20.rem
-    // Told apart by the serializer's class, which a match can't see.
-    override fun priority(context: RenderContext<Any?>, module: FormModule): Float? = if (context.serializer is SortPartSerializer<*>) 1f else null
 
     private val stringTypes = setOf(
         Char.serializer().descriptor.serialName,
@@ -136,7 +134,9 @@ internal object SortChoice : ViewRenderer<Any?>, EditRenderer<Any?> {
 
 internal fun FormModule.registerSortPath() {
     @Suppress("UNCHECKED_CAST")
-    val sortPart = TypeMatch.exactly(SortPartSerializer(NothingSerializer())) as TypeMatch<Any?>
+    // Told apart by the serializer's class, which the serial name doesn't promise.
+    val sortPart = RendererMatch.type(SortPartSerializer(NothingSerializer()))
+        .copy(requireOther = { context, _ -> context.serializer is SortPartSerializer<*> }) as RendererMatch<Any?>
     register(sortPart, Place.Line, SortChoice)
     register(sortPart, SortChoice)
 }

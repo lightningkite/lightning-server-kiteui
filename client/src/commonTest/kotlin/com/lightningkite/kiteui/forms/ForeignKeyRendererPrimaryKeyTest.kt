@@ -18,7 +18,6 @@ import com.lightningkite.services.database.optics.fields
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -91,7 +90,6 @@ class ForeignKeyRendererPrimaryKeyTest {
             ctx.hasAnnotation(IS_PRIMARY_KEY_FQN),
             "FkTestOrg._id references FkTestOrg itself, so it should be flagged as a primary key"
         )
-        assertNull(Reference.priority(ctx, module))
         assertFalse(
             module.editOptions(ctx).any { it.id == Reference.id },
             "The reference picker should not be offered for a self-referencing primary key"
@@ -120,7 +118,6 @@ class ForeignKeyRendererPrimaryKeyTest {
             renderToString = { "" },
         ))
 
-        assertEquals(2f, Reference.priority(ctx, module))
         assertEquals(
             Reference.id,
             module.editRenderer(ctx)?.id,

@@ -10,7 +10,6 @@ import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.lensing.lens
 import com.lightningkite.reactive.lensing.validation.MutableValidated
 import com.lightningkite.services.data.ExperimentalLightningServer
-import com.lightningkite.services.database.LazySerialDescriptor
 import com.lightningkite.services.database.WrappingSerializer
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
@@ -24,9 +23,6 @@ internal object Wrapped : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val name = "Value"
     override val intent = "Shows and edits the value it wraps, as that value's own renderer does."
 
-    // Told apart by the serializer's class, which a match can't see.  Above every renderer matched by kind or shape (at
-    // most 1.2), since its descriptor reports the kind and nullability of what it wraps.
-    override fun priority(context: RenderContext<Any?>, module: FormModule): Float? = if (context.serializer is WrappingSerializer<*, *>) 1.5f else null
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension? = module.width(inner(context).second)
 
     @Suppress("UNCHECKED_CAST")
@@ -54,7 +50,9 @@ internal object Wrapped : ViewRenderer<Any?>, EditRenderer<Any?> {
 }
 
 internal fun FormModule.registerWrapper() {
-    val wrapper = TypeMatch.shape("wrapper") { it is LazySerialDescriptor }
+    // Told apart by the serializer's class.  Above every renderer matched by kind (at most 1.2), since its descriptor
+    // reports the kind and nullability of what it wraps.
+    val wrapper = RendererMatch<Any?>(requireOther = { context, _ -> context.serializer is WrappingSerializer<*, *> }, priority = 1.5)
     register(wrapper, Place.Line, Wrapped)
     register(wrapper, Wrapped)
 }

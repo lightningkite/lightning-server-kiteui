@@ -31,9 +31,6 @@ internal object RecordTitle : ViewRenderer<Any?> {
     override val name = "Title"
     override val intent = "Names the record by its title fields."
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 30.rem
-    // A type with an editor of its own, like a coordinate, is drawn by that renderer in a line too; the module knows.
-    override fun priority(context: RenderContext<Any?>, module: FormModule): Float? =
-        if (!context.serializer.fields.isNullOrEmpty() && !module.hasOwnEditor(context)) 0.6f else null
 
     // At the record's own place, so an override of a title field at Title changes the heading and not a cell.
     private fun titleContext(context: RenderContext<Any?>, path: Optic<Any?, *>, location: FieldLocation<*>?): RenderContext<Any?> =
@@ -70,9 +67,6 @@ internal object RecordCard : ViewRenderer<Any?> {
     override val id = RendererId("record-card")
     override val name = "Card"
     override val intent = "Shows the record's title, status and main fields, and opens it."
-    // Only a stored record has a page to open; the module knows which are.
-    override fun priority(context: RenderContext<Any?>, module: FormModule): Float? =
-        if (module.typeInfo(context.serializer.descriptor.serialName) != null) 0.6f else null
 
     @Suppress("UNCHECKED_CAST")
     context(module: FormModule)
@@ -122,9 +116,6 @@ internal class Fields(override val developer: Boolean) : ViewRenderer<Any?>, Edi
     override val intent = "Shows and edits each field, in rows."
     override val drawsLabel = true
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 30.rem
-    // On a type with an editor of its own, which the module knows, this is only for developers.
-    override fun priority(context: RenderContext<Any?>, module: FormModule): Float? =
-        if (!context.serializer.fields.isNullOrEmpty() && module.hasOwnEditor(context) == developer) 0.6f else null
 
     /**
      * The fields to show of [value], each located in the record being edited: the record that holds [value] when the
@@ -192,15 +183,34 @@ public val Field<*, *>.group: String?
         ?.let { it as? SerializableAnnotationValue.StringValue }?.value
 
 internal fun FormModule.registerRecords() {
-    val record = TypeMatch.kind(StructureKind.CLASS)
-    register(record, Place.Line, RecordTitle)
-    register(record, Place.Card, RecordCard)
+    // A type with an editor of its own, like a coordinate, is drawn by that renderer in a line too, and its fields are
+    // only for developers; the module knows which types have one.
+    val plainRecord = RendererMatch<Any?>(
+        requireKinds = setOf(StructureKind.CLASS),
+        requireNullable = false,
+        requireOther = { context, module -> !context.serializer.fields.isNullOrEmpty() && !module.hasOwnEditor(context) },
+        priority = 0.6,
+    )
+    register(plainRecord, Place.Line, RecordTitle)
     val fields = Fields(developer = false)
-    register(record, Place.Block, fields)
-    register(record, fields)
+    register(plainRecord, Place.Block, fields)
+    register(plainRecord, fields)
+    val recordWithOwnEditor = plainRecord.copy(
+        requireOther = { context, module -> !context.serializer.fields.isNullOrEmpty() && module.hasOwnEditor(context) },
+    )
     val developerFields = Fields(developer = true)
-    register(record, Place.Block, developerFields)
-    register(record, developerFields)
+    register(recordWithOwnEditor, Place.Block, developerFields)
+    register(recordWithOwnEditor, developerFields)
+    // Only a stored record has a page to open; the module knows which are.
+    register(
+        RendererMatch(
+            requireKinds = setOf(StructureKind.CLASS),
+            requireOther = { context, module -> module.typeInfo(context.serializer.descriptor.serialName) != null },
+            priority = 0.6,
+        ),
+        Place.Card,
+        RecordCard,
+    )
 }
 
 internal fun Field<*, *>.serializableAnnotationsWithPkAnnotationIfId(fqn: String) = if(this.name == "_id" && this.serializableAnnotations.any {

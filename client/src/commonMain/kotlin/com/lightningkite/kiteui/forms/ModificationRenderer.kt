@@ -32,8 +32,6 @@ internal object ModificationFillIn : ViewRenderer<Modification<Any?>>, EditRende
     override val name = "Fill in the blank"
     override val intent = "Builds a change a part at a time: what to do, then the value to do it with."
     override fun width(context: RenderContext<Modification<Any?>>, module: FormModule): Dimension = 20.rem
-    // The serializer itself, which a match can't see, is what this reads the parts from.
-    override fun priority(context: RenderContext<Modification<Any?>>, module: FormModule): Float? = if (context.serializer is ModificationSerializer<*>) 1f else null
 
     private val wording: Map<String, String> = mapOf(
         Modification.Nothing.serializer().descriptor.serialName to "no change",
@@ -101,7 +99,9 @@ internal object ModificationFillIn : ViewRenderer<Modification<Any?>>, EditRende
 
 internal fun FormModule.registerModification() {
     @Suppress("UNCHECKED_CAST")
-    val modification = TypeMatch.exactly(Modification.serializer(NothingSerializer())) as TypeMatch<Modification<Any?>>
+    // The serializer itself, which the serial name doesn't promise, is what this reads the parts from.
+    val modification = RendererMatch.type(Modification.serializer(NothingSerializer()))
+        .copy(requireOther = { context, _ -> context.serializer is ModificationSerializer<*> }) as RendererMatch<Modification<Any?>>
     register(modification, Place.Line, ModificationFillIn)
     register(modification, ModificationFillIn)
 }

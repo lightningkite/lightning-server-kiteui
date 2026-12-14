@@ -47,7 +47,6 @@ internal object EnumName : ViewRenderer<Any?> {
     override val id = RendererId("dropdown")
     override val name = "Dropdown"
     override val intent = "Shows the option's name and picks one from a list."
-    override fun priority(context: RenderContext<Any?>, module: FormModule): Float = 0.9f
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 15.rem
 
     context(module: FormModule)
@@ -64,7 +63,6 @@ internal object Dropdown : EditRenderer<Any?> {
     override val id = EnumName.id
     override val name = EnumName.name
     override val intent = EnumName.intent
-    override fun priority(context: RenderContext<Any?>, module: FormModule): Float = 0.9f
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension {
         val longest = options(context).maxOfOrNull { label(context, it).length } ?: 0
         // The select's arrow takes about three characters more.
@@ -105,13 +103,6 @@ internal object Segmented : EditRenderer<Any?> {
     private fun label(context: RenderContext<Any?>, option: Any?): String =
         if (option == null) "None" else enumDisplayName(context.serializer, option)
 
-    // Above the dropdown (0.9) where a row of buttons holds the options.
-    override fun priority(context: RenderContext<Any?>, module: FormModule): Float? {
-        val entries = entries(context)
-        val fits = entries.size <= MAX_SEGMENTS && entries.all { enumDisplayName(context.serializer, it!!).length <= MAX_SEGMENT_LABEL }
-        return if (fits) 1f else null
-    }
-
     // Each label with a button's padding, about three characters.
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension =
         inputWidthFor(options(context).sumOf { label(context, it).length + 3 })
@@ -131,11 +122,18 @@ internal object Segmented : EditRenderer<Any?> {
 }
 
 internal fun FormModule.registerEnum() {
-    register(TypeMatch.kind(SerialKind.ENUM), Place.Line, EnumName)
-    register(TypeMatch.kind(SerialKind.ENUM), Dropdown)
-    register(TypeMatch.kind(SerialKind.ENUM), Segmented)
+    register(RendererMatch(requireKinds = setOf(SerialKind.ENUM), priority = 0.9), Place.Line, EnumName)
     // Each offers "N/A" or "None" itself, so it, rather than the optional value's checkbox, edits a nullable enum.
-    val nullableEnum = TypeMatch.shape("nullable enum") { it.isNullable && it.kind == SerialKind.ENUM }
-    register(nullableEnum, Dropdown)
-    register(nullableEnum, Segmented)
+    register(RendererMatch(requireKinds = setOf(SerialKind.ENUM), priority = 0.9), Dropdown)
+    // Above the dropdown where a row of buttons holds the options.
+    register(
+        RendererMatch(
+            requireKinds = setOf(SerialKind.ENUM),
+            requireOther = { context, _ ->
+                val entries = (context.serializer.nullElement() ?: context.serializer).enumValues()
+                entries.size <= MAX_SEGMENTS && entries.all { enumDisplayName(context.serializer, it!!).length <= MAX_SEGMENT_LABEL }
+            },
+        ),
+        Segmented,
+    )
 }

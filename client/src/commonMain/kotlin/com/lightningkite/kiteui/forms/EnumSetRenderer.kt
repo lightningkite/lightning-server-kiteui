@@ -22,7 +22,6 @@ internal object EnumCheckboxes : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val name = "Checkboxes"
     override val intent = "Ticks any number of the options."
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 15.rem
-    override fun priority(context: RenderContext<Any?>, module: FormModule): Float = 0.95f
 
     @Suppress("UNCHECKED_CAST")
     context(module: FormModule)

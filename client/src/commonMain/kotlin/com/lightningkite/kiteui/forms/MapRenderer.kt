@@ -33,7 +33,6 @@ internal object EntryCount : ViewRenderer<Any?> {
     override val id = RendererId("entry-count")
     override val name = "Count"
     override val intent = "Shows how many entries there are."
-    override fun priority(context: RenderContext<Any?>, module: FormModule): Float = 0.8f
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 10.rem
 
     context(module: FormModule)
@@ -49,7 +48,6 @@ internal object MapEntries : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val intent = "Shows each key beside its value, and adds and removes entries."
     override val drawsLabel = true
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension = 10.rem
-    override fun priority(context: RenderContext<Any?>, module: FormModule): Float = 0.8f
 
     @Suppress("UNCHECKED_CAST")
     private fun partContexts(context: RenderContext<Any?>): Pair<RenderContext<Any?>, RenderContext<Any?>> =
@@ -141,7 +139,8 @@ internal object MapEntries : ViewRenderer<Any?>, EditRenderer<Any?> {
 }
 
 internal fun FormModule.registerMap() {
-    register(TypeMatch.kind(StructureKind.MAP), Place.Line, EntryCount)
-    register(TypeMatch.kind(StructureKind.MAP), Place.Block, MapEntries)
-    register(TypeMatch.kind(StructureKind.MAP), MapEntries)
+    val map = RendererMatch<Any?>(requireKinds = setOf(StructureKind.MAP), requireNullable = false, priority = 0.8)
+    register(map, Place.Line, EntryCount)
+    register(map, Place.Block, MapEntries)
+    register(map, MapEntries)
 }

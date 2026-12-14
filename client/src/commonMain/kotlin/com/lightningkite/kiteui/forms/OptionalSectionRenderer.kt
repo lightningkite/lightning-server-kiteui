@@ -16,7 +16,6 @@ import com.lightningkite.reactive.lensing.lens
 import com.lightningkite.reactive.lensing.validation.MutableValidated
 import com.lightningkite.reactive.lensing.validation.validated
 import com.lightningkite.services.database.default
-import com.lightningkite.services.database.nullElement
 import com.lightningkite.services.database.optics.fields
 import kotlinx.serialization.ExperimentalSerializationApi
 
@@ -30,11 +29,6 @@ internal object OptionalSection : EditRenderer<Any?> {
     override val name = "Add / Remove"
     override val intent = "Adds the section when it is absent and removes it when it is there."
     override val drawsLabel = true
-    // Above the optional value's checkbox (0.4), for a record the module knows has no editor of its own.
-    override fun priority(context: RenderContext<Any?>, module: FormModule): Float? {
-        val inner = context.serializer.nullElement() ?: return null
-        return if (!inner.descriptor.isInline && !inner.fields.isNullOrEmpty() && !module.hasOwnEditor(context.notNull())) 0.5f else null
-    }
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Any?>, value: MutableValidated<Any?>) {

@@ -22,8 +22,6 @@ internal class Hex<T>(
     override val id = RendererId("hex")
     override val name = "Hex"
     override val intent = "Shows and types the number in hexadecimal, for bit flags and codes."
-    // Above JSON (0.1), so a Byte, which only developer renderers draw, is hex.
-    override fun priority(context: RenderContext<T>, module: FormModule): Float = 0.5f
     override val developer = true
     override fun width(context: RenderContext<T>, module: FormModule): Dimension = width
 
@@ -57,12 +55,13 @@ internal fun FormModule.registerHex() {
     val short = Hex<Short>(4, 8.rem, { it.toUShort().toString(16) }, { it.toUShort(16).toShort() })
     val int = Hex<Int>(8, 12.rem, { it.toUInt().toString(16) }, { it.toUInt(16).toInt() })
     val long = Hex<Long>(16, 18.rem, { it.toULong().toString(16) }, { it.toULong(16).toLong() })
-    register(TypeMatch.exactly(Byte.serializer()), Place.Line, byte)
-    register(TypeMatch.exactly(Byte.serializer()), byte)
-    register(TypeMatch.exactly(Short.serializer()), Place.Line, short)
-    register(TypeMatch.exactly(Short.serializer()), short)
-    register(TypeMatch.exactly(Int.serializer()), Place.Line, int)
-    register(TypeMatch.exactly(Int.serializer()), int)
-    register(TypeMatch.exactly(Long.serializer()), Place.Line, long)
-    register(TypeMatch.exactly(Long.serializer()), long)
+    // Above JSON (0.1), so a Byte, which only developer renderers draw, is hex.
+    register(RendererMatch.type(Byte.serializer(), priority = 0.5), Place.Line, byte)
+    register(RendererMatch.type(Byte.serializer(), priority = 0.5), byte)
+    register(RendererMatch.type(Short.serializer(), priority = 0.5), Place.Line, short)
+    register(RendererMatch.type(Short.serializer(), priority = 0.5), short)
+    register(RendererMatch.type(Int.serializer(), priority = 0.5), Place.Line, int)
+    register(RendererMatch.type(Int.serializer(), priority = 0.5), int)
+    register(RendererMatch.type(Long.serializer(), priority = 0.5), Place.Line, long)
+    register(RendererMatch.type(Long.serializer(), priority = 0.5), long)
 }
