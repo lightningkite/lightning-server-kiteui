@@ -55,7 +55,7 @@ internal object SimpleFilter : EditRenderer<Condition<Any?>> {
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Condition<Any?>>, value: MutableValidated<Condition<Any?>>) {
         val type = (context.serializer as ConditionSerializer<Any?>).inner
-        val parts = value.lens(get = { it.parts() }, set = { it.joined() })
+        val parts = value.lens(get = { it.andParts() }, set = { it.joinedWithAnd() })
         col {
             colOf(parts.lensByElementAssumingSetNeverManipulates()) { element ->
                 val part = element.flatten()
@@ -150,7 +150,7 @@ internal object SimpleFilter : EditRenderer<Condition<Any?>> {
 /** Each part of an And as a removable chip, worded by [chipText], wrapping onto more lines as needed. */
 context(form: FormModule)
 public fun <T> ElementWriter.CanAddTheme.conditionChips(condition: MutableReactive<Condition<T>>) {
-    val parts = condition.lens(get = { it.parts() }, set = { it.joined() })
+    val parts = condition.lens(get = { it.andParts() }, set = { it.joinedWithAnd() })
     // Hidden while empty, so it leaves no gap in the row it sits in.
     val chipRow: ElementWriter.(RowWrapping.() -> Unit) -> RowWrapping = { setup ->
         rowWrapping {
@@ -178,14 +178,14 @@ public fun <T> ElementWriter.CanAddTheme.conditionChips(condition: MutableReacti
 }
 
 /** A condition read as the flat And the editors show: `Always` has no parts, any other non-And is one. */
-public fun <T> Condition<T>.parts(): List<Condition<T>> = when (this) {
+public fun <T> Condition<T>.andParts(): List<Condition<T>> = when (this) {
     Condition.Always -> emptyList()
     is Condition.And -> conditions
     else -> listOf(this)
 }
 
-/** The condition whose [parts] these are. */
-public fun <T> List<Condition<T>>.joined(): Condition<T> = if (isEmpty()) Condition.Always else Condition.And(this)
+/** The condition whose [andParts] these are. */
+public fun <T> List<Condition<T>>.joinedWithAnd(): Condition<T> = if (isEmpty()) Condition.Always else Condition.And(this)
 
 /** The signed-in user: the serial name of their model, and their ID. */
 public data class SignedIn(val typeName: String, val id: Any)

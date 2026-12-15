@@ -154,14 +154,14 @@ class SimpleConditionTest {
 
     @Test
     fun alwaysIsZeroPartsAndBack() {
-        assertEquals(listOf(), Condition.Always.parts())
-        assertEquals(Condition.Always, listOf<Condition<FilterTestRecord>>().joined())
+        assertEquals(listOf(), Condition.Always.andParts())
+        assertEquals(Condition.Always, listOf<Condition<FilterTestRecord>>().joinedWithAnd())
     }
 
     @Test
     fun aSingleConditionIsOnePart() {
         val single = condition { it.bib gte 5 }
-        assertEquals(listOf(single), single.parts())
+        assertEquals(listOf(single), single.andParts())
     }
 
     @Test
@@ -171,14 +171,14 @@ class SimpleConditionTest {
         val bib = condition { it.bib gte 5 }
         val original = Condition.And(listOf(or, bib, nested))
 
-        val edited = original.parts().map { part ->
+        val edited = original.andParts().map { part ->
             val row = (part as Condition<Any?>).toFilterRow(type)
             if (row == null) part else row.copy(value = 6).toCondition() as Condition<FilterTestRecord>
-        }.joined()
+        }.joinedWithAnd()
         assertEquals(Condition.And(listOf(or, condition { it.bib gte 6 }, nested)), edited)
 
-        assertEquals(Condition.And(listOf(or, nested)), (original.parts() - bib).joined())
-        assertEquals(Condition.And(listOf(or, bib, nested, bib)), (original.parts() + bib).joined())
+        assertEquals(Condition.And(listOf(or, nested)), (original.andParts() - bib).joinedWithAnd())
+        assertEquals(Condition.And(listOf(or, bib, nested, bib)), (original.andParts() + bib).joinedWithAnd())
     }
 
     @Test

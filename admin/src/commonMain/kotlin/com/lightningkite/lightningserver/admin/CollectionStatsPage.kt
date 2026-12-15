@@ -30,7 +30,7 @@ import com.lightningkite.services.database.*
 import com.lightningkite.kiteui.forms.Annotations
 import com.lightningkite.kiteui.forms.RenderContext
 import com.lightningkite.kiteui.forms.readSerializer
-import com.lightningkite.kiteui.forms.parts
+import com.lightningkite.kiteui.forms.andParts
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.nullable
 import kotlin.math.roundToInt
@@ -300,7 +300,7 @@ fun <T> drillDownCondition(condition: Condition<T>, groupBy: Optic<T, Any?>, key
         groupBy.serializer.descriptor.isNullable -> (NotNullOptic(groupBy) as Optic<T, Any?>).mapCondition(Condition.Equal(key))
         else -> groupBy.mapCondition(Condition.Equal(key))
     }
-    return Condition.And(condition.parts() + group)
+    return Condition.And(condition.andParts() + group)
 }
 
 /**

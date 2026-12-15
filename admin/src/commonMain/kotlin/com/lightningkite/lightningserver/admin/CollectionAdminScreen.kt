@@ -390,12 +390,12 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
                         colOfExpensive(remember { forms.isMeFilters(mc.serializer) }) { (label, mine) ->
                             button {
                                 row {
-                                    centered.icon(Icon.done.resize(1.rem), "Shown") { ::opacity { if (mine in condition().parts()) 1.0 else 0.0 } }
+                                    centered.icon(Icon.done.resize(1.rem), "Shown") { ::opacity { if (mine in condition().andParts()) 1.0 else 0.0 } }
                                     centered.text(label)
                                 }
                                 onClick {
-                                    val parts = condition().parts()
-                                    condition.value = (if (mine in parts) parts - mine else parts + mine).joined()
+                                    val parts = condition().andParts()
+                                    condition.value = (if (mine in parts) parts - mine else parts + mine).joinedWithAnd()
                                     closePopovers()
                                 }
                             }
