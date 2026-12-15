@@ -5,6 +5,7 @@
 ### Forms: renames from the release review (breaking)
 
 - `field`/`fields` → `fieldForm` and `fieldsForm` (a `MutableValidated`, editing) and `fieldView` and `fieldsView` (a `Reactive`, read-only). The `fields` ones take `vararg paths` instead of a `List`; pass a list with `*paths.toTypedArray()`. `fieldsView` takes `enclosing` by name after the paths.
+- `ColumnInfo` and `exportCsv` are `@ExperimentalKiteUi`, like `renderTable` and `tableColumn`: their shape depends on an open design question about collection renderers. Opt in with `@OptIn(ExperimentalKiteUi::class)`.
 - `notSavedSummary` is gone from the library; it is presentation, and now lives in the admin. The library exposes `ElementContext.elementShowing(issue)`, the field currently showing an issue, for bringing it into view.
 
 ### Forms: renderer places (breaking)

@@ -90,6 +90,7 @@ public val AnyOptic<*>.readSerializer: KSerializer<Any?>
     }
 
 /** A table column: the field at [path], drawn in a line by [rendererSelected] if it is offered there, else by the module's choice. */
+@ExperimentalKiteUi
 @Serializable
 public data class ColumnInfo<T>(
     val path: AnyOptic<T>,
@@ -110,6 +111,7 @@ public data class ColumnInfo<T>(
 }
 
 /** What the table's header and an export's header row call this column. */
+@ExperimentalKiteUi
 internal val ColumnInfo<*>.header: String get() = path.fields.joinToString(" ") { it.displayName }
 
 /**
@@ -118,6 +120,7 @@ internal val ColumnInfo<*>.header: String get() = path.fields.joinToString(" ") 
  * leading `'` to stay text, except in a column of numbers, whose minus signs are their own.
  */
 @Suppress("UNCHECKED_CAST")
+@ExperimentalKiteUi
 public suspend fun <T> exportCsv(module: FormModule, items: List<T>, columns: List<ColumnInfo<T>>): String {
     val cellsByColumn = columns.map { column ->
         // Where the row's permissions hide the field, the server sent a placeholder: it never reaches the renderer, and

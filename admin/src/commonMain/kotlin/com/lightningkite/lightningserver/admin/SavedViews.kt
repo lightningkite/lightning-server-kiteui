@@ -1,3 +1,5 @@
+@file:OptIn(com.lightningkite.kiteui.ExperimentalKiteUi::class)
+
 package com.lightningkite.lightningserver.admin
 
 import com.lightningkite.kiteui.forms.ColumnInfo

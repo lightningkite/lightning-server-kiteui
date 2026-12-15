@@ -1,3 +1,5 @@
+@file:OptIn(com.lightningkite.kiteui.ExperimentalKiteUi::class)
+
 package com.lightningkite.lightningserver.admin
 
 import com.lightningkite.services.database.optics.*
@@ -599,7 +601,6 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
          * [wide], select the one shown beside the list.
          */
         @Suppress("UNCHECKED_CAST")
-        @OptIn(ExperimentalKiteUi::class)
         private fun ViewWriter.renderTable(wide: Boolean) {
             fun idOf(row: UnknownModel) = UrlProperties.encodeToString(mc.serializer._id().serializer, row._id)
             val items = remember { mc.query(query(), if (live()) RefreshPolicy.LIVE else RefreshPolicy(Duration.ZERO, 5.minutes)) }
