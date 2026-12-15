@@ -7,6 +7,7 @@
 - `field`/`fields` → `fieldForm` and `fieldsForm` (a `MutableValidated`, editing) and `fieldView` and `fieldsView` (a `Reactive`, read-only). The `fields` ones take `vararg paths` instead of a `List`; pass a list with `*paths.toTypedArray()`. `fieldsView` takes `enclosing` by name after the paths.
 - `Condition.parts()` and `List<Condition>.joined()` are now `andParts()` and `joinedWithAnd()` (the admin uses them, so they stay public).
 - Every renderer is named for what it is: `…ViewRenderer`, `…EditRenderer`, or `…Renderer` when it is both (`Table` is now `TableViewRenderer`, `Upload` `UploadEditRenderer`, `Fields` `FieldsRenderer`). `RendererId`s, which are stored in saved choices, are unchanged.
+- `pickByMagnitude(value, units)` is now `List<ValueUnit<T>>.pickByMagnitude(value)`, and internal: only the numeric unit renderers use it.
 - `Condition.friendly()` is now `toHumanReadableString()`.
 - `ColumnInfo` and `exportCsv` are `@ExperimentalKiteUi`, like `renderTable` and `tableColumn`: their shape depends on an open design question about collection renderers. Opt in with `@OptIn(ExperimentalKiteUi::class)`.
 - `notSavedSummary` is gone from the library; it is presentation, and now lives in the admin. The library exposes `ElementContext.elementShowing(issue)`, the field currently showing an issue, for bringing it into view.

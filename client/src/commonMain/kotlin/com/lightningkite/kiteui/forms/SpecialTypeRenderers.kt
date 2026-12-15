@@ -236,10 +236,10 @@ public class ValueUnit<T>(
  * to the smallest available physical unit when the value is sub-unit everywhere
  * (e.g. picometer-scale lengths), and to the canonical (first) unit at zero.
  */
-public fun <T> pickByMagnitude(value: T, units: List<ValueUnit<T>>): ValueUnit<T> {
-    if (units.size == 1) return units.first()
-    val candidates = units.map { it to abs(it.fromBase(value)) }
-    if (candidates.all { it.second < 1e-12 }) return units.first()
+internal fun <T> List<ValueUnit<T>>.pickByMagnitude(value: T): ValueUnit<T> {
+    if (size == 1) return first()
+    val candidates = map { it to abs(it.fromBase(value)) }
+    if (candidates.all { it.second < 1e-12 }) return first()
     candidates.filter { it.second >= 1.0 }
         .minByOrNull { it.second }
         ?.let { return it.first }
@@ -260,7 +260,7 @@ internal abstract class NumericValueClassRenderer<T : Any>(
         require(preferredUnits.isNotEmpty()) { "$name renderer requires at least one preferred unit" }
     }
 
-    open fun pickUnit(value: T): ValueUnit<T> = pickByMagnitude(value, preferredUnits)
+    open fun pickUnit(value: T): ValueUnit<T> = preferredUnits.pickByMagnitude(value)
 
     /** Format a value-in-unit for display. Default: round to 3 significant digits, comma-grouped. */
     open fun format(magnitude: Double): String = magnitude.toSignificantDigits(3).commaString()
