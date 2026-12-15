@@ -1,9 +1,10 @@
 // The sealed-polymorphic renderer's whole reason to exist: SealedClassItem is a plain Kotlin
 // `sealed class` (Paragraph/Image/Header/NestedArrayTest/NestedObject), so its serializer is
-// polymorphic and NormalSealedRenderer picks it up. SealedPolymorhphicModel wraps that as both a
+// polymorphic and the sealed options renderer picks it up. SealedPolymorhphicModel wraps that as both a
 // List<SealedClassItem> and a nullable single field, so both shapes get exercised.
 package com.lightningkite.lskiteuistarter.forms
 
+import com.lightningkite.kiteui.ExperimentalKiteUi
 import com.lightningkite.kiteui.Routable
 import com.lightningkite.kiteui.exceptions.PlainTextException
 import com.lightningkite.kiteui.forms.ColumnInfo
@@ -38,13 +39,14 @@ private class SealedModelTableContext(val module: FormModule, val columns: Signa
 class SealedModelListPage : Page {
     override val title: Reactive<String> get() = Constant("Sealed Models")
 
+    @OptIn(ExperimentalKiteUi::class)
     override fun ElementWriter.CanAddTheme.render() {
         val session = currentSessionNotNull
         val ctx = rememberSuspending {
             val module = session().formModule()
             SealedModelTableContext(
                 module,
-                Signal(SealedPolymorhphicModel.serializer().defaultColumns().map { ColumnInfo(it, module) })
+                Signal(SealedPolymorhphicModel.serializer().defaultColumns().map { ColumnInfo(it) })
             )
         }
         val items = remember { session().sealedPolymorhphicModels.query(Query(Condition.Always)) }
@@ -63,7 +65,7 @@ class SealedModelListPage : Page {
                     action = createNew
                 }
             }
-            subtext("SealedClassItem is a plain sealed class; NormalSealedRenderer renders both the single nullable `header` field and the `sealedClassItems` list of it.")
+            subtext("SealedClassItem is a plain sealed class; the sealed options renderer draws both the single nullable `header` field and the `sealedClassItems` list of it.")
 
             expanding.frame {
                 swapping(current = { ctx() }) { c ->

@@ -85,7 +85,7 @@ class CredentialsTest {
         val settings = AdminSettings()
         assertFalse(settings.showHiddenFields)
         assertFalse(settings.editAllFields)
-        assertFalse(settings.showAlternativeEditOptions)
+        assertFalse(settings.developerRenderers)
         assertFalse(settings.showEndpoints)
         assertNull(settings.unlockDestructiveActions)
         assertTrue(settings.liveData)
@@ -97,14 +97,14 @@ class CredentialsTest {
         val settings = AdminSettings(
             showHiddenFields = true,
             editAllFields = true,
-            showAlternativeEditOptions = true,
+            developerRenderers = true,
             showEndpoints = true,
             unlockDestructiveActions = now,
             liveData = false
         )
         assertTrue(settings.showHiddenFields)
         assertTrue(settings.editAllFields)
-        assertTrue(settings.showAlternativeEditOptions)
+        assertTrue(settings.developerRenderers)
         assertTrue(settings.showEndpoints)
         assertEquals(now, settings.unlockDestructiveActions)
         assertFalse(settings.liveData)
@@ -179,23 +179,24 @@ class CredentialsTest {
     }
 
     @Test
-    fun adminSettings_destructuring() {
+    fun adminSettings_keepsEachSetting() {
         val now = Clock.System.now()
         val settings = AdminSettings(
             showHiddenFields = true,
             editAllFields = true,
-            showAlternativeEditOptions = true,
+            developerRenderers = true,
+            fieldsInDeclaredOrder = true,
             showEndpoints = true,
             unlockDestructiveActions = now,
             liveData = false
         )
-        val (showHidden, editAll, showAlt, showEndpoints, unlock, live) = settings
-        assertTrue(showHidden)
-        assertTrue(editAll)
-        assertTrue(showAlt)
-        assertTrue(showEndpoints)
-        assertEquals(now, unlock)
-        assertFalse(live)
+        assertTrue(settings.showHiddenFields)
+        assertTrue(settings.editAllFields)
+        assertTrue(settings.developerRenderers)
+        assertTrue(settings.fieldsInDeclaredOrder)
+        assertTrue(settings.showEndpoints)
+        assertEquals(now, settings.unlockDestructiveActions)
+        assertFalse(settings.liveData)
     }
 
     // ============================================

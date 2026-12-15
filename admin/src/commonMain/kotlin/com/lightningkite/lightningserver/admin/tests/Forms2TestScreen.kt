@@ -8,6 +8,9 @@ import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.navigation.Page
 import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.direct.*
+import com.lightningkite.kiteui.views.l2.field
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import com.lightningkite.reactive.core.Signal
 import com.lightningkite.services.data.Description
 import com.lightningkite.services.data.Queryable
@@ -86,7 +89,6 @@ class Forms2TestScreen : Page {
             fileUpload = { fileRef ->
                 ServerFile("https://example.com/uploads/${fileRef.fileName()}")
             }
-            enableRendererSwitching = true
         }
 
         // Create mutable signals for testing
@@ -112,55 +114,55 @@ class Forms2TestScreen : Page {
                 card.col {
                     h2("Condition Editor")
 
-                    labeledForm(module, conditionVal, "Condition")
-                    labeledView(module, conditionVal, "Condition")
+                    field("Condition") { form(module, conditionVal) }
+                    field("Condition") { view(module, conditionVal) }
                 }
 
                 card.col {
                     h2("Modification Editor")
 
-                    labeledForm(module, modificationVal, "Modification")
-                    labeledView(module, modificationVal, "Modification")
+                    field("Modification") { form(module, modificationVal) }
+                    field("Modification") { view(module, modificationVal) }
                 }
 
                 card.col {
                     h2("Sort Editor")
 
-                    labeledForm(module, sortVal, "Sort")
-                    labeledView(module, sortVal, "Sort")
+                    field("Sort") { form(module, sortVal) }
+                    field("Sort") { view(module, sortVal) }
                 }
 
                 // Section: Primitive Forms
                 card.col {
                     h2("Primitive Types - Forms (Editable)")
 
-                    labeledForm(module, boolVal, "Boolean")
-                    labeledForm(module, stringVal, "String")
-                    labeledForm(module, intVal, "Int")
-                    labeledForm(module, longVal, "Long")
-                    labeledForm(module, doubleVal, "Double")
+                    field("Boolean") { form(module, boolVal) }
+                    field("String") { form(module, stringVal) }
+                    field("Int") { form(module, intVal) }
+                    field("Long") { form(module, longVal) }
+                    field("Double") { form(module, doubleVal) }
                 }
 
                 // Section: Nullable Types
                 card.col {
                     h2("Nullable Types - Forms")
 
-                    labeledForm(module, nullableStringVal, "Nullable String (with value)")
-                    labeledForm(module, nullableIntVal, "Nullable Int (null)")
+                    field("Nullable String (with value)") { form(module, nullableStringVal) }
+                    field("Nullable Int (null)") { form(module, nullableIntVal) }
                 }
 
                 // Section: Collections
                 card.col {
                     h2("Collections - Forms")
 
-                    labeledForm(module, stringListVal, "List<String>")
+                    field("List<String>") { form(module, stringListVal) }
                 }
 
                 // Section: Enum
                 card.col {
                     h2("Enum Types - Forms")
 
-                    labeledForm(module, enumVal, "TestEnum")
+                    field("TestEnum") { form(module, enumVal) }
                 }
 
                 // Section: Sets - by Claude
@@ -170,8 +172,8 @@ class Forms2TestScreen : Page {
                     val stringSetVal = Signal(setOf("apple", "banana", "cherry"))
                     val enumSetVal = Signal(setOf(TestEnum.OPTION_A, TestEnum.OPTION_C))
 
-                    labeledForm(module, stringSetVal, "Set<String>", "A set ensures unique values")
-                    labeledForm(module, enumSetVal, "Set<TestEnum>", "Select multiple enum values")
+                    field("Set<String>") { form(module, stringSetVal) }
+                    field("Set<TestEnum>") { form(module, enumSetVal) }
 
                     subtext { ::content { "String Set: ${stringSetVal()}" } }
                     subtext { ::content { "Enum Set: ${enumSetVal()}" } }
@@ -184,8 +186,8 @@ class Forms2TestScreen : Page {
                     val stringToIntMap = Signal(mapOf("one" to 1, "two" to 2, "three" to 3))
                     val stringToStringMap = Signal(mapOf("key1" to "value1", "key2" to "value2"))
 
-                    labeledForm(module, stringToIntMap, "Map<String, Int>", "String keys to integer values")
-                    labeledForm(module, stringToStringMap, "Map<String, String>", "String keys to string values")
+                    field("Map<String, Int>") { form(module, stringToIntMap) }
+                    field("Map<String, String>") { form(module, stringToStringMap) }
 
                     subtext { ::content { "String->Int Map: ${stringToIntMap()}" } }
                     subtext { ::content { "String->String Map: ${stringToStringMap()}" } }
@@ -194,18 +196,18 @@ class Forms2TestScreen : Page {
                 // Section: Complex Object
                 card.col {
                     h2("Complex Object - Form")
-                    labeledForm(module, testData, "TestFormData")
+                    field("TestFormData") { form(module, testData) }
                 }
 
                 // Section: Views (Read-only)
                 card.col {
                     h2("Read-Only Views")
 
-                    labeledView(module, boolVal, "Boolean (view)")
-                    labeledView(module, stringVal, "String (view)")
-                    labeledView(module, intVal, "Int (view)")
-                    labeledView(module, enumVal, "Enum (view)")
-                    labeledView(module, stringListVal, "List<String> (view)")
+                    field("Boolean (view)") { view(module, boolVal) }
+                    field("String (view)") { view(module, stringVal) }
+                    field("Int (view)") { view(module, intVal) }
+                    field("Enum (view)") { view(module, enumVal) }
+                    field("List<String> (view)") { view(module, stringListVal) }
                 }
 
                 // Section: Cell Views
@@ -215,19 +217,19 @@ class Forms2TestScreen : Page {
                     row {
                         sizeConstraints(width = 10.rem).card.col {
                             subtext("Boolean")
-                            cellView(module, boolVal)
+                            module.view(RenderContext(Boolean.serializer(), place = Place.Line), boolVal)()
                         }
                         sizeConstraints(width = 10.rem).card.col {
                             subtext("String")
-                            cellView(module, stringVal)
+                            module.view(RenderContext(String.serializer(), place = Place.Line), stringVal)()
                         }
                         sizeConstraints(width = 10.rem).card.col {
                             subtext("Int")
-                            cellView(module, intVal)
+                            module.view(RenderContext(Int.serializer(), place = Place.Line), intVal)()
                         }
                         sizeConstraints(width = 10.rem).card.col {
                             subtext("List")
-                            cellView(module, stringListVal)
+                            module.view(RenderContext(ListSerializer(String.serializer()), place = Place.Line), stringListVal)()
                         }
                     }
                 }
@@ -253,7 +255,7 @@ class Forms2TestScreen : Page {
                         )
                     )
 
-                    labeledView(module, tableData, "Table View")
+                    field("Table View") { view(module, tableData) }
                 }
 
                 // Section: ServerFile Renderer
@@ -265,9 +267,9 @@ class Forms2TestScreen : Page {
                     val fileVal = Signal<ServerFile?>(null)
                     val fileWithValue = Signal<ServerFile?>(ServerFile("https://example.com/sample-file.pdf"))
 
-                    labeledForm(module, fileVal, "ServerFile (null)")
-                    labeledForm(module, fileWithValue, "ServerFile (with value)")
-                    labeledView(module, fileWithValue, "ServerFile (view)")
+                    field("ServerFile (null)") { form(module, fileVal) }
+                    field("ServerFile (with value)") { form(module, fileWithValue) }
+                    field("ServerFile (view)") { view(module, fileWithValue) }
                 }
 
                 // Section: Current Values (for debugging)

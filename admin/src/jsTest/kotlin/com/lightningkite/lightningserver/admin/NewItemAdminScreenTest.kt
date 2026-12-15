@@ -182,6 +182,16 @@ class NewItemAdminScreenTest {
         assertEquals(5.0, result.score)
     }
 
+    /** "Contains" is how a related record on a list field is prefilled when added from its parent. */
+    @Test
+    fun testCoerceCollectionToContain() {
+        val contains = Condition.CollectionAnyElements<Collection<String>, String>(Condition.Equal("b"))
+        assertEquals(listOf("a", "b"), (listOf("a") as Collection<String>).coerce(contains))
+        assertEquals(listOf("b"), (listOf("b") as Collection<String>).coerce(contains))
+        assertEquals(setOf("a", "b"), (setOf("a") as Collection<String>).coerce(contains))
+        assertEquals(null, (null as Collection<String>?).coerce(Condition.IfNotNull(contains)))
+    }
+
     /**
      * Tests the coerce function with nested Condition.OnField (field within a field).
      * Covers the recursive nature of lines 95-99.

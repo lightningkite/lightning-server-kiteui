@@ -1,5 +1,7 @@
 package com.lightningkite.kiteui.forms
 
+import com.lightningkite.kiteui.models.Dimension
+import com.lightningkite.reactive.lensing.validation.IssueTracking
 import com.lightningkite.kiteui.models.Align
 import com.lightningkite.services.data.Acceleration
 import com.lightningkite.services.data.Area
@@ -23,7 +25,6 @@ import com.lightningkite.kiteui.views.centered
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.kiteui.views.fieldTheme
-import com.lightningkite.kiteui.views.l2.errorText
 import com.lightningkite.kiteui.views.direct.icon
 import com.lightningkite.reactive.context.reactive
 import com.lightningkite.reactive.core.Constant
@@ -35,8 +36,15 @@ import com.lightningkite.reactive.extensions.commaString
 import com.lightningkite.services.data.Cents
 import com.lightningkite.services.data.Cents.Companion.cents
 import com.lightningkite.services.data.Cents.Companion.dollars
-import com.lightningkite.services.data.toEmailAddress
 import com.lightningkite.services.data.toPhoneNumber
+import com.lightningkite.optics.asString
+import com.lightningkite.optics.lensWithBuffer
+import com.lightningkite.reactive.lensing.validation.validated
+import com.lightningkite.reactive.lensing.validation.MutableValidated
+import com.lightningkite.kiteui.models.rem
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.KSerializer
+import com.lightningkite.services.data.IsRawString
 import kotlin.collections.listOf
 import kotlin.math.abs
 import kotlin.math.floor
@@ -46,55 +54,101 @@ import kotlin.math.round
 import kotlin.uuid.Uuid
 
 // ===== UUID =====
-// by Claude
 
-public object UuidRenderer : Renderer<Uuid> {
-    override val name: String = "Uuid"  // by Claude
-    override fun form(context: RenderContext<Uuid>, value: MutableReactive<Uuid>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        row {
-            expanding.textInput {
-                content bind value.lens(
-                    get = { it.toString() },
-                    modify = { old, new ->
-                        try {
-                            Uuid.parse(new)
-                        } catch (e: Exception) {
-                            old
-                        }
-                    }
-                )
-            }
-            button {
-                icon(Icon.sync, "Regenerate")
-                onClick { value set Uuid.random() }
-            }
-        }
-    }
+internal object UuidTextViewRenderer : ViewRenderer<Uuid> {
+    override val id = RendererId("uuid")
+    override val name = "ID"
+    override val intent = "Shows an ID in full, and types or regenerates one."
+    override fun width(context: RenderContext<Uuid>, module: FormModule): Dimension = 24.rem
 
-    override fun view(context: RenderContext<Uuid>, value: Reactive<Uuid>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Uuid>, value: Reactive<Uuid>) {
         text { ::content { value().toString() } }
     }
-
-    override fun columnWidth(context: RenderContext<Uuid>, module: FormModule): Double = 24.0
 }
 
-// ===== EmailAddress =====
+internal object UuidInputEditRenderer : EditRenderer<Uuid> {
+    override val id = UuidTextViewRenderer.id
+    override val name = UuidTextViewRenderer.name
+    override val intent = UuidTextViewRenderer.intent
+    // Its 36 characters, and the regenerate button about five more wide.
+    override fun width(context: RenderContext<Uuid>, module: FormModule): Dimension = inputWidthFor(36 + 5)
 
-public object EmailAddressRenderer : Renderer<EmailAddress> {
-    override val name: String = "Email"  // by Claude
-    override fun form(context: RenderContext<EmailAddress>, value: MutableReactive<EmailAddress>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        col {
-            textInput {
-                content bind value.lens(
-                    get = { it.raw },
-                    set = { it.toEmailAddress() }
-                )
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Uuid>, value: MutableValidated<Uuid>) {
+        val typed = value.lensWithBuffer(
+            read = { it.toString() },
+            build = { Uuid.parseOrNull(it.trim()) ?: throw IllegalArgumentException("Not a valid ID") },
+        )
+        fieldTheme.row {
+            expanding.textInput { content bind typed }
+            button {
+                icon(Icon.sync, "Regenerate")
+                onClick { typed set Uuid.random().toString() }
             }
-            errorText()
         }
     }
+}
 
-    override fun view(context: RenderContext<EmailAddress>, value: Reactive<EmailAddress>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
+// ===== EmailAddress and PhoneNumber =====
+
+/** An email address or phone number as text cut to fit, for a cell, where a link would compete with the row's. */
+internal class RawTextViewRenderer<T : IsRawString> : ViewRenderer<T> {
+    override val id = RendererId("raw-text")
+    override val name = "Text"
+    override val intent = "Shows the address or number as plain text."
+    override fun width(context: RenderContext<T>, module: FormModule): Dimension = 20.rem
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<T>, value: Reactive<T>) {
+        text {
+            ::content { value().raw }
+            wraps = false
+            ellipsis = true
+        }
+    }
+}
+
+internal object EmailLinkViewRenderer : ViewRenderer<EmailAddress> {
+    override val id = RendererId("email")
+    override val name = "Email"
+    override val intent = "Links to write to the address, and types one."
+    override fun width(context: RenderContext<EmailAddress>, module: FormModule): Dimension = 20.rem
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<EmailAddress>, value: Reactive<EmailAddress>) {
+        externalLink {
+            text {
+                ::content { value().raw }
+                wraps = false
+                ellipsis = true
+            }
+            ::to { value().url }
+        }
+    }
+}
+
+internal object EmailInputEditRenderer : EditRenderer<EmailAddress> {
+    override val id = EmailLinkViewRenderer.id
+    override val name = EmailLinkViewRenderer.name
+    override val intent = EmailLinkViewRenderer.intent
+    // Most addresses are under 35 characters.
+    override fun width(context: RenderContext<EmailAddress>, module: FormModule): Dimension = inputWidthFor(35)
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<EmailAddress>, value: MutableValidated<EmailAddress>) {
+        fieldTheme.textInput { content bind value.asString() }
+    }
+}
+
+internal object PhoneLinkRenderer : ViewRenderer<PhoneNumber>, EditRenderer<PhoneNumber> {
+    override val id = RendererId("phone")
+    override val name = "Phone"
+    override val intent = "Links to call the number, and types one."
+    override fun width(context: RenderContext<PhoneNumber>, module: FormModule): Dimension = 15.rem
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<PhoneNumber>, value: Reactive<PhoneNumber>) {
         externalLink {
             text {
                 ::content { value().raw }
@@ -105,60 +159,28 @@ public object EmailAddressRenderer : Renderer<EmailAddress> {
         }
     }
 
-    override fun cellView(context: RenderContext<EmailAddress>, value: Reactive<EmailAddress>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text {
-            ::content { value().raw }
-            wraps = false
-            ellipsis = true
-        }
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<PhoneNumber>, value: MutableValidated<PhoneNumber>) {
+        // Not asString(), which shows only the last ten digits and so would drop a non-US country code.
+        fieldTheme.textInput { content bind value.lensWithBuffer(read = { it.raw }, build = { it.toPhoneNumber() }) }
     }
-
-    override fun columnWidth(context: RenderContext<EmailAddress>, module: FormModule): Double = 20.0
-}
-
-// ===== PhoneNumber =====
-
-public object PhoneNumberRenderer : Renderer<PhoneNumber> {
-    override val name: String = "Phone"  // by Claude
-    override fun form(context: RenderContext<PhoneNumber>, value: MutableReactive<PhoneNumber>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        col {
-            textInput {
-                content bind value.lens(
-                    get = { it.raw },
-                    set = { it.toPhoneNumber() }
-                )
-            }
-            errorText()
-        }
-    }
-
-    override fun view(context: RenderContext<PhoneNumber>, value: Reactive<PhoneNumber>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        externalLink {
-            text {
-                ::content { value().raw }
-                wraps = false
-                ellipsis = true
-            }
-            ::to { value().url }
-        }
-    }
-
-    override fun cellView(context: RenderContext<PhoneNumber>, value: Reactive<PhoneNumber>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text {
-            ::content { value().raw }
-            wraps = false
-            ellipsis = true
-        }
-    }
-
-    override fun columnWidth(context: RenderContext<PhoneNumber>, module: FormModule): Double = 15.0
 }
 
 // ===== GeoCoordinate =====
 
-public object GeoCoordinateRenderer : Renderer<GeoCoordinate> {
-    override val name: String = "Coordinates"  // by Claude
-    override fun form(context: RenderContext<GeoCoordinate>, value: MutableReactive<GeoCoordinate>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
+internal object CoordinatesRenderer : ViewRenderer<GeoCoordinate>, EditRenderer<GeoCoordinate> {
+    override val id = RendererId("coordinates")
+    override val name = "Coordinates"
+    override val intent = "Shows a latitude and longitude, and types each."
+    override fun width(context: RenderContext<GeoCoordinate>, module: FormModule): Dimension = 20.rem
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<GeoCoordinate>, value: Reactive<GeoCoordinate>) {
+        text { ::content { "${value().latitude}, ${value().longitude}" } }
+    }
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<GeoCoordinate>, value: MutableValidated<GeoCoordinate>) {
         row {
             expanding.fieldTheme.numberInput {
                 hint = "Latitude"
@@ -175,32 +197,6 @@ public object GeoCoordinateRenderer : Renderer<GeoCoordinate> {
                 )
             }
         }
-    }
-
-    override fun view(context: RenderContext<GeoCoordinate>, value: Reactive<GeoCoordinate>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text { ::content { "${value().latitude}, ${value().longitude}" } }
-    }
-
-    override fun columnWidth(context: RenderContext<GeoCoordinate>, module: FormModule): Double = 20.0
-
-    override fun labeledForm(
-        context: RenderContext<GeoCoordinate>,
-        value: MutableReactive<GeoCoordinate>,
-        module: FormModule,
-        label: String,
-        description: String?
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldWithoutBorder(label, description) { form(context, value, module)() }
-    }
-
-    override fun labeledView(
-        context: RenderContext<GeoCoordinate>,
-        value: Reactive<GeoCoordinate>,
-        module: FormModule,
-        label: String,
-        description: String?
-    ): ElementWriter.CanAddTheme.() -> Unit = {
-        fieldWithoutBorder(label, description) { view(context, value, module)() }
     }
 }
 
@@ -240,32 +236,37 @@ public class ValueUnit<T>(
  * to the smallest available physical unit when the value is sub-unit everywhere
  * (e.g. picometer-scale lengths), and to the canonical (first) unit at zero.
  */
-public fun <T> pickByMagnitude(value: T, units: List<ValueUnit<T>>): ValueUnit<T> {
-    if (units.size == 1) return units.first()
-    val candidates = units.map { it to abs(it.fromBase(value)) }
-    if (candidates.all { it.second < 1e-12 }) return units.first()
+internal fun <T> List<ValueUnit<T>>.pickByMagnitude(value: T): ValueUnit<T> {
+    if (size == 1) return first()
+    val candidates = map { it to abs(it.fromBase(value)) }
+    if (candidates.all { it.second < 1e-12 }) return first()
     candidates.filter { it.second >= 1.0 }
         .minByOrNull { it.second }
         ?.let { return it.first }
     return candidates.maxBy { it.second }.first
 }
 
-public abstract class NumericValueClassRenderer<T : Any>(
-    public override val name: String,
-    public val units: List<ValueUnit<T>>,
-    public val preferredUnits: List<ValueUnit<T>> = units,
-) : Renderer<T> {
+internal abstract class NumericValueClassRenderer<T : Any>(
+    override val id: RendererId,
+    override val name: String,
+    val units: List<ValueUnit<T>>,
+    val preferredUnits: List<ValueUnit<T>> = units,
+) : ViewRenderer<T>, EditRenderer<T> {
+    override val intent = "Shows the amount in a fitting unit, and types it in a unit picked from a list."
+    override fun width(context: RenderContext<T>, module: FormModule): Dimension = 16.rem
+
     init {
         require(units.isNotEmpty()) { "$name renderer requires at least one unit" }
         require(preferredUnits.isNotEmpty()) { "$name renderer requires at least one preferred unit" }
     }
 
-    public open fun pickUnit(value: T): ValueUnit<T> = pickByMagnitude(value, preferredUnits)
+    open fun pickUnit(value: T): ValueUnit<T> = preferredUnits.pickByMagnitude(value)
 
     /** Format a value-in-unit for display. Default: round to 3 significant digits, comma-grouped. */
-    public open fun format(magnitude: Double): String = magnitude.toSignificantDigits(3).commaString()
+    open fun format(magnitude: Double): String = magnitude.toSignificantDigits(3).commaString()
 
-    override fun form(context: RenderContext<T>, value: MutableReactive<T>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<T>, value: MutableValidated<T>) {
         val initialUnit = value.state.getOrNull()?.let { pickUnit(it) } ?: preferredUnits.first()
         val unitChoice: MutableReactiveValue<ValueUnit<T>> = Signal(initialUnit)
         val unitOptions = Constant(units)
@@ -289,7 +290,8 @@ public abstract class NumericValueClassRenderer<T : Any>(
         }
     }
 
-    override fun view(context: RenderContext<T>, value: Reactive<T>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<T>, value: Reactive<T>) {
         text {
             ::content {
                 val v = value()
@@ -298,8 +300,6 @@ public abstract class NumericValueClassRenderer<T : Any>(
             }
         }
     }
-
-    override fun columnWidth(context: RenderContext<T>, module: FormModule): Double = 16.0
 }
 
 /**
@@ -326,7 +326,8 @@ private val dataSizeDecimalUnits: List<ValueUnit<DataSize>> = listOf(
     ValueUnit("GB", { it.decimalGigabytes }, { DataSize((it * 1_000_000_000.0).toLong()) }),
     ValueUnit("TB", { it.decimalTerabytes }, { DataSize((it * 1_000_000_000_000.0).toLong()) }),
 )
-public object DataSizeRenderer : NumericValueClassRenderer<DataSize>(
+internal object DataSizeRenderer : NumericValueClassRenderer<DataSize>(
+    id = RendererId("data-size"),
     name = "Data Size",
     units = dataSizeBinaryUnits + dataSizeDecimalUnits,
     preferredUnits = dataSizeBinaryUnits,
@@ -362,7 +363,8 @@ private val lengthMetricPreferred: List<ValueUnit<Length>> = listOf(
     ValueUnit("nm", { it.nanometer }, { Length(it * 1e-9) }),
     ValueUnit("km", { it.kilometers }, { Length(it * 1e3) }),
 )
-public object LengthRenderer : NumericValueClassRenderer<Length>(
+internal object LengthRenderer : NumericValueClassRenderer<Length>(
+    id = RendererId("length"),
     name = "Length",
     units = lengthMetricUnits + lengthImperialUnits,
     preferredUnits = lengthMetricPreferred,
@@ -382,7 +384,8 @@ private val areaMetricPreferred: List<ValueUnit<Area>> = listOf(
     ValueUnit("ha", { it.hectare }, { Area(it * 10_000.0) }),
     ValueUnit("km²", { it.squareKilometers }, { Area(it * 1e6) }),
 )
-public object AreaRenderer : NumericValueClassRenderer<Area>(
+internal object AreaRenderer : NumericValueClassRenderer<Area>(
+    id = RendererId("area"),
     name = "Area",
     units = areaMetricUnits + listOf(
         ValueUnit("acres", { it.acres }, { Area(it * 4046.8564224) }),
@@ -400,7 +403,8 @@ private val volumeMetricPreferred: List<ValueUnit<Volume>> = listOf(
     ValueUnit("L", { it.liters }, { Volume(it * 1e-3) }),
     ValueUnit("mL", { it.milliliters }, { Volume(it * 1e-6) }),
 )
-public object VolumeRenderer : NumericValueClassRenderer<Volume>(
+internal object VolumeRenderer : NumericValueClassRenderer<Volume>(
+    id = RendererId("volume"),
     name = "Volume",
     units = volumeMetricUnits + listOf(
         ValueUnit("fl oz", { it.liquidOunces }, { Volume(it * 2.957352956250001E-5) }),
@@ -425,7 +429,8 @@ private val massMetricPreferred: List<ValueUnit<Mass>> = listOf(
     ValueUnit("mg", { it.milligrams }, { Mass(it * 1e-6) }),
     ValueUnit("t", { it.tonnes }, { Mass(it * 1000.0) }),
 )
-public object MassRenderer : NumericValueClassRenderer<Mass>(
+internal object MassRenderer : NumericValueClassRenderer<Mass>(
+    id = RendererId("mass"),
     name = "Mass",
     units = massMetricUnits + listOf(
         ValueUnit("oz", { it.weightOunces }, { Mass(it * 0.028349523125) }),
@@ -439,7 +444,8 @@ private val speedMetricUnits: List<ValueUnit<Speed>> = listOf(
     ValueUnit("m/s", { it.metersPerSecond }, { Speed(it) }),
     ValueUnit("km/h", { it.kilometersPerHour }, { Speed(it * 0.2777777777777778) }),
 )
-public object SpeedRenderer : NumericValueClassRenderer<Speed>(
+internal object SpeedRenderer : NumericValueClassRenderer<Speed>(
+    id = RendererId("speed"),
     name = "Speed",
     units = speedMetricUnits + listOf(
         ValueUnit("ft/s", { it.feetPerSecond }, { Speed(it * 0.3048) }),
@@ -452,7 +458,8 @@ private val accelerationMetricUnits: List<ValueUnit<Acceleration>> = listOf(
     ValueUnit("m/s²", { it.metersPerSecondPerSecond }, { Acceleration(it) }),
     ValueUnit("km/h/s", { it.kilometersPerHourPerSecond }, { Acceleration(it * 0.2777777777777778) }),
 )
-public object AccelerationRenderer : NumericValueClassRenderer<Acceleration>(
+internal object AccelerationRenderer : NumericValueClassRenderer<Acceleration>(
+    id = RendererId("acceleration"),
     name = "Acceleration",
     units = accelerationMetricUnits + listOf(
         ValueUnit("ft/s²", { it.feetPerSecondPerSecond }, { Acceleration(it * 0.3048) }),
@@ -461,7 +468,8 @@ public object AccelerationRenderer : NumericValueClassRenderer<Acceleration>(
     preferredUnits = accelerationMetricUnits,
 )
 
-public object ForceRenderer : NumericValueClassRenderer<Force>(
+internal object ForceRenderer : NumericValueClassRenderer<Force>(
+    id = RendererId("force"),
     name = "Force",
     units = listOf(
         ValueUnit("N", { it.newtons }, { Force(it) }),
@@ -478,7 +486,8 @@ private val pressureMetricUnits: List<ValueUnit<Pressure>> = listOf(
     ValueUnit("kPa", { it.pascals / 1000.0 }, { Pressure(it * 1000.0) }),
     ValueUnit("bar", { it.bars }, { Pressure(it * 100_000.0) }),
 )
-public object PressureRenderer : NumericValueClassRenderer<Pressure>(
+internal object PressureRenderer : NumericValueClassRenderer<Pressure>(
+    id = RendererId("pressure"),
     name = "Pressure",
     units = pressureMetricUnits + listOf(
         ValueUnit("atm", { it.atmospheres }, { Pressure(it * 101325.0) }),
@@ -500,7 +509,8 @@ private val energyMetricUnits: List<ValueUnit<Energy>> = listOf(
 // directly from joules to dodge that bug.
 private const val JOULES_PER_KCAL: Double = 4184.0           // 1 kcal = 4184 J
 private const val JOULES_PER_BTU: Double = 1055.05585262     // 1 BTU = 1055.06 J
-public object EnergyRenderer : NumericValueClassRenderer<Energy>(
+internal object EnergyRenderer : NumericValueClassRenderer<Energy>(
+    id = RendererId("energy"),
     name = "Energy",
     units = energyMetricUnits + listOf(
         ValueUnit("kcal", { it.joules / JOULES_PER_KCAL }, { Energy(it * JOULES_PER_KCAL) }),
@@ -509,7 +519,8 @@ public object EnergyRenderer : NumericValueClassRenderer<Energy>(
     preferredUnits = energyMetricUnits,
 )
 
-public object PowerRenderer : NumericValueClassRenderer<Power>(
+internal object PowerRenderer : NumericValueClassRenderer<Power>(
+    id = RendererId("power"),
     name = "Power",
     units = listOf(
         ValueUnit("W", { it.watts }, { Power(it) }),
@@ -520,7 +531,8 @@ public object PowerRenderer : NumericValueClassRenderer<Power>(
 
 // Temperature: magnitude-based picking is misleading (273.15 K vs 0 °C is the
 // same temperature), so always default to °C.
-public object TemperatureRenderer : NumericValueClassRenderer<Temperature>(
+internal object TemperatureRenderer : NumericValueClassRenderer<Temperature>(
+    id = RendererId("temperature"),
     name = "Temperature",
     units = listOf(
         ValueUnit("°C", { it.celsius }, { Temperature(it) }),
@@ -532,7 +544,8 @@ public object TemperatureRenderer : NumericValueClassRenderer<Temperature>(
     ),
 )
 
-public object RelativeTemperatureRenderer : NumericValueClassRenderer<RelativeTemperature>(
+internal object RelativeTemperatureRenderer : NumericValueClassRenderer<RelativeTemperature>(
+    id = RendererId("temperature-difference"),
     name = "Temperature Difference",
     units = listOf(
         ValueUnit("Δ°C", { it.celsius }, { RelativeTemperature(it) }),
@@ -544,10 +557,38 @@ public object RelativeTemperatureRenderer : NumericValueClassRenderer<RelativeTe
     ),
 )
 
-public object CentsRenderer : Renderer<Cents> {
-    override val name: String = "Dollars and Cents"
-    override fun form(context: RenderContext<Cents>, value: MutableReactive<Cents>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        unpadded.row {
+internal object DollarsViewRenderer : ViewRenderer<Cents> {
+    override val id = RendererId("dollars")
+    override val name = "Dollars and cents"
+    override val intent = "Shows and types an amount of money."
+    override fun width(context: RenderContext<Cents>, module: FormModule): Dimension = 8.rem
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.view(context: RenderContext<Cents>, value: Reactive<Cents>) {
+        text {
+            align = Align.End
+            ::content { value().toString() }
+            wraps = false
+            ellipsis = true
+        }
+    }
+
+    /** "1234.50": a number a spreadsheet can add up, so no currency symbol or thousands separators. */
+    override suspend fun exportTexts(context: RenderContext<Cents>, values: List<Cents>, module: FormModule): List<String> =
+        values.map { value ->
+            value.toDollarsAndCents { dollars, cents, negative -> "${if (negative) "-" else ""}$dollars.${cents.toString().padStart(2, '0')}" }
+        }
+}
+
+internal object DollarsInputEditRenderer : EditRenderer<Cents> {
+    override val id = DollarsViewRenderer.id
+    override val name = DollarsViewRenderer.name
+    override val intent = DollarsViewRenderer.intent
+    override fun width(context: RenderContext<Cents>, module: FormModule): Dimension = inputWidthFor("$ 1,000,000.00".length)
+
+    context(module: FormModule)
+    override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Cents>, value: MutableValidated<Cents>) {
+        fieldTheme.unpadded.row {
             centered.padded.text("$")
             expanding.padded.numberInput {
                 align = Align.End
@@ -558,52 +599,40 @@ public object CentsRenderer : Renderer<Cents> {
             }
         }
     }
-
-    override fun view(context: RenderContext<Cents>, value: Reactive<Cents>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text {
-            align = Align.End
-            ::content { value().toString() }
-        }
-    }
-
-    override fun cellView(context: RenderContext<Cents>, value: Reactive<Cents>, module: FormModule): ElementWriter.CanAddTheme.() -> Unit = {
-        text {
-            align = Align.End
-            ::content { value().toString() }
-            wraps = false
-            ellipsis = true
-        }
-    }
-
-    override fun columnWidth(context: RenderContext<Cents>, module: FormModule): Double = 8.0
 }
 
 // ===== Registration =====
 
-public fun FormModule.registerSpecialTypes() {
-    register(Selector(type = "kotlin.uuid.Uuid"), UuidRenderer)
-    register(Selector(type = "com.lightningkite.uuid.Uuid"), UuidRenderer)
-    register(Selector(type = "com.lightningkite.Uuid"), UuidRenderer)
+internal fun FormModule.registerSpecialTypes() {
+    register(RendererMatch.type(Uuid.serializer()), Place.Line, UuidTextViewRenderer)
+    register(RendererMatch.type(Uuid.serializer()), UuidInputEditRenderer)
 
-    // Physical-quantity value classes — register both legacy (com.lightningkite)
-    // and new (com.lightningkite.services.data) fully-qualified names.
-    for (pkg in listOf("com.lightningkite", "com.lightningkite.services.data")) {
-        register(Selector(type = "$pkg.EmailAddress"), EmailAddressRenderer)
-        register(Selector(type = "$pkg.PhoneNumber"), PhoneNumberRenderer)
-        register(Selector(type = "$pkg.GeoCoordinate"), GeoCoordinateRenderer)
-        register(Selector(type = "$pkg.DataSize"), DataSizeRenderer)
-        register(Selector(type = "$pkg.Length"), LengthRenderer)
-        register(Selector(type = "$pkg.Area"), AreaRenderer)
-        register(Selector(type = "$pkg.Volume"), VolumeRenderer)
-        register(Selector(type = "$pkg.Mass"), MassRenderer)
-        register(Selector(type = "$pkg.Speed"), SpeedRenderer)
-        register(Selector(type = "$pkg.Acceleration"), AccelerationRenderer)
-        register(Selector(type = "$pkg.Force"), ForceRenderer)
-        register(Selector(type = "$pkg.Pressure"), PressureRenderer)
-        register(Selector(type = "$pkg.Energy"), EnergyRenderer)
-        register(Selector(type = "$pkg.Power"), PowerRenderer)
-        register(Selector(type = "$pkg.Temperature"), TemperatureRenderer)
-        register(Selector(type = "$pkg.RelativeTemperature"), RelativeTemperatureRenderer)
-        register(Selector(type = "$pkg.Cents"), CentsRenderer)
+    register(RendererMatch.type(EmailAddress.serializer()), Place.Line, RawTextViewRenderer())
+    register(RendererMatch.type(EmailAddress.serializer()), Place.Block, EmailLinkViewRenderer)
+    register(RendererMatch.type(EmailAddress.serializer()), EmailInputEditRenderer)
+    register(RendererMatch.type(PhoneNumber.serializer()), Place.Line, RawTextViewRenderer())
+    register(RendererMatch.type(PhoneNumber.serializer()), Place.Block, PhoneLinkRenderer)
+    register(RendererMatch.type(PhoneNumber.serializer()), PhoneLinkRenderer)
+    register(RendererMatch.type(GeoCoordinate.serializer()), Place.Line, CoordinatesRenderer)
+    register(RendererMatch.type(GeoCoordinate.serializer()), CoordinatesRenderer)
+    register(RendererMatch.type(Cents.serializer()), Place.Line, DollarsViewRenderer)
+    register(RendererMatch.type(Cents.serializer()), DollarsInputEditRenderer)
+
+    fun <T : Any> units(serializer: KSerializer<T>, renderer: NumericValueClassRenderer<T>) {
+        register(RendererMatch.type(serializer), Place.Line, renderer)
+        register(RendererMatch.type(serializer), renderer)
     }
+    units(DataSize.serializer(), DataSizeRenderer)
+    units(Length.serializer(), LengthRenderer)
+    units(Area.serializer(), AreaRenderer)
+    units(Volume.serializer(), VolumeRenderer)
+    units(Mass.serializer(), MassRenderer)
+    units(Speed.serializer(), SpeedRenderer)
+    units(Acceleration.serializer(), AccelerationRenderer)
+    units(Force.serializer(), ForceRenderer)
+    units(Pressure.serializer(), PressureRenderer)
+    units(Energy.serializer(), EnergyRenderer)
+    units(Power.serializer(), PowerRenderer)
+    units(Temperature.serializer(), TemperatureRenderer)
+    units(RelativeTemperature.serializer(), RelativeTemperatureRenderer)
 }

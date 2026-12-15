@@ -1,9 +1,10 @@
 // The forms engine's plain-data-class showcase: AppRelease mixes a String, a Boolean, a
 // LocalDate, a nullable enum, and a nullable List<ObjectWithArray> - one field of each shape
-// DataClassRenderer has to route to a different sub-renderer. The list page also exercises
+// the record's fields have to route to a different renderer. The list page also exercises
 // renderTable() over a live ModelCache collection.
 package com.lightningkite.lskiteuistarter.forms
 
+import com.lightningkite.kiteui.ExperimentalKiteUi
 import com.lightningkite.kiteui.Routable
 import com.lightningkite.kiteui.exceptions.PlainTextException
 import com.lightningkite.kiteui.forms.ColumnInfo
@@ -38,11 +39,12 @@ private class AppReleaseTableContext(val module: FormModule, val columns: Signal
 class AppReleaseListPage : Page {
     override val title: Reactive<String> get() = Constant("App Releases")
 
+    @OptIn(ExperimentalKiteUi::class)
     override fun ElementWriter.CanAddTheme.render() {
         val session = currentSessionNotNull
         val ctx = rememberSuspending {
             val module = session().formModule()
-            AppReleaseTableContext(module, Signal(AppRelease.serializer().defaultColumns().map { ColumnInfo(it, module) }))
+            AppReleaseTableContext(module, Signal(AppRelease.serializer().defaultColumns().map { ColumnInfo(it) }))
         }
         val releases = remember { session().appReleases.query(Query(Condition.Always)) }
 

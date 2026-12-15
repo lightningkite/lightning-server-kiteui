@@ -3,8 +3,11 @@ package com.lightningkite.lskiteuistarter
 import com.lightningkite.services.database.optics.*
 import com.lightningkite.services.data.*
 import com.lightningkite.services.database.HasId
+import com.lightningkite.services.database.TypedId
+import kotlin.jvm.JvmInline
 import com.lightningkite.services.files.ServerFile
 import kotlinx.datetime.*
+import com.lightningkite.services.data.OngoingLocalDateRange
 import kotlinx.serialization.Serializable
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -25,8 +28,8 @@ enum class AppPlatform {
 @Queryable
 data class AppRelease(
     override val _id: Uuid = Uuid.random(),
-    val version: String,
-    val platform: AppPlatform?,
+    @Group("release") val version: String,
+    @Group("release") val platform: AppPlatform?,
     val releaseDate: LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault()),
     val requiredUpdate: Boolean,
     val testNestedArrayTwice: List<ObjectWithArray>? =  null
@@ -41,8 +44,8 @@ data class ObjectWithArray(
 @Queryable
 data class User(
     override val _id: Uuid = Uuid.random(),
-    val email: EmailAddress,
-    val name: String = "No Name Specified",
+    @Group("identity") val email: EmailAddress,
+    @Group("identity") val name: String = "No Name Specified",
     val role: UserRole = UserRole.User,
 ) : HasId<Uuid> {
     @Queryable
@@ -155,5 +158,52 @@ data class Document(
     @References(User::class) val owner: Uuid? = null,
     val attachment: ServerFile? = null,
     val attachments: List<ServerFile> = emptyList(),
+    val createdAt: Instant = Clock.System.now(),
+) : HasId<Uuid>
+
+/**
+ * Demonstrates field-level permissions in the admin (see StaffMemberEndpoints): non-admins see every staff member
+ * but not their salary, may edit only their own record (but not add, remove or verify its emergency contact), and nobody
+ * can change a badge once issued.  The form checks
+ * the name's length and that a salary isn't set below zero.
+ */
+@Queryable
+data class StaffMember(
+    override val _id: StaffMember.ID = ID(Uuid.random()),
+    @Group("badge") @MaxLength(30) val name: String = "",
+    @Group("badge") val badge: String = "",
+    val salary: Int = 0,
+    @References(User::class) val user: Uuid? = null,
+    val mailingStreet: String = "",
+    @MaxLength(40) val mailingCity: String = "",
+    @MaxLength(10) val mailingPostalCode: String = "",
+    @Group("employment") @Status val employed: OngoingLocalDateRange = OngoingLocalDateRange(Clock.System.todayIn(TimeZone.currentSystemDefault())),
+    @Group("employment") @Status val terminatedAt: Instant? = null,
+    val emergencyContact: EmergencyContact? = null,
+) : HasId<StaffMember.ID> {
+    @Serializable
+    @JvmInline
+    @References(StaffMember::class)
+    value class ID(override val raw: Uuid) : TypedId<Uuid, ID> {
+        override fun toString(): String = raw.toString()
+    }
+}
+
+/** Only an admin marks a contact verified, so a non-admin may edit their contact's details but not add or remove it. */
+@Queryable
+data class EmergencyContact(
+    @MaxLength(60) val name: String = "",
+    @MaxLength(30) val relationship: String = "",
+    @MaxLength(20) val phone: String = "",
+    val email: EmailAddress? = null,
+    val verified: Boolean = false,
+)
+
+/** A note on a staff member.  The typed [staff] reference alone lists notes on the staff member's page; @Reverse only names them. */
+@Queryable
+data class StaffNote(
+    override val _id: Uuid = Uuid.random(),
+    @Reverse("Notes") val staff: StaffMember.ID,
+    val text: String = "",
     val createdAt: Instant = Clock.System.now(),
 ) : HasId<Uuid>

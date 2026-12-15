@@ -25,14 +25,12 @@ fun UserSession.formModule(): FormModule = FormModule().apply {
         fileRef.toServerFile(api.uploadEarlyEndpoint)
             ?: throw IllegalStateException("Upload failed: server did not return a file reference")
     }
-    typeInfo = { typeName ->
-        if (typeName == User.serializer().descriptor.serialName) {
-            TypeInfo(
-                serializer = User.serializer(),
-                cache = { users },
-                page = { id -> { com.lightningkite.lskiteuistarter.UserDetailPage(id.toString()) } },
-                renderToString = { id -> users.ref(id).awaitOnce()?.name ?: "Unknown user" },
-            )
-        } else null
-    }
+    types = listOf(
+        TypeInfo(
+            serializer = User.serializer(),
+            cache = { users },
+            page = { id -> { com.lightningkite.lskiteuistarter.UserDetailPage(id.toString()) } },
+            renderToString = { id -> users.ref(id).awaitOnce()?.name ?: "Unknown user" },
+        ),
+    )
 }

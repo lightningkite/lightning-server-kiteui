@@ -3,8 +3,9 @@ package com.lightningkite.optics
 import com.lightningkite.kiteui.views.direct.PhoneNumberFormat
 import com.lightningkite.services.data.EmailAddress
 import com.lightningkite.services.data.PhoneNumber
+import com.lightningkite.reactive.core.BaseListenable
 import com.lightningkite.reactive.core.MutableRemember
-import com.lightningkite.reactive.core.Reactive
+import com.lightningkite.reactive.core.Release
 import com.lightningkite.reactive.core.ReactiveState
 import com.lightningkite.reactive.extensions.value
 import com.lightningkite.reactive.lensing.validation.Issue
@@ -33,8 +34,21 @@ public fun <T, E> MutableValidated<T>.lensWithBuffer(
     val source = this
     val buffer = MutableRemember(stopListeningWhenOverridden = false) { read(source()) }
 
-    return object : MutableValidated<E>, Reactive<E> by buffer {
-        override val node: IssueNode = source.node.child()
+    return object : MutableValidated<E>, BaseListenable() {
+        // In the tree only while something listens, as a lens's node is, so the issue goes when the field's editor does.
+        override val node: IssueNode = IssueNode(parent = source.node)
+        private var stopForwarding: Release? = null
+
+        override fun activate() {
+            stopForwarding = buffer.addListener { invokeAllListeners() }
+            node.connect()
+        }
+
+        override fun deactivate() {
+            stopForwarding?.invoke()
+            stopForwarding = null
+            node.disconnect()
+        }
 
         override val state: ReactiveState<E>
             get() = buffer.state

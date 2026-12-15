@@ -1,3 +1,5 @@
+@file:OptIn(com.lightningkite.kiteui.ExperimentalKiteUi::class)
+
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.services.database.optics.*
@@ -7,6 +9,9 @@ import com.lightningkite.services.database.HasId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.assertFalse
+import com.lightningkite.lightningserver.db.runTest2
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -27,8 +32,8 @@ data class VoidablePayment(
 /**
  * The shape that broke the admin tables: a column path whose intermediate is nullable and whose
  * leaf is not. `voided.at` reads as null on every un-voided row, so the column has to be rendered
- * by a renderer that takes a null - the leaf's own `Instant` serializer picks [InstantRenderer],
- * which calls `Instant.toLocalDateTime` on the null and takes the whole table body down with it.
+ * by a renderer that takes a null - the leaf's own `Instant` serializer says no null can come, so a renderer for
+ * `Instant` is handed the null, calls `Instant.toLocalDateTime` on it and takes the whole table body down with it.
  */
 class AdminTableColumnNullIntermediateTest {
     private val module = FormModule().apply { defaults() }
@@ -48,8 +53,10 @@ class AdminTableColumnNullIntermediateTest {
     }
 
     @Test
-    fun theColumnIsRenderedByANullTolerantRenderer() {
-        assertEquals<Any?>(NullableInstantRenderer, ColumnInfo(column, module).renderer(module))
+    fun theColumnIsRenderedByANullTolerantRenderer() = runTest2 {
+        val info = ColumnInfo(column)
+        assertTrue(info.ctx.serializer.descriptor.isNullable)
+        assertEquals(listOf(""), module.exportTexts(info.ctx, listOf(null), info.viewRenderer(module)))
     }
 
     /**
@@ -59,6 +66,6 @@ class AdminTableColumnNullIntermediateTest {
      */
     @Test
     fun theLeafSerializerAloneWouldPickTheCrashingRenderer() {
-        assertEquals<Any?>(InstantRenderer, module.select(RenderContext(column.coerceToOptic().serializer)))
+        assertFalse(column.coerceToOptic().serializer.descriptor.isNullable)
     }
 }

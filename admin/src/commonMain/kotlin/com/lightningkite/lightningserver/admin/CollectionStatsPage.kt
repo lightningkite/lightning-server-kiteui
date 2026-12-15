@@ -1,38 +1,5 @@
 package com.lightningkite.lightningserver.admin
 
-// Reviewed by: Claude
-//
-// FILE PURPOSE:
-// Admin panel page for viewing collection statistics through grouping and aggregation.
-// Allows users to group data by any primitive field (including nested) and optionally
-// aggregate numeric fields using Sum, Average, or StandardDeviation operations.
-//
-// REVIEW FINDINGS:
-// ✓ No bugs identified
-// ✓ Edge cases handled (null conditions, nested paths, nullable serializers)
-// ✓ Error handling appropriate (try-catch in parseKey for malformed data)
-// ✓ Security: No injection risks - all user input is properly serialized/deserialized
-// ✓ Tests created and passing (17 tests, 100% pass rate)
-//
-// IMPROVEMENT SUGGESTIONS:
-// 1. Consider adding file-level KDoc explaining the page's purpose and usage
-// 2. The nullable assertion operator (!!) at line 47 could throw if collection doesn't exist
-//    - Consider adding better error handling or user feedback for missing collections
-// 3. The parseKey function handles multiple formats (JSON, null, StringArrayFormat) but
-//    lacks documentation explaining when each format is used
-// 4. Line 227: The millisecond detection uses string contains check which is fragile
-//    - Consider using annotation or more robust type checking
-// 5. Lines 159 & 211: Consider extracting the sorting logic (sortedByDescending { it.value })
-//    into a parameter or making it configurable (ascending vs descending)
-// 6. The toPath function could benefit from inline documentation explaining the nullable
-//    handling logic and when NotNullOptic wrapper is needed
-// 7. Consider adding a loading state indicator while rememberSuspending fetches data
-//    (currently shows nothing during the fetch)
-// 8. The empty state at line 146 ("Select something to group by") could link to help docs
-// 9. Duplicate code at lines 161-192 and 214-252 for rendering results - consider extraction
-// 10. The lens transformations in aggregateWritable/groupByWritable/conditionWritable all
-//     follow the same pattern - could be extracted to a helper function
-
 import com.lightningkite.services.database.optics.*
 import com.lightningkite.kiteui.QueryParameter
 import com.lightningkite.kiteui.Routable
@@ -60,8 +27,13 @@ import com.lightningkite.reactive.core.*
 import com.lightningkite.reactive.lensing.lens
 import com.lightningkite.services.data.StringArrayFormat
 import com.lightningkite.services.database.*
+import com.lightningkite.kiteui.forms.Annotations
+import com.lightningkite.kiteui.forms.RenderContext
+import com.lightningkite.kiteui.forms.readSerializer
+import com.lightningkite.kiteui.forms.andParts
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.nullable
+import kotlin.math.roundToInt
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.SerialKind
@@ -113,7 +85,14 @@ class CollectionStatsPage(val collectionName: String) : Page {
              -> true
         else -> false
     }
-    private fun KSerializer<*>.isGroupable() = this.descriptor.kind.let { it is PrimitiveKind || it == SerialKind.ENUM }
+    // A value class is a typed ID or a wrapped primitive, which the server groups by like the value inside.
+    private fun KSerializer<*>.isGroupable() = descriptor.isInline || descriptor.kind.let { it is PrimitiveKind || it == SerialKind.ENUM }
+
+    private fun AnyOptic<*>.isStatusOrBoolean(): Boolean {
+        val field = properties.last()
+        return field.serializableAnnotations.any { it.fqn == Annotations.Status } ||
+            (field.serializer.nullElement() ?: field.serializer).descriptor.kind == PrimitiveKind.BOOLEAN
+    }
 
     fun toPath(serializer: KSerializer<UnknownModel>, list: List<Field<*, *>>): Optic<UnknownModel, *> {
         @Suppress("UNCHECKED_CAST")
@@ -127,6 +106,7 @@ class CollectionStatsPage(val collectionName: String) : Page {
                 @Suppress("UNCHECKED_CAST")
                 out = (out as Optic<UnknownModel, Any>) + prop as Field<Any, Any?>
             }
+            lastNullable = prop.serializer.descriptor.isNullable
         }
         return out
     }
@@ -136,6 +116,16 @@ class CollectionStatsPage(val collectionName: String) : Page {
         val aggregateProperty = aggregateWritable(mc)
         val groupBy = groupByWritable(mc)
 
+        link {
+            ::to {
+                val condition = conditionString()
+                ;{ CollectionAdminPage(collectionName).also { it.conditionString.value = condition } }
+            }
+            row {
+                centered.icon(Icon.arrowBack.resize(1.rem), "Back")
+                centered.text("Back to list")
+            }
+        }
         row {
             menuButton {
                 dynamicTheme { if (condition() != Condition.Always) SelectedSemantic else null }
@@ -148,11 +138,13 @@ class CollectionStatsPage(val collectionName: String) : Page {
             weight(1f).field("Group By") {
                 select {
                     val candidates = mc.serializer.fields!!.flatMap {
-                        it.serializer.fields?.map { it2 ->
+                        it.serializer.takeUnless { s -> s.isGroupable() }?.fields?.map { it2 ->
                             toPath(mc.serializer, listOf(it, it2))
                         } ?: listOf(toPath(mc.serializer, listOf(it)))
                     }.filter { it.serializer.isGroupable() }
-                    bind(groupBy, Constant(listOf(null) + candidates), { it?.properties?.joinToString(" ") { it.displayName } ?: "N/A" })
+                        .sortedBy { !it.isStatusOrBoolean() }
+                    val offered = remember { listOf(null) + candidates.filter { loadedPermissions()[collectionName]?.getOrNull().countsAllRowsOf(it) } }
+                    bind(groupBy, offered, { it?.properties?.joinToString(" ") { it.displayName } ?: "N/A" })
                 }
             }
             weight(1f).field("Aggregate") {
@@ -162,7 +154,8 @@ class CollectionStatsPage(val collectionName: String) : Page {
                             toPath(mc.serializer, listOf(it, it2))
                         } ?: listOf(toPath(mc.serializer, listOf(it)))
                     }.filter { it.serializer.isAggregatable() }
-                    bind(aggregateProperty, Constant(listOf(null) + candidates), { it?.properties?.joinToString(" ") { it.displayName } ?: "N/A" })
+                    val offered = remember { listOf(null) + candidates.filter { loadedPermissions()[collectionName]?.getOrNull().countsAllRowsOf(it) } }
+                    bind(aggregateProperty, offered, { it?.properties?.joinToString(" ") { it.displayName } ?: "N/A" })
                 }
             }
             weight(1f).shownWhen { aggregateProperty() != null }.col {
@@ -181,54 +174,27 @@ class CollectionStatsPage(val collectionName: String) : Page {
                         }
 
                         aggregateProperty == null -> {
-                            val counts = rememberSuspending {
-                                mc.uncached.groupCount2(
-                                    GroupCountQuery(
-                                        condition = condition(),
-                                        groupBy = groupBy
-                                    )
-                                )
+                            val groups = rememberSuspending {
+                                val counts = mc.uncached.groupCount2(GroupCountQuery(condition = condition(), groupBy = groupBy))
+                                labelled(forms, path(groupBy), counts).sortedByDescending { it.value }
                             }
-                            val maxCount = remember { counts().values.maxOrNull()?.coerceAtLeast(1)?.toFloat() ?: 1f }
-                            themed(ListSemantic).recyclerView {
-                                children(remember { counts().entries.sortedByDescending { it.value } }, id = { it.key }) {
-                                    // A thin bar per group, scaled to the largest, so groups compare at a glance.
-                                    card.col {
-                                        row {
-                                                val ser = groupBy.coerceToOptic().serializer as KSerializer<Any?>
-                                                centered.expanding.view(
-                                                    context = forms,
-                                                    serializer = ser,
-                                                    readable = it.lens {
-                                                        parseKey(it.key, ser)
-                                                    },
-                                                    annotations = groupBy.properties.last().serializableAnnotations
-                                                )
-                                                expanding.link {
-                                                    text {
-                                                        align = Align.End
-                                                        ::content { it().value.let { n -> "$n " + (if (n == 1) mc.serializer.displayName else mc.serializer.displayName.pluralize()).lowercase() } }
-                                                    }
-                                                    ::to {
-                                                        val keyReq = (groupBy as Optic<UnknownModel, Any?>).eq(
-                                                            parseKey(
-                                                                it().key,
-                                                                ser
-                                                            )
-                                                        )
-                                                        val fullCondition = (condition() and keyReq).simplify()
-                                                        ;{
-                                                        CollectionAdminPage(collectionName).also {
-                                                            it.conditionString.value = DefaultJson.encodeToString(
-                                                                Condition.serializer(mc.serializer),
-                                                                fullCondition
-                                                            )
-                                                        }
-                                                    }
-                                                    }
+                            val total = remember { groups().sumOf { it.value } }
+                            val maxCount = remember { groups().maxOfOrNull { it.value }?.coerceAtLeast(1)?.toFloat() ?: 1f }
+                            col {
+                                subtext { ::content { "${mc.serializer.counted(total())} in all" } }
+                                expanding.themed(ListSemantic).recyclerView {
+                                    children(groups, id = { it.key }) { group ->
+                                        card.link {
+                                            ::to { listPage(mc, condition(), groupBy, group().key) }
+                                            // A thin bar per group, scaled to the largest, so groups compare at a glance.
+                                            col {
+                                                row {
+                                                    centered.expanding.text { ::content { group().label } }
+                                                    centered.text { ::content { "${mc.serializer.counted(group().value)} · ${percentOf(group().value, total())}" } }
                                                 }
+                                                progressBar { ::ratio { group().value.toFloat() / maxCount() } }
+                                            }
                                         }
-                                        progressBar { ::ratio { it().value.toFloat() / maxCount() } }
                                     }
                                 }
                             }
@@ -236,7 +202,7 @@ class CollectionStatsPage(val collectionName: String) : Page {
 
                         else -> {
                             val aggregation = rememberSuspending {
-                                mc.uncached.groupAggregate2(
+                                val values = mc.uncached.groupAggregate2(
                                     GroupAggregateQuery(
                                         aggregate = aggregationType(),
                                         condition(),
@@ -245,46 +211,20 @@ class CollectionStatsPage(val collectionName: String) : Page {
                                         (aggregateProperty as Optic<HasId<UnknownId>, out Number?>)
                                     )
                                 )
+                                labelled(forms, path(groupBy), values).sortedByDescending { it.value }
                             }
                             themed(ListSemantic).recyclerView {
-                                children(
-                                    remember { aggregation().entries.sortedByDescending { it.value } },
-                                    id = { it.key }) {
-                                    card.row {
-                                        val ser = groupBy.coerceToOptic().serializer as KSerializer<Any?>
-                                        centered.expanding.view(
-                                            context = forms,
-                                            serializer = ser,
-                                            readable = it.lens {
-                                                parseKey(it.key, ser)
-                                            },
-                                            annotations = groupBy.properties.last().serializableAnnotations
-                                        )
-                                        expanding.link {
-                                            text {
-                                                align = Align.End
+                                children(aggregation, id = { it.key }) { group ->
+                                    card.link {
+                                        ::to { listPage(mc, condition(), groupBy, group().key) }
+                                        row {
+                                            centered.expanding.text { ::content { group().label } }
+                                            centered.text {
                                                 ::content {
-                                                    if(aggregateProperty.properties.lastOrNull()?.name?.contains("millisecond", true) == true) {
-                                                        it().value?.milliseconds.toString()
+                                                    if (aggregateProperty.properties.lastOrNull()?.name?.contains("millisecond", true) == true) {
+                                                        group().value?.milliseconds.toString()
                                                     } else {
-                                                        "${it().value}"
-                                                    }
-                                                }
-                                            }
-                                            ::to {
-                                                val keyReq = (groupBy as Optic<UnknownModel, Any?>).eq(
-                                                    parseKey(
-                                                        it().key,
-                                                        ser
-                                                    )
-                                                )
-                                                val fullCondition = (condition() and keyReq).simplify()
-                                                ;{
-                                                    CollectionAdminPage(collectionName).also {
-                                                        it.conditionString.value = DefaultJson.encodeToString(
-                                                            Condition.serializer(mc.serializer),
-                                                            fullCondition
-                                                        )
+                                                        "${group().value}"
                                                     }
                                                 }
                                             }
@@ -296,6 +236,30 @@ class CollectionStatsPage(val collectionName: String) : Page {
                     }
                 }
             )
+        }
+    }
+
+    /** One group: its key, the text a person reads for it ("Not set" for none), and its count or aggregate. */
+    private class Group<V>(val key: Any?, val label: String, val value: V)
+
+    @Suppress("UNCHECKED_CAST")
+    private fun path(groupBy: AnyOptic<UnknownModel>) = groupBy as Optic<UnknownModel, Any?>
+
+    /** Each of the server's groups with its key read back and labelled as an export would word it: a reference by its title, an enum by its display name. */
+    private suspend fun <V> labelled(forms: FormModule, groupBy: Optic<UnknownModel, Any?>, byKey: Map<String, V>): List<Group<V>> {
+        val context = RenderContext(groupBy.readSerializer, groupBy.properties.last().serializableAnnotations)
+        val keys = byKey.keys.map { parseKey(it, groupBy.readSerializer) }
+        val labels = forms.exportTexts(context, keys)
+        return byKey.values.mapIndexed { index, value -> Group(keys[index], labels[index].ifBlank { "Not set" }, value) }
+    }
+
+    /** The list of the records in the group [key] of [groupBy], within [condition]. */
+    private fun listPage(mc: ModelCache<UnknownModel, UnknownId>, condition: Condition<UnknownModel>, groupBy: AnyOptic<UnknownModel>, key: Any?): () -> Page {
+        val narrowed = drillDownCondition(condition, path(groupBy), key)
+        return {
+            CollectionAdminPage(collectionName).also {
+                it.conditionString.value = DefaultJson.encodeToString(Condition.serializer(mc.serializer), narrowed)
+            }
         }
     }
 
@@ -315,7 +279,6 @@ class CollectionStatsPage(val collectionName: String) : Page {
         }
     }
 
-    // by Claude - simplified using lensJson utilities
     private fun aggregateWritable(mc: ModelCache<UnknownModel, UnknownId>) =
         aggregateString.lensJsonNullable(AnyOptic.serializer(mc.serializer).nullable)
 
@@ -324,4 +287,32 @@ class CollectionStatsPage(val collectionName: String) : Page {
 
     private fun conditionWritable(mc: ModelCache<UnknownModel, UnknownId>) =
         conditionString.lensJson(Condition.serializer(mc.serializer)) { Condition.Always }
+}
+
+/**
+ * [condition] narrowed to the records whose [groupBy] is [key], or isn't set for a null [key].  The narrowing is its own
+ * part, shaped as the simple filter editor writes it, so the list shows it as a filter that can be edited or removed.
+ */
+@Suppress("UNCHECKED_CAST")
+fun <T> drillDownCondition(condition: Condition<T>, groupBy: Optic<T, Any?>, key: Any?): Condition<T> {
+    val group = when {
+        key == null -> groupBy.mapCondition(Condition.Equal(null))
+        groupBy.serializer.descriptor.isNullable -> (NotNullOptic(groupBy) as Optic<T, Any?>).mapCondition(Condition.Equal(key))
+        else -> groupBy.mapCondition(Condition.Equal(key))
+    }
+    return Condition.And(condition.andParts() + group)
+}
+
+/**
+ * Whether grouping or aggregating by [path] counts every row: the server leaves out the rows a field is masked on, so a
+ * total over a field masked on some rows would quietly miss them.  False when the permissions aren't known.
+ */
+fun ModelPermissions<UnknownModel>?.countsAllRowsOf(path: AnyOptic<UnknownModel>): Boolean =
+    this?.readMask?.invoke(path) == Condition.Always
+
+/** [count]'s share of [total] as a whole percentage; "<1%" for a share too small to round up to one. */
+fun percentOf(count: Int, total: Int): String {
+    if (total == 0) return "0%"
+    val percent = (count * 100.0 / total).roundToInt()
+    return if (percent == 0 && count > 0) "<1%" else "$percent%"
 }

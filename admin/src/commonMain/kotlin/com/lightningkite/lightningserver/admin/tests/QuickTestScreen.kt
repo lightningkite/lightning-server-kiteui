@@ -39,7 +39,6 @@ class QuickTestPage: Page {
     override fun ElementWriter.CanAddTheme.render() {
         col {
             val module = FormModule().apply { defaults() }
-            module.enableRendererSwitching = true
             val s = Int.serializer().nullable
             field("Nullable int test") {
                 form(module, s, Signal<Int?>(null))

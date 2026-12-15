@@ -24,6 +24,7 @@ import com.lightningkite.services.database.eq
 import com.lightningkite.services.database.interceptChange
 import com.lightningkite.services.database.mask
 import com.lightningkite.services.database.SortPart
+import com.lightningkite.services.database.updateRestrictions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.toList
 import kotlinx.serialization.builtins.serializer
@@ -94,6 +95,11 @@ object RaceEndpoints : ServerBuilder() {
                     // a sort's read mask to the effective condition, so ordering by a field you cannot
                     // see silently drops rows.
                     readMask = if (official) Mask() else mask<Racer> { it.medicalNotes.mask("") },
+                    // Set by the signal above on every write, after these are checked, so an edit of them would be lost.
+                    updateRestriction = updateRestrictions {
+                        it.version.cannotBeModified()
+                        it.updatedAt.cannotBeModified()
+                    },
                 )
             },
         )

@@ -13,26 +13,27 @@ class NullableCollectionRendererTest {
     private val module = FormModule().apply { defaults() }
 
     @Test
-    fun nullableMapIsRenderedByNullableRenderer() {
+    fun aNullableMapIsEditedBehindACheckbox() {
         val context = RenderContext(MapSerializer(String.serializer(), String.serializer()).nullable)
-        assertEquals<Any?>(NullableRenderer, module.select(context))
+        assertEquals<Any?>(OptionalValueEditRenderer, module.editRenderer(context))
     }
 
     @Test
-    fun nullableListIsRenderedByNullableRenderer() {
+    fun aNullableListIsEditedBehindACheckbox() {
         val context = RenderContext(ListSerializer(String.serializer()).nullable)
-        assertEquals<Any?>(NullableRenderer, module.select(context))
+        assertEquals<Any?>(OptionalValueEditRenderer, module.editRenderer(context))
     }
 
     @Test
-    fun nullableSetIsRenderedByNullableRenderer() {
+    fun aNullableSetIsEditedBehindACheckbox() {
         val context = RenderContext(SetSerializer(String.serializer()).nullable)
-        assertEquals<Any?>(NullableRenderer, module.select(context))
+        assertEquals<Any?>(OptionalValueEditRenderer, module.editRenderer(context))
     }
 
     @Test
-    fun nullableServerFileIsRenderedByServerFileRenderer() {
+    fun nullableServerFileIsUploadedByTheFileRenderer() {
         val context = RenderContext(ServerFile.serializer().nullable)
-        assertEquals<Any?>(ServerFileRenderer, module.select(context))
+        assertEquals<Any?>(UploadEditRenderer, module.editRenderer(context))
+        assertEquals<Any?>(FileLinkViewRenderer, module.viewRenderer(context))
     }
 }

@@ -1,3 +1,5 @@
+@file:OptIn(com.lightningkite.kiteui.ExperimentalKiteUi::class)
+
 package com.lightningkite.kiteui.forms
 
 import com.lightningkite.services.database.optics.*
@@ -7,6 +9,7 @@ import com.lightningkite.services.database.HasId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import com.lightningkite.lightningserver.db.runTest2
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -44,14 +47,17 @@ class ColumnInfoNullablePathTest {
     }
 
     @Test
-    fun columnThroughNullableUsesNullTolerantRenderer() {
-        val column = ColumnInfo(paths.fromString("voided.at"), module)
-        assertEquals<Any?>(NullableInstantRenderer, column.renderer(module))
+    fun columnThroughNullableUsesNullTolerantRenderer() = runTest2 {
+        // The module draws a null itself when the column's type says it may be one, so a cell never hands it on.
+        val column = ColumnInfo(paths.fromString("voided.at"))
+        assertTrue(column.ctx.serializer.descriptor.isNullable)
+        assertEquals(listOf(""), module.exportTexts(column.ctx, listOf(null), column.viewRenderer(module)))
     }
 
     @Test
     fun directColumnStillUsesPlainRenderer() {
-        val column = ColumnInfo(paths.fromString("createdAt"), module)
-        assertEquals<Any?>(InstantRenderer, column.renderer(module))
+        val column = ColumnInfo(paths.fromString("createdAt"))
+        assertTrue(!column.ctx.serializer.descriptor.isNullable)
+        assertEquals(InstantTextViewRenderer.id, module.viewRenderer(column.ctx.copy(place = Place.Line))?.id)
     }
 }

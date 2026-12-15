@@ -2,8 +2,8 @@ package com.lightningkite.kiteui.forms
 
 import com.lightningkite.services.database.optics.*
 import com.lightningkite.kiteui.navigation.DefaultUriFormat
-import com.lightningkite.services.data.serialNameFQN
 import com.lightningkite.services.data.titleCase
+import com.lightningkite.services.data.serialNameFQN
 import com.lightningkite.services.database.*
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.serializer
@@ -16,8 +16,6 @@ import kotlin.time.Instant
  * - IDE navigation support
  * - Compile-time typo detection
  * - Single point of change if packages are refactored
- *
- * by Claude
  */
 public object Annotations {
     // Display & Labeling
@@ -30,6 +28,7 @@ public object Annotations {
     // Field Organization
     public const val Group: String = "com.lightningkite.services.data.Group"
     public const val Importance: String = "com.lightningkite.services.data.Importance"
+    public const val Status: String = "com.lightningkite.services.data.Status"
 
     // Visibility & Access
     public const val AdminHidden: String = "com.lightningkite.services.data.AdminHidden"
@@ -51,9 +50,6 @@ public object Annotations {
     public const val NaturalSort: String = "com.lightningkite.services.data.NaturalSort"
     public const val AdminTableColumns: String = "com.lightningkite.services.data.AdminTableColumns"
     public const val AdminTitleFields: String = "com.lightningkite.services.data.AdminTitleFields"
-
-    // Layout Control - by Claude
-    public const val HorizontalLayout: String = "com.lightningkite.services.data.HorizontalLayout"
 }
 
 // ===== RenderContext Annotation Helpers =====
@@ -66,14 +62,10 @@ public val RenderContext<*>.displayName: String
             .substringAfterLast('.')
             .titleCase()
 
-/** Get the description text, if any */
-public val RenderContext<*>.description: String?
-    get() = annotationString(Annotations.Description, "text")
-
-/** Get hint text for input fields, falling back to description or display name */
+/** Get hint text for input fields, falling back to the @Description */
 public val RenderContext<*>.hint: String?
     get() = annotationString(Annotations.Hint, "text")
-        ?: description
+        ?: annotationString(Annotations.Description, "text")
 
 /** Get the max length constraint, if specified */
 public val RenderContext<*>.maxLength: Int?
@@ -123,30 +115,16 @@ public val Field<*, *>.indexed: Boolean
         it.fqn == Annotations.Index
     }
 
-public fun Field<*, *>.visibility(module: FormModule): FieldVisibility =
-    serializableAnnotations.mapNotNull { module.visibilitySettings[it.fqn] }.minOrNull()
-        ?: when {
-            name == "_id" &&
-                    serializer.descriptor.serialNameFQN() == "com.lightningkite.Uuid" &&
-                    serializableAnnotations.none { it.fqn == Annotations.References } &&
-                    serializableAnnotations.none { it.fqn == Annotations.MultipleReferences }
-                -> module.visibilitySettings[Annotations.AdminHidden]!!
-
-            else -> FieldVisibility.EDIT
-        }
-
-
-private val titleFieldNames = setOf("name", "title", "label", "email", "slug", "key")
-
 /**
  * Determines the natural sort order for a type.
  *
  * This function examines the type's metadata to determine how instances should be sorted
  * by default. The priority order is:
  * 1. @NaturalSort annotation (explicit sort configuration)
- * 2. String-based _id field (ascending, for named identifiers)
- * 3. Instant/timestamp field (descending, for time-based data)
- * 4. First available field (ascending, as a fallback)
+ * 2. Instant/timestamp field (descending, for time-based data)
+ * 3. String-based _id field (ascending, for named identifiers)
+ * 4. The [defaultTitleFields] when they are a single text field (ascending)
+ * 5. First available field (ascending, as a fallback)
  *
  * ## Usage
  * Used by admin panels and collection views to determine default sort order when displaying lists.
@@ -160,19 +138,10 @@ public fun <T> KSerializer<T>.naturalSort(): List<SortPart<T>> {
         (it as? SerializableAnnotationValue.StringValue)?.value?.let {
             DefaultUriFormat.decodeFromString(SortPart.serializer(this@naturalSort), it)
         }
-    } ?: fields?.find {
-        !it.serializer.descriptor.isNullable && it.serializer.descriptor.serialName.substringBefore(
-            '/'
-        ) == "kotlinx.datetime.Instant"
-    }?.let {
+    } ?: describeSchema(this).mainDate?.let {
         // Timestamps - sort descending (most recent first)
         @Suppress("UNCHECKED_CAST")
-        listOf(
-            SortPart(
-                it as Field<T, Instant>,
-                ascending = false
-            )
-        )
+        listOf(SortPart(it as Optic<T, Instant>, ascending = false))
     } ?: fields?.find { it.name == "_id" && it.serializer == String.serializer() }?.let {
         // Named IDs (e.g., usernames, slugs) - sort ascending
         @Suppress("UNCHECKED_CAST")
@@ -182,15 +151,9 @@ public fun <T> KSerializer<T>.naturalSort(): List<SortPart<T>> {
                 ascending = true
             )
         )
-    } ?: fields?.find { it.name in titleFieldNames && it.serializer == String.serializer() }?.let {
-        // Named IDs (e.g., usernames, slugs) - sort ascending
+    } ?: describeSchema(this).title.singleOrNull()?.takeIf { it.serializer == String.serializer() }?.let {
         @Suppress("UNCHECKED_CAST")
-        listOf(
-            SortPart(
-                it as Field<T, String>,
-                ascending = true
-            )
-        )
+        listOf(SortPart(it as Optic<T, String>, ascending = true))
     } ?: fields?.firstOrNull()?.let {
         // Fallback: use first field, whatever it is
         listOf(
@@ -229,52 +192,43 @@ public fun <T> KSerializer<T>.defaultColumns(): List<Optic<T, *>> {
 }
 
 /**
- * Determines which fields should be used to display a human-readable title for this type.
- *
- * Returns a list of data class paths whose values will be combined to form a display title.
- * This is used when showing references to this type (e.g., in dropdowns, foreign key displays).
- *
- * ## Selection Strategy
- * 1. @AdminTitleFields annotation (explicit configuration)
- * 2. Field named "name"
- * 3. Field named "title"
- * 4. Field named "subject"
- * 5. Field named "label"
- * 6. Non-UUID _id field
- * 7. First 3 fields (as a last resort)
- *
- * ## Usage
- * ```kotlin
- * // For a User with fields: _id, username, email, createdAt
- * // Would return: [username] (matched by "name"-like convention)
- * val titleFields = User.serializer().defaultTitleFields()
- * ```
- *
- * @return List of paths to fields that should be used to display a title/label for instances
+ * The fields a record is known by: its title, a reference to it, a cell showing it whole, and the natural sort.
+ * `@AdminTitleFields` if given; else the first of the fields named name, title, subject, label, email, slug or key, in
+ * that order; else a non-Uuid `_id`; else the first field that isn't an ID (its own, a Uuid or a reference); else the
+ * first field.
  */
+@Suppress("UNCHECKED_CAST")
 public fun <T> KSerializer<T>.defaultTitleFields(): List<Optic<T, *>> {
-    val serializer = this
-    val it = serializer.fields!!
-    val dcps = AnyOpticSerializer(serializer)
-    val nameFields: List<Optic<T, *>> = serializer.serializableAnnotations.find {
-        it.fqn == "com.lightningkite.services.data.AdminTitleFields"
-    }?.values?.get("fields")?.let { it as? SerializableAnnotationValue.ArrayValue }
-        ?.value
-        ?.mapNotNull { it as? SerializableAnnotationValue.StringValue }
-        ?.map { it.value }
-        ?.toSet()
-        ?.let { matching ->
-            matching.map { dcps.fromString(it) as Optic<T, *> }
+    val fields = fields ?: return emptyList()
+    val annotated = serializableAnnotations.find { it.fqn == "com.lightningkite.services.data.AdminTitleFields" }
+        ?.values?.get("fields")?.let { it as? SerializableAnnotationValue.ArrayValue }
+        ?.value?.mapNotNull { (it as? SerializableAnnotationValue.StringValue)?.value }
+    if (annotated != null) {
+        val paths = annotated.distinct().mapNotNull { name ->
+            try {
+                AnyOpticSerializer(this).fromString(name) as Optic<T, *>
+            } catch (e: Exception) {
+                println("WARN: ${descriptor.serialName}'s @AdminTitleFields names \"$name\", which it doesn't have, so it is left out of the title. $e")
+                null
+            }
         }
-        ?: it.find { it.name == "name" }?.let(::listOf)
-        ?: it.find { it.name == "title" }?.let(::listOf)
-        ?: it.find { it.name == "subject" }
-            ?.let(::listOf)
-        ?: it.find { it.name == "label" }?.let(::listOf)
-        ?: it.find { it.name == "_id" && !it.serializer.descriptor.serialName.contains("Uuid") }
-            ?.let(::listOf)
-        ?: it.take(3) // Fallback: first 3 fields
-    return nameFields
+        if (paths.isNotEmpty()) return paths
+    }
+    titleFieldNames.firstNotNullOfOrNull { name -> fields.find { it.name == name } }?.let { return listOf(it) }
+    fields.find { it.name == "_id" && !it.serializer.descriptor.serialName.contains("Uuid") }?.let { return listOf(it) }
+    return listOfNotNull(fields.find { !it.isAnId() } ?: fields.firstOrNull())
+}
+
+/** What a record is called: its title fields joined with spaces. */
+public fun <T> KSerializer<T>.titleOf(item: T): String =
+    describeSchema(this).title.joinToString(" ") { it.get(item).toString() }
+
+private val titleFieldNames = listOf("name", "title", "subject", "label", "email", "slug", "key")
+
+private fun Field<*, *>.isAnId(): Boolean {
+    val type = serializer.nullElement() ?: serializer
+    return name == "_id" || type.descriptor.serialName.contains("Uuid") ||
+        referencedTypeName(RenderContext(type, serializableAnnotations)) != null
 }
 
 

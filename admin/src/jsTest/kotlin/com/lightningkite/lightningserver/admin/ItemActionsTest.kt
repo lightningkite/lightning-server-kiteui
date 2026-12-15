@@ -3,6 +3,7 @@ package com.lightningkite.lightningserver.admin
 import com.lightningkite.lightningserver.typed.LightningServerKSchema
 import com.lightningkite.lightningserver.typed.LightningServerKSchemaEndpoint
 import com.lightningkite.lightningserver.typed.LightningServerKSchemaInterface
+import com.lightningkite.services.database.VirtualAlias
 import com.lightningkite.services.database.VirtualTypeReference
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,20 +40,52 @@ class ItemActionsTest {
         belongsToInterface = belongsTo,
     )
 
+    private val staffId = type("demo.Staff.ID")
+    private val teamId = type("demo.Team.ID")
+
     private fun detect(vararg endpoints: LightningServerKSchemaEndpoint) = LightningServerKSchema(
         baseUrl = "http://localhost:8080",
         baseWsUrl = "ws://localhost:8080",
         structures = mapOf(),
         enums = mapOf(),
-        aliases = mapOf(),
+        aliases = listOf(staffId, teamId).associate { it.serialName to VirtualAlias(it.serialName, uuid, listOf()) },
         endpoints = endpoints.toList(),
         interfaces = listOf(
             model("/race/racer", "demo.Racer", uuid),
             model("/race/club", "demo.Club", uuid),
             model("/fcmTokens", "demo.FcmToken", string),
             model("/auth/session/sessions", "demo.Session", uuid),
+            model("/staff", "demo.Staff", staffId),
+            model("/teams", "demo.Team", teamId),
         ),
     ).detectItemActions().mapValues { (_, actions) -> actions.map { it.endpoint.summary } }
+
+    @Test
+    fun typedIdInRouteNeedsNoOtherEvidence() {
+        val found = detect(endpoint("/welcome/{who}", "Greet", routes = mapOf("who" to staffId)))
+        assertEquals(mapOf("/staff" to listOf("Greet")), found)
+    }
+
+    @Test
+    fun typedIdAsBody() {
+        val found = detect(endpoint("/promote", "Promote", input = staffId))
+        assertEquals(mapOf("/staff" to listOf("Promote")), found)
+    }
+
+    @Test
+    fun inputContainingATypedIdIsNotAnAction() {
+        assertEquals(mapOf(), detect(endpoint("/promote", "Promote Staff", input = type("demo.PromoteRequest"))))
+    }
+
+    @Test
+    fun twoModelsTypedIdsAreAmbiguous() {
+        assertEquals(mapOf(), detect(endpoint("/staff/{staff}/join/{team}", "Join", routes = mapOf("staff" to staffId, "team" to teamId))))
+    }
+
+    @Test
+    fun typedIdBesideOtherRouteParametersIsLeftOut() {
+        assertEquals(mapOf(), detect(endpoint("/staff/{staff}/note/{n}", "Note", routes = mapOf("staff" to staffId, "n" to string))))
+    }
 
     @Test
     fun routeUnderTheCollectionPath() {

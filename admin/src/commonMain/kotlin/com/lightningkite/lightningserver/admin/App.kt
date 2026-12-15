@@ -97,6 +97,9 @@ private const val APP_NAME = "Lightning Server Admin"
 /** Below this width the app bar's badge and account button shrink to make room for the title. */
 private val NARROW_BAR = 40.rem
 
+/** The widest a record's form or read view is drawn; on a wider window its lines get too long to follow. */
+internal val FORM_MAX_WIDTH = 60.rem
+
 /**
  * Main application entry point for the Lightning Server admin panel.
  *
@@ -190,10 +193,10 @@ private fun ReactiveContext.collectionMenuItems(): List<Nav.Item> {
             add(Nav.Link(title = "Renderer Gallery", icon = Icon.list) { com.lightningkite.lightningserver.admin.tests.RendererGalleryScreen() })
         }
 
-        // Auto-generate navigation items for each collection the user can read (Condition.Never
-        // means no read access at all), grouped by @Group and sorted alphabetically.
+        // A link to each collection unless the user is known not to read it (a link grants nothing; the server decides),
+        // grouped by @Group and sorted alphabetically.
         val groups = adminServer().models.entries
-            .filter { permissions[it.key]?.read != Condition.Never }
+            .filter { permissions[it.key]?.getOrNull()?.read != Condition.Never }
             .groupBy {
                 it.value.serializer.serializableAnnotations
                     .find { it.fqn == "com.lightningkite.services.data.Group" }

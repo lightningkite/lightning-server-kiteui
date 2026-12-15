@@ -1,40 +1,16 @@
-//
-// CODE REVIEW SUMMARY
-// ===================
-// HomePage is the main landing page for the admin panel, displaying:
-// - Server URL in the header
-// - Admin settings toggles (show endpoints, hidden fields, edit all, etc.)
-// - Server health status (CPU, memory, feature health)
-//
-// IMPROVEMENT SUGGESTIONS:
-//
-// 1. LARGE COMMENTED BLOCK (Lines 84-116): Contains unused theme preference UI code.
-//    Either implement this feature or remove the dead code.
-//
-// 2. NULL SAFETY (Line 121): The early return when adminAuthentication() is null means
-//    the health status section won't work for unauthenticated users. Consider showing
-//    an appropriate message instead of silently returning null.
-//
-// 3. MAGIC NUMBER (Line 22): The width constraint `40.rem` is hardcoded. Consider
-//    extracting to a constant like `SETTINGS_PANEL_WIDTH` for consistency.
-//
-// 4. MISSING LOADING STATE (Lines 119-125): When the health status is loading,
-//    there's no visual indicator. Consider adding a loading spinner.
-//
-// 5. ERROR HANDLING: If the health endpoint call fails, the status will be null.
-//    Consider catching exceptions and showing an error message.
-//
-// 6. ACCESSIBILITY: The settings toggles lack accessible labels/descriptions.
-//    Screen readers may not understand the purpose of each toggle.
-//
-// 7. MISSING KDOC: The HomePage class and render function lack documentation
-//    explaining the page's purpose and structure.
-//
 package com.lightningkite.lightningserver.admin
 
 import com.lightningkite.kiteui.Routable
+import com.lightningkite.kiteui.forms.ColumnInfo
+import com.lightningkite.kiteui.forms.defaultColumns
+import com.lightningkite.kiteui.forms.nowByMinute
 import com.lightningkite.kiteui.models.*
+import com.lightningkite.kiteui.navigation.DefaultJson
 import com.lightningkite.kiteui.navigation.Page
+import com.lightningkite.lightningserver.db.ModelCache
+import com.lightningkite.reactive.context.reactive
+import com.lightningkite.services.database.Condition
+import kotlinx.serialization.builtins.ListSerializer
 import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.lightningserver.networking.LsHttpMethod
@@ -64,6 +40,7 @@ class HomePage : Page {
                     h3("You're not signed in")
                     text("Sign in from the Account menu at the top right to see this server's collections and status.")
                 }
+                pinnedViews()
                 card.col {
                     h2("Settings")
                     settingRow(
@@ -97,10 +74,29 @@ class HomePage : Page {
                         adminSettings.lens(get = { it.editAllFields }, modify = { o, it -> o.copy(editAllFields = it) })
                     )
                     settingRow(
-                        "Show View Type Switcher",
-                        { "Lets you choose a different editor for each field." },
-                        adminSettings.lens(get = { it.showAlternativeEditOptions }, modify = { o, it -> o.copy(showAlternativeEditOptions = it) })
+                        "Developer Views",
+                        { "Offers JSON, hex and CSV views, and a menu on each field to choose how it is shown or edited." },
+                        adminSettings.lens(get = { it.developerRenderers }, modify = { o, it -> o.copy(developerRenderers = it) })
                     )
+                    settingRow(
+                        "Fields in Declared Order",
+                        { "Lists fields in the order the model declares them, instead of most important first." },
+                        adminSettings.lens(get = { it.fieldsInDeclaredOrder }, modify = { o, it -> o.copy(fieldsInDeclaredOrder = it) })
+                    )
+                    row {
+                        expanding.col {
+                            gap = 0.rem
+                            text("List Related Records Up To")
+                            subtext("A record's page lists the records pointing at it when there are at most this many, and links to them otherwise.  0 always links.")
+                        }
+                        centered.sizeConstraints(width = 5.rem).fieldTheme.numberInput {
+                            align = Align.End
+                            content bind adminSettings.lens(
+                                get = { it.inlineRelatedUpTo.toDouble() },
+                                modify = { o, it -> o.copy(inlineRelatedUpTo = it?.toInt()?.coerceAtLeast(0) ?: 0) }
+                            )
+                        }
+                    }
                     separator()
                     subtext("Developer")
                     settingRow(
@@ -159,6 +155,45 @@ class HomePage : Page {
                     }
                 }
 
+            }
+        }
+    }
+
+    /** A card per pinned saved view, with how many records it matches; one that can't be opened is shown disabled with Delete. */
+    private fun ViewWriter.pinnedViews() {
+        shownWhen { adminAuthentication() != null && savedViews().any { it.pinned } }.col {
+            h2("Pinned views")
+            rowWrapping {
+                reactive {
+                    clearChildren()
+                    val server = adminServer()
+                    for (view in savedViews().filter { it.pinned }) {
+                        val model = server.models[view.collection]
+                        val problem = view.problemWarned(model?.serializer)
+                        if (model == null || problem != null) sizeConstraints(width = 18.rem).card.col {
+                            themeChoice += DisabledSemantic
+                            text(view.name)
+                            subtext("Can't be opened.  $problem")
+                            button {
+                                text("Delete")
+                                onClick { changeSavedViews { it - view } }
+                            }
+                        } else sizeConstraints(width = 18.rem).card.link {
+                            to = { CollectionAdminPage(view.collection).also { it.showView(view) } }
+                            col {
+                                gap = 0.rem
+                                text(view.name)
+                                subtext(collectionTitle(view.collection))
+                                h3 {
+                                    @Suppress("UNCHECKED_CAST")
+                                    val mc = model.cache(adminAuthentication()) as ModelCache<UnknownModel, UnknownId>
+                                    val count = mc.count(view.matching(mc.serializer))
+                                    ::content { count().toString() }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

@@ -2,7 +2,7 @@
 // here - that's the `forms` package's job): ModelRef.modify()/.delete(), field
 // binding via com.lightningkite.serialization.lens + .asString(), and computing a diff with
 // lightningdb.modification(old, new) instead of hand-writing a Modification. Also the page a
-// foreign key to User opens (see forms/FormsSupport.kt's typeInfo wiring).
+// foreign key to User opens (see forms/FormsSupport.kt's types).
 package com.lightningkite.lskiteuistarter
 
 import com.lightningkite.kiteui.Routable
