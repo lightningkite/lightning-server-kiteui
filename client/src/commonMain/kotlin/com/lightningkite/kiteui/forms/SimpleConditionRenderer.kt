@@ -63,7 +63,7 @@ internal object SimpleFilter : EditRenderer<Condition<Any?>> {
                 swapping(current = { shape() }) { shape ->
                     row {
                         if (shape == null) {
-                            centered.expanding.text { ::content { part().friendly() } }
+                            centered.expanding.text { ::content { part().toHumanReadableString() } }
                         } else {
                             val (path, operator) = shape
                             centered.text(path.label)
@@ -165,7 +165,7 @@ public fun <T> ElementWriter.CanAddTheme.conditionChips(condition: MutableReacti
             val wording = Signal("")
             reactiveSuspending {
                 val shown = part()
-                wording.value = shown.friendly()
+                wording.value = shown.toHumanReadableString()
                 wording.value = form.chipText(shown)
             }
             centered.text { ::content { wording() } }
@@ -207,7 +207,7 @@ private fun Optic<Any?, Any?>.referencedTypeName(): String? =
     referencedTypeName(RenderContext(nonNullType, fields.last().serializableAnnotations))
 
 /**
- * How a chip words [part]: as [friendly], except that the value a field is compared with reads as the field's renderer
+ * How a chip words [part]: as [toHumanReadableString], except that the value a field is compared with reads as the field's renderer
  * exports it (a reference as its record's title), and the signed-in user as "me".
  */
 @Suppress("UNCHECKED_CAST")
@@ -225,7 +225,7 @@ internal suspend fun FormModule.chipText(part: Condition<*>): String {
             else -> break
         }
     }
-    val field = path.lastOrNull() ?: return part.friendly()
+    val field = path.lastOrNull() ?: return part.toHumanReadableString()
     val valueType = (field.serializer.nullElement() ?: field.serializer) as KSerializer<Any?>
     val context = RenderContext(valueType, field.serializableAnnotations)
     val me = signedIn()?.takeIf { it.typeName == referencedTypeName(context) }
@@ -238,7 +238,7 @@ internal suspend fun FormModule.chipText(part: Condition<*>): String {
         is Condition.NotEqual<*> -> rest.value?.let { "$name isn't ${texts(listOf(it))}" } ?: "$name is set"
         is Condition.Inside<*> -> "$name is " + texts(rest.values)
         is Condition.NotInside<*> -> "$name isn't " + texts(rest.values)
-        else -> part.friendly()
+        else -> part.toHumanReadableString()
     }
 }
 

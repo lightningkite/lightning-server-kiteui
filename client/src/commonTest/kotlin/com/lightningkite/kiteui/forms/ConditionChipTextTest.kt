@@ -56,8 +56,8 @@ class ConditionChipTextTest {
         val set = racers { it.club neq null }
         assertEquals("club is not set", module.chipText(notSet))
         assertEquals("club is set", module.chipText(set))
-        assertEquals("club is not set", notSet.friendly())
-        assertEquals("club is set", set.friendly())
+        assertEquals("club is not set", notSet.toHumanReadableString())
+        assertEquals("club is set", set.toHumanReadableString())
     }
 
     @Test

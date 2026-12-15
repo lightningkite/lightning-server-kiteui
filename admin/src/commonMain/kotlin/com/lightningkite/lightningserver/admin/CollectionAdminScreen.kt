@@ -521,12 +521,12 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
                         .distinct()
                 }
 
-                permissionRow("Read") { permissions().read.simplifyForReading().friendly() }
+                permissionRow("Read") { permissions().read.simplifyForReading().toHumanReadableString() }
                 permissionRow("Hidden fields", visibleIf = { hiddenFields().isNotEmpty() }) { hiddenFields().joinToString(", ") }
-                permissionRow("Create") { permissions().create.simplifyForReading().friendly() }
-                permissionRow("Update") { permissions().update.simplifyForReading().friendly() }
+                permissionRow("Create") { permissions().create.simplifyForReading().toHumanReadableString() }
+                permissionRow("Update") { permissions().update.simplifyForReading().toHumanReadableString() }
                 permissionRow("Restricted fields", visibleIf = { restrictedFields().isNotEmpty() }) { restrictedFields().joinToString(", ") }
-                permissionRow("Delete") { permissions().delete.simplifyForReading().friendly() }
+                permissionRow("Delete") { permissions().delete.simplifyForReading().toHumanReadableString() }
             }
         }
 
@@ -740,7 +740,7 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
                                 when (c) {
                                     Condition.Always -> "This will delete ALL ${mc.serializer.counted(itemCount())} in the collection."
                                     Condition.Never -> "No items will be deleted."
-                                    else -> "This will delete ${mc.serializer.counted(itemCount())} where ${c.friendly()}"
+                                    else -> "This will delete ${mc.serializer.counted(itemCount())} where ${c.toHumanReadableString()}"
                                 }
                             }
                         }

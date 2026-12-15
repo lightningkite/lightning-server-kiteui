@@ -112,13 +112,13 @@ private fun <T> Condition<T>.withEnumsCovered(): Condition<T> = when (this) {
  * Converts a Condition into a human-readable string for display.
  * Used in the UI to show users what filters are currently applied.
  */
-public fun Condition<*>.friendly(): String {
+public fun Condition<*>.toHumanReadableString(): String {
     return when (this) {
         Condition.Always -> "All"
-        is Condition.And<*> -> conditions.joinToString(" and ") { it.friendly() }
-        is Condition.Or<*> -> conditions.joinToString(" or ") { it.friendly() }
+        is Condition.And<*> -> conditions.joinToString(" and ") { it.toHumanReadableString() }
+        is Condition.Or<*> -> conditions.joinToString(" or ") { it.toHumanReadableString() }
         Condition.Never -> "None"
-        is Condition.OnField<*, *> -> this.key.displayName.lowercase() + " " + condition.friendly()
+        is Condition.OnField<*, *> -> this.key.displayName.lowercase() + " " + condition.toHumanReadableString()
         is Condition.Equal<*> -> if (value == null) "is not set" else "is $value"
         is Condition.NotEqual<*> -> if (value == null) "is set" else "isn't $value"
         is Condition.GreaterThan<*> -> "> $value"
@@ -129,14 +129,14 @@ public fun Condition<*>.friendly(): String {
         is Condition.NotInside<*> -> "isn't ${values.joinToString(" or ")}"
         is Condition.StringContains -> "contains $value"
         is Condition.GeoDistance -> "is within ${greaterThan.kilometers} km and ${lessThan.kilometers} km"
-        is Condition.IfNotNull<*> -> condition.friendly()
+        is Condition.IfNotNull<*> -> condition.toHumanReadableString()
 //        is Condition.IntBitsAnyClear -> TODO()
 //        is Condition.IntBitsAnySet -> TODO()
 //        is Condition.IntBitsClear -> TODO()
 //        is Condition.IntBitsSet -> TODO()
-        is Condition.CollectionAllElements<*, *> -> "all items are ${this.condition.friendly()}"
-        is Condition.CollectionAnyElements<*, *> -> "has any item that ${this.condition.friendly()}"
-        is Condition.Not<*> -> "not ${condition.friendly()}"
+        is Condition.CollectionAllElements<*, *> -> "all items are ${this.condition.toHumanReadableString()}"
+        is Condition.CollectionAnyElements<*, *> -> "has any item that ${this.condition.toHumanReadableString()}"
+        is Condition.Not<*> -> "not ${condition.toHumanReadableString()}"
         is Condition.RegexMatches -> "matches regex ${this.pattern}"
         else -> toString()
     }

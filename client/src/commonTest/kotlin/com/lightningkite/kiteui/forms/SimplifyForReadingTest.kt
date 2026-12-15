@@ -13,15 +13,15 @@ class SimplifyForReadingTest {
 
     @Test
     fun redundantPartsAreDropped() {
-        assertEquals("title is A", Condition.And(listOf(Condition.Always, Condition.And(listOf(titleIsA)))).simplifyForReading().friendly())
-        assertEquals("title is A", Condition.Or(listOf(Condition.Never, titleIsA)).simplifyForReading().friendly())
+        assertEquals("title is A", Condition.And(listOf(Condition.Always, Condition.And(listOf(titleIsA)))).simplifyForReading().toHumanReadableString())
+        assertEquals("title is A", Condition.Or(listOf(Condition.Never, titleIsA)).simplifyForReading().toHumanReadableString())
     }
 
     @Test
     fun aTestEveryValueOfAnEnumPassesIsAlways() {
         val anyStage = Condition<StatusTestRecord> { it.stage inside StatusTestStage.entries }
         assertEquals(Condition.Always, Condition.Or(listOf(anyStage, titleIsA)).simplifyForReading())
-        assertEquals("title is A", Condition.And(listOf(anyStage, titleIsA)).simplifyForReading().friendly())
+        assertEquals("title is A", Condition.And(listOf(anyStage, titleIsA)).simplifyForReading().toHumanReadableString())
     }
 
     @Test

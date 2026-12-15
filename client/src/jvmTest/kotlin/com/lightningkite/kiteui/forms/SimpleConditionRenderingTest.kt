@@ -144,7 +144,7 @@ class SimpleConditionRenderingTest {
         val condition = Signal<Condition<FilterTestRecord>>(Condition.And(listOf(nameIsAOrB, bibAtLeast5)))
         uiTest(content = { form(module, condition) }) {
             val snapshot = snapshot()
-            assertTrue(snapshot.contains("\"${nameIsAOrB.friendly()}\""), snapshot)
+            assertTrue(snapshot.contains("\"${nameIsAOrB.toHumanReadableString()}\""), snapshot)
             assertTrue(findAll("Name").none { "setValue" in it.actions }, snapshot)
             setValue(assertNotNull(findWithAction("5.0", "setValue"), snapshot).path, "7")
             val expected = Condition.And(listOf(nameIsAOrB, Condition<FilterTestRecord> { it.bib gte 7 }))
@@ -157,8 +157,8 @@ class SimpleConditionRenderingTest {
         val condition = Signal<Condition<FilterTestRecord>>(Condition.And(listOf(nameIsAOrB, bibAtLeast5)))
         uiTest(content = { with(module) { conditionChips(condition) } }) {
             val snapshot = snapshot()
-            assertTrue(snapshot.contains("\"${nameIsAOrB.friendly()}\""), snapshot)
-            assertTrue(snapshot.contains("\"${bibAtLeast5.friendly()}\""), snapshot)
+            assertTrue(snapshot.contains("\"${nameIsAOrB.toHumanReadableString()}\""), snapshot)
+            assertTrue(snapshot.contains("\"${bibAtLeast5.toHumanReadableString()}\""), snapshot)
             click(buttons().first())
             waitFor(description = "the Or to be removed") { condition.value == Condition.And(listOf(bibAtLeast5)) }
         }

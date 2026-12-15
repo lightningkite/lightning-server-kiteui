@@ -35,7 +35,7 @@ internal object ConditionSentence : ViewRenderer<Condition<Any?>> {
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Condition<Any?>>, value: Reactive<Condition<Any?>>) {
-        text { ::content { value().friendly() } }
+        text { ::content { value().toHumanReadableString() } }
     }
 }
 
