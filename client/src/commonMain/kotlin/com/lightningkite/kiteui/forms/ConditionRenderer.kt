@@ -27,7 +27,7 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.NothingSerializer
 
 /** A condition as a sentence, such as "name contains ann and bib >= 5". */
-internal object ConditionSentence : ViewRenderer<Condition<Any?>> {
+internal object ConditionSentenceViewRenderer : ViewRenderer<Condition<Any?>> {
     override val id = RendererId("sentence")
     override val name = "Sentence"
     override val intent = "Reads the condition as a sentence."
@@ -40,7 +40,7 @@ internal object ConditionSentence : ViewRenderer<Condition<Any?>> {
 }
 
 /** A condition built by picking each part's kind ("is", "and", "contains"), then filling in what that kind needs. */
-internal object ConditionFillIn : ViewRenderer<Condition<Any?>>, EditRenderer<Condition<Any?>> {
+internal object ConditionFillInRenderer : ViewRenderer<Condition<Any?>>, EditRenderer<Condition<Any?>> {
     override val id = RendererId("condition-fill-in")
     override val name = "Fill in the blank"
     override val intent = "Builds any condition, nested ones included, a part at a time."

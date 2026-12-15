@@ -31,7 +31,7 @@ import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 /** A sort part as one choice of field and direction, offered from the sortable fields of the type it sorts. */
-internal object SortChoice : ViewRenderer<Any?>, EditRenderer<Any?> {
+internal object SortChoiceRenderer : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("sort")
     override val name = "Sort"
     override val intent = "Picks a field to sort by and the direction."
@@ -137,6 +137,6 @@ internal fun FormModule.registerSortPath() {
     // Told apart by the serializer's class, which the serial name doesn't promise.
     val sortPart = RendererMatch.type(SortPartSerializer(NothingSerializer()))
         .copy(requireOther = { context, _ -> context.serializer is SortPartSerializer<*> }) as RendererMatch<Any?>
-    register(sortPart, Place.Line, SortChoice)
-    register(sortPart, SortChoice)
+    register(sortPart, Place.Line, SortChoiceRenderer)
+    register(sortPart, SortChoiceRenderer)
 }

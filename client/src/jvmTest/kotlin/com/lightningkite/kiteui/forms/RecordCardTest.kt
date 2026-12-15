@@ -33,7 +33,7 @@ class RecordCardTest {
                 renderToString = { "" },
             )
         )
-        remembered = Signal(mapOf(ChoiceKey("Page:com.lightningkite.kiteui.forms.FieldsTestRacer@/racers") to ListCards.id))
+        remembered = Signal(mapOf(ChoiceKey("Page:com.lightningkite.kiteui.forms.FieldsTestRacer@/racers") to ListCardsRenderer.id))
     }
 
     // A link needs a navigator, which an app's root sets up.

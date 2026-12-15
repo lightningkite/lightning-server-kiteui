@@ -17,7 +17,7 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.SerialKind
 
 /** A set of enum values as one checkbox per option, read as the chosen options' names. */
-internal object EnumCheckboxes : ViewRenderer<Any?>, EditRenderer<Any?> {
+internal object EnumCheckboxesRenderer : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("checkboxes")
     override val name = "Checkboxes"
     override val intent = "Ticks any number of the options."

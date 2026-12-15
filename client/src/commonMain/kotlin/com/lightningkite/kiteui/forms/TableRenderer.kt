@@ -38,7 +38,7 @@ import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.descriptors.StructureKind
 
 /** A list of records as a table, a column per field.  Public so an app drawing its own table can tell it is chosen. */
-public object Table : ViewRenderer<Any?> {
+public object TableViewRenderer : ViewRenderer<Any?> {
     override val id: RendererId = RendererId("table")
     override val name: String = "Table"
     override val intent: String = "Shows the records as rows of a table, a column per field."

@@ -31,7 +31,7 @@ private fun exportRange(start: LocalDate, endInclusive: LocalDate?): String =
     if (endInclusive == null) "$start onward" else "$start – $endInclusive"
 
 /** An [OngoingLocalDateRange] as a start and an end date, with "No end date" for a range still running. */
-internal object OngoingDateRange : ViewRenderer<OngoingLocalDateRange>, EditRenderer<OngoingLocalDateRange> {
+internal object OngoingDateRangeRenderer : ViewRenderer<OngoingLocalDateRange>, EditRenderer<OngoingLocalDateRange> {
     override val id = RendererId("ongoing-date-range")
     override val name = "Date range"
     override val intent = "Shows a span of days, and picks its start and its end, which may be left open."
@@ -79,7 +79,7 @@ internal object OngoingDateRange : ViewRenderer<OngoingLocalDateRange>, EditRend
 }
 
 /** A [ClosedLocalDateRange] as a start and an end date. */
-internal object ClosedDateRange : ViewRenderer<ClosedLocalDateRange>, EditRenderer<ClosedLocalDateRange> {
+internal object ClosedDateRangeRenderer : ViewRenderer<ClosedLocalDateRange>, EditRenderer<ClosedLocalDateRange> {
     override val id = RendererId("date-range")
     override val name = "Date range"
     override val intent = "Shows a span of days, and picks its start and its end."
@@ -115,8 +115,8 @@ internal object ClosedDateRange : ViewRenderer<ClosedLocalDateRange>, EditRender
 }
 
 internal fun FormModule.registerDateRanges() {
-    register(RendererMatch.type(OngoingLocalDateRange.serializer()), Place.Line, OngoingDateRange)
-    register(RendererMatch.type(OngoingLocalDateRange.serializer()), OngoingDateRange)
-    register(RendererMatch.type(ClosedLocalDateRange.serializer()), Place.Line, ClosedDateRange)
-    register(RendererMatch.type(ClosedLocalDateRange.serializer()), ClosedDateRange)
+    register(RendererMatch.type(OngoingLocalDateRange.serializer()), Place.Line, OngoingDateRangeRenderer)
+    register(RendererMatch.type(OngoingLocalDateRange.serializer()), OngoingDateRangeRenderer)
+    register(RendererMatch.type(ClosedLocalDateRange.serializer()), Place.Line, ClosedDateRangeRenderer)
+    register(RendererMatch.type(ClosedLocalDateRange.serializer()), ClosedDateRangeRenderer)
 }

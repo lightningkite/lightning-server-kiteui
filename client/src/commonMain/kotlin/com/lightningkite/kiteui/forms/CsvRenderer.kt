@@ -27,7 +27,7 @@ import kotlinx.serialization.descriptors.StructureKind
  * A list of records as CSV text, for copying in and out.  For developers: its parser reads only text, numbers and
  * yes/no, and puts any other column's text into the field as it is, so an ID, a date or an enum would be corrupted.
  */
-internal object Csv : ViewRenderer<Any?>, EditRenderer<Any?> {
+internal object CsvRenderer : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("csv")
     override val name = "CSV"
     override val intent = "Shows and types the records as comma-separated text."
@@ -204,7 +204,7 @@ internal fun FormModule.registerCsv() {
         },
         priority = 0.2,
     )
-    register(records, Place.Block, Csv)
-    register(records, Place.Section, Csv)
-    register(records, Csv)
+    register(records, Place.Block, CsvRenderer)
+    register(records, Place.Section, CsvRenderer)
+    register(records, CsvRenderer)
 }

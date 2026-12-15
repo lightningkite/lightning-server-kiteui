@@ -218,7 +218,7 @@ class PlacesSelectionTest {
             defaults()
             register(RendererMatch.type(String.serializer()), Place.Line, TestView("shouted"))
         }
-        assertEquals(Text.id, tied.viewRenderer(string()).id)
+        assertEquals(TextViewRenderer.id, tied.viewRenderer(string()).id)
         assertEquals(listOf("tie view at Line kotlin.String"), ties(tied))
 
         val above = FormModule().apply {
@@ -226,7 +226,7 @@ class PlacesSelectionTest {
             register(RendererMatch.type(String.serializer(), priority = 3.0), Place.Line, TestView("shouted"))
         }
         assertEquals("shouted", above.viewRenderer(string()).id.raw)
-        assertEquals(listOf("shouted", Text.id.raw), above.options(string()).map { it.id.raw }, "the library's renderer is still offered")
+        assertEquals(listOf("shouted", TextViewRenderer.id.raw), above.options(string()).map { it.id.raw }, "the library's renderer is still offered")
         assertEquals(emptyList(), ties(above))
     }
 
@@ -274,10 +274,10 @@ class PlacesSelectionTest {
 
     @Test
     fun withNothingRegisteredAValueIsJsonWithOneWarningThatSaysSo() {
-        assertEquals(JsonText.id.raw, string().chosen())
-        assertEquals(JsonText.id.raw, string(Place.Section).chosen())
-        assertEquals(JsonText.id.raw, module.editRenderer(string()).id.raw)
-        assertEquals(JsonText.id.raw, string().chosen())
+        assertEquals(JsonTextRenderer.id.raw, string().chosen())
+        assertEquals(JsonTextRenderer.id.raw, string(Place.Section).chosen())
+        assertEquals(JsonTextRenderer.id.raw, module.editRenderer(string()).id.raw)
+        assertEquals(JsonTextRenderer.id.raw, string().chosen())
         assertEquals(setOf("view kotlin.String Line", "view kotlin.String Section", "edit kotlin.String"), module.warned)
     }
 

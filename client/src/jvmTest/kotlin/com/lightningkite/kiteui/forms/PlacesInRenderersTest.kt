@@ -78,21 +78,21 @@ class PlacesInRenderersTest {
     fun aLibraryRendererRegisteredForOneFieldAtTitleDrawsOnlyThatHeading() {
         val module = FormModule().apply {
             defaults()
-            register(RendererMatch(specificField = PlacesTask.summary, priority = 3.0), Place.Title, MultilineText)
+            register(RendererMatch(specificField = PlacesTask.summary, priority = 3.0), Place.Title, MultilineTextRenderer)
         }
         fun summaryAt(place: Place) = RenderContext(String.serializer(), location = FieldLocation(task, PlacesTask.summary), place = place)
-        assertEquals(MultilineText.id, module.viewRenderer(summaryAt(Place.Title)).id)
-        assertEquals(Text.id, module.viewRenderer(summaryAt(Place.Line)).id)
-        assertEquals(Text.id, module.viewRenderer(RenderContext(String.serializer(), location = FieldLocation(task, PlacesTask.due), place = Place.Title)).id)
+        assertEquals(MultilineTextRenderer.id, module.viewRenderer(summaryAt(Place.Title)).id)
+        assertEquals(TextViewRenderer.id, module.viewRenderer(summaryAt(Place.Line)).id)
+        assertEquals(TextViewRenderer.id, module.viewRenderer(RenderContext(String.serializer(), location = FieldLocation(task, PlacesTask.due), place = Place.Title)).id)
     }
 
     @Test
     fun aRegistrationWithinTheListReachesTheFieldsOfItsRecordsAndNothingOutside() {
         val module = FormModule().apply {
             // Within the list as the section it is registered at, though the page asks for Page and falls back to it.
-            register(RendererMatch.type(String.serializer(), priority = 3.0), Place.Line, Shouted, within = Enclosure(Place.Section, ListCards.id))
+            register(RendererMatch.type(String.serializer(), priority = 3.0), Place.Line, Shouted, within = Enclosure(Place.Section, ListCardsRenderer.id))
             defaults()
-            remembered = Signal(mapOf(ChoiceKey("Page:Task@/tasks") to ListCards.id))
+            remembered = Signal(mapOf(ChoiceKey("Page:Task@/tasks") to ListCardsRenderer.id))
         }
         val page = RenderContext(ListSerializer(PlacesTask.serializer()), place = Place.Page, route = "/tasks")
         uiTest(content = { module.view(page, Constant(listOf(task.value)))() }) {
@@ -147,8 +147,8 @@ class PlacesInRenderersTest {
             for (place in Place.entries) register(RendererMatch.type(PlacesTask.serializer(), priority = 3.0), place, recorder)
             remembered = Signal(
                 mapOf(
-                    ChoiceKey("Block:Family.children") to ListCards.id,
-                    ChoiceKey("Block:Family.chores") to ListCards.id,
+                    ChoiceKey("Block:Family.children") to ListCardsRenderer.id,
+                    ChoiceKey("Block:Family.chores") to ListCardsRenderer.id,
                 )
             )
         }

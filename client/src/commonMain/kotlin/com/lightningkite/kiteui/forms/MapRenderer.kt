@@ -29,7 +29,7 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.StructureKind
 
 /** A map as how many entries it holds. */
-internal object EntryCount : ViewRenderer<Any?> {
+internal object EntryCountViewRenderer : ViewRenderer<Any?> {
     override val id = RendererId("entry-count")
     override val name = "Count"
     override val intent = "Shows how many entries there are."
@@ -42,7 +42,7 @@ internal object EntryCount : ViewRenderer<Any?> {
 }
 
 /** Each entry in a card, its key beside its value; editing adds and removes entries. */
-internal object MapEntries : ViewRenderer<Any?>, EditRenderer<Any?> {
+internal object MapEntriesRenderer : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("entries")
     override val name = "Key-value pairs"
     override val intent = "Shows each key beside its value, and adds and removes entries."
@@ -140,7 +140,7 @@ internal object MapEntries : ViewRenderer<Any?>, EditRenderer<Any?> {
 
 internal fun FormModule.registerMap() {
     val map = RendererMatch<Any?>(requireKinds = setOf(StructureKind.MAP), requireNullable = false, priority = 0.8)
-    register(map, Place.Line, EntryCount)
-    register(map, Place.Block, MapEntries)
-    register(map, MapEntries)
+    register(map, Place.Line, EntryCountViewRenderer)
+    register(map, Place.Block, MapEntriesRenderer)
+    register(map, MapEntriesRenderer)
 }

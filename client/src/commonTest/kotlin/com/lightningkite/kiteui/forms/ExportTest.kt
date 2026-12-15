@@ -180,7 +180,7 @@ class ExportTest {
     @Test
     fun instantIsInTheLocalTimeZone() = runTest2 {
         val instant = LocalDateTime(2026, 12, 4, 17, 10).toInstant(TimeZone.currentSystemDefault())
-        assertEquals(listOf("2026-12-04 17:10"), InstantText.exportTexts(RenderContext(serializer<Instant>()), listOf(instant), module))
+        assertEquals(listOf("2026-12-04 17:10"), InstantTextViewRenderer.exportTexts(RenderContext(serializer<Instant>()), listOf(instant), module))
     }
 
     @Test

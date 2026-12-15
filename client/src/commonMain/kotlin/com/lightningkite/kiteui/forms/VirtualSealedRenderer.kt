@@ -27,7 +27,7 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.PolymorphicKind
 
 /** A server's sealed class, known from its schema: which option it is, then that option's own fields. */
-internal object VirtualSealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
+internal object VirtualSealedOptionsRenderer : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("server-sealed-options")
     override val name = "Options"
     override val intent = "Picks which kind it is from a list, then shows or edits that kind's fields."
@@ -89,6 +89,6 @@ internal fun FormModule.registerVirtualSealed() {
         requireOther = { context, _ -> context.serializer is VirtualSealed.Concrete },
         priority = 0.9,
     )
-    register(virtualSealed, Place.Line, VirtualSealedOptions)
-    register(virtualSealed, VirtualSealedOptions)
+    register(virtualSealed, Place.Line, VirtualSealedOptionsRenderer)
+    register(virtualSealed, VirtualSealedOptionsRenderer)
 }

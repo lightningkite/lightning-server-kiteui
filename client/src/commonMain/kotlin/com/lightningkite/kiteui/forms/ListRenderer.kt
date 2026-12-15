@@ -39,7 +39,7 @@ import kotlinx.serialization.builtins.NothingSerializer
 import kotlinx.serialization.descriptors.StructureKind
 
 /** A list or set as how many items it holds. */
-internal object ItemCount : ViewRenderer<Any?> {
+internal object ItemCountViewRenderer : ViewRenderer<Any?> {
     override val id = RendererId("item-count")
     override val name = "Count"
     override val intent = "Shows how many items there are."
@@ -56,7 +56,7 @@ internal object ItemCount : ViewRenderer<Any?> {
 }
 
 /** Each item in a card, one under another; editing adds, removes and drags them into order. */
-internal object ListCards : ViewRenderer<Any?>, EditRenderer<Any?> {
+internal object ListCardsRenderer : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("list")
     override val name = "List"
     override val intent = "Shows each item in a card of its own, one under another."

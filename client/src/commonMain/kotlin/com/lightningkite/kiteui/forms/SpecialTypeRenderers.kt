@@ -55,7 +55,7 @@ import kotlin.uuid.Uuid
 
 // ===== UUID =====
 
-internal object UuidText : ViewRenderer<Uuid> {
+internal object UuidTextViewRenderer : ViewRenderer<Uuid> {
     override val id = RendererId("uuid")
     override val name = "ID"
     override val intent = "Shows an ID in full, and types or regenerates one."
@@ -67,10 +67,10 @@ internal object UuidText : ViewRenderer<Uuid> {
     }
 }
 
-internal object UuidInput : EditRenderer<Uuid> {
-    override val id = UuidText.id
-    override val name = UuidText.name
-    override val intent = UuidText.intent
+internal object UuidInputEditRenderer : EditRenderer<Uuid> {
+    override val id = UuidTextViewRenderer.id
+    override val name = UuidTextViewRenderer.name
+    override val intent = UuidTextViewRenderer.intent
     // Its 36 characters, and the regenerate button about five more wide.
     override fun width(context: RenderContext<Uuid>, module: FormModule): Dimension = inputWidthFor(36 + 5)
 
@@ -93,7 +93,7 @@ internal object UuidInput : EditRenderer<Uuid> {
 // ===== EmailAddress and PhoneNumber =====
 
 /** An email address or phone number as text cut to fit, for a cell, where a link would compete with the row's. */
-internal class RawText<T : IsRawString> : ViewRenderer<T> {
+internal class RawTextViewRenderer<T : IsRawString> : ViewRenderer<T> {
     override val id = RendererId("raw-text")
     override val name = "Text"
     override val intent = "Shows the address or number as plain text."
@@ -109,7 +109,7 @@ internal class RawText<T : IsRawString> : ViewRenderer<T> {
     }
 }
 
-internal object EmailLink : ViewRenderer<EmailAddress> {
+internal object EmailLinkViewRenderer : ViewRenderer<EmailAddress> {
     override val id = RendererId("email")
     override val name = "Email"
     override val intent = "Links to write to the address, and types one."
@@ -128,10 +128,10 @@ internal object EmailLink : ViewRenderer<EmailAddress> {
     }
 }
 
-internal object EmailInput : EditRenderer<EmailAddress> {
-    override val id = EmailLink.id
-    override val name = EmailLink.name
-    override val intent = EmailLink.intent
+internal object EmailInputEditRenderer : EditRenderer<EmailAddress> {
+    override val id = EmailLinkViewRenderer.id
+    override val name = EmailLinkViewRenderer.name
+    override val intent = EmailLinkViewRenderer.intent
     // Most addresses are under 35 characters.
     override fun width(context: RenderContext<EmailAddress>, module: FormModule): Dimension = inputWidthFor(35)
 
@@ -141,7 +141,7 @@ internal object EmailInput : EditRenderer<EmailAddress> {
     }
 }
 
-internal object PhoneLink : ViewRenderer<PhoneNumber>, EditRenderer<PhoneNumber> {
+internal object PhoneLinkRenderer : ViewRenderer<PhoneNumber>, EditRenderer<PhoneNumber> {
     override val id = RendererId("phone")
     override val name = "Phone"
     override val intent = "Links to call the number, and types one."
@@ -168,7 +168,7 @@ internal object PhoneLink : ViewRenderer<PhoneNumber>, EditRenderer<PhoneNumber>
 
 // ===== GeoCoordinate =====
 
-internal object Coordinates : ViewRenderer<GeoCoordinate>, EditRenderer<GeoCoordinate> {
+internal object CoordinatesRenderer : ViewRenderer<GeoCoordinate>, EditRenderer<GeoCoordinate> {
     override val id = RendererId("coordinates")
     override val name = "Coordinates"
     override val intent = "Shows a latitude and longitude, and types each."
@@ -557,7 +557,7 @@ internal object RelativeTemperatureRenderer : NumericValueClassRenderer<Relative
     ),
 )
 
-internal object Dollars : ViewRenderer<Cents> {
+internal object DollarsViewRenderer : ViewRenderer<Cents> {
     override val id = RendererId("dollars")
     override val name = "Dollars and cents"
     override val intent = "Shows and types an amount of money."
@@ -580,10 +580,10 @@ internal object Dollars : ViewRenderer<Cents> {
         }
 }
 
-internal object DollarsInput : EditRenderer<Cents> {
-    override val id = Dollars.id
-    override val name = Dollars.name
-    override val intent = Dollars.intent
+internal object DollarsInputEditRenderer : EditRenderer<Cents> {
+    override val id = DollarsViewRenderer.id
+    override val name = DollarsViewRenderer.name
+    override val intent = DollarsViewRenderer.intent
     override fun width(context: RenderContext<Cents>, module: FormModule): Dimension = inputWidthFor("$ 1,000,000.00".length)
 
     context(module: FormModule)
@@ -604,19 +604,19 @@ internal object DollarsInput : EditRenderer<Cents> {
 // ===== Registration =====
 
 internal fun FormModule.registerSpecialTypes() {
-    register(RendererMatch.type(Uuid.serializer()), Place.Line, UuidText)
-    register(RendererMatch.type(Uuid.serializer()), UuidInput)
+    register(RendererMatch.type(Uuid.serializer()), Place.Line, UuidTextViewRenderer)
+    register(RendererMatch.type(Uuid.serializer()), UuidInputEditRenderer)
 
-    register(RendererMatch.type(EmailAddress.serializer()), Place.Line, RawText())
-    register(RendererMatch.type(EmailAddress.serializer()), Place.Block, EmailLink)
-    register(RendererMatch.type(EmailAddress.serializer()), EmailInput)
-    register(RendererMatch.type(PhoneNumber.serializer()), Place.Line, RawText())
-    register(RendererMatch.type(PhoneNumber.serializer()), Place.Block, PhoneLink)
-    register(RendererMatch.type(PhoneNumber.serializer()), PhoneLink)
-    register(RendererMatch.type(GeoCoordinate.serializer()), Place.Line, Coordinates)
-    register(RendererMatch.type(GeoCoordinate.serializer()), Coordinates)
-    register(RendererMatch.type(Cents.serializer()), Place.Line, Dollars)
-    register(RendererMatch.type(Cents.serializer()), DollarsInput)
+    register(RendererMatch.type(EmailAddress.serializer()), Place.Line, RawTextViewRenderer())
+    register(RendererMatch.type(EmailAddress.serializer()), Place.Block, EmailLinkViewRenderer)
+    register(RendererMatch.type(EmailAddress.serializer()), EmailInputEditRenderer)
+    register(RendererMatch.type(PhoneNumber.serializer()), Place.Line, RawTextViewRenderer())
+    register(RendererMatch.type(PhoneNumber.serializer()), Place.Block, PhoneLinkRenderer)
+    register(RendererMatch.type(PhoneNumber.serializer()), PhoneLinkRenderer)
+    register(RendererMatch.type(GeoCoordinate.serializer()), Place.Line, CoordinatesRenderer)
+    register(RendererMatch.type(GeoCoordinate.serializer()), CoordinatesRenderer)
+    register(RendererMatch.type(Cents.serializer()), Place.Line, DollarsViewRenderer)
+    register(RendererMatch.type(Cents.serializer()), DollarsInputEditRenderer)
 
     fun <T : Any> units(serializer: KSerializer<T>, renderer: NumericValueClassRenderer<T>) {
         register(RendererMatch.type(serializer), Place.Line, renderer)

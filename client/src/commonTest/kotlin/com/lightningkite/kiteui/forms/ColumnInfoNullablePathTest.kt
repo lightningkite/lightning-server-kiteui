@@ -58,6 +58,6 @@ class ColumnInfoNullablePathTest {
     fun directColumnStillUsesPlainRenderer() {
         val column = ColumnInfo(paths.fromString("createdAt"))
         assertTrue(!column.ctx.serializer.descriptor.isNullable)
-        assertEquals(InstantText.id, module.viewRenderer(column.ctx.copy(place = Place.Line))?.id)
+        assertEquals(InstantTextViewRenderer.id, module.viewRenderer(column.ctx.copy(place = Place.Line))?.id)
     }
 }

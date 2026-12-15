@@ -13,7 +13,7 @@ import com.lightningkite.reactive.lensing.validation.MutableValidated
 import kotlinx.serialization.builtins.serializer
 
 /** A whole number in hexadecimal, such as "0x00FF", [digits] long; [parse] reads the digits after "0x". */
-internal class Hex<T>(
+internal class HexRenderer<T>(
     private val digits: Int,
     private val width: Dimension,
     private val unsigned: (T) -> String,
@@ -51,10 +51,10 @@ internal class Hex<T>(
 }
 
 internal fun FormModule.registerHex() {
-    val byte = Hex<Byte>(2, 6.rem, { it.toUByte().toString(16) }, { it.toUByte(16).toByte() })
-    val short = Hex<Short>(4, 8.rem, { it.toUShort().toString(16) }, { it.toUShort(16).toShort() })
-    val int = Hex<Int>(8, 12.rem, { it.toUInt().toString(16) }, { it.toUInt(16).toInt() })
-    val long = Hex<Long>(16, 18.rem, { it.toULong().toString(16) }, { it.toULong(16).toLong() })
+    val byte = HexRenderer<Byte>(2, 6.rem, { it.toUByte().toString(16) }, { it.toUByte(16).toByte() })
+    val short = HexRenderer<Short>(4, 8.rem, { it.toUShort().toString(16) }, { it.toUShort(16).toShort() })
+    val int = HexRenderer<Int>(8, 12.rem, { it.toUInt().toString(16) }, { it.toUInt(16).toInt() })
+    val long = HexRenderer<Long>(16, 18.rem, { it.toULong().toString(16) }, { it.toULong(16).toLong() })
     // Above JSON (0.1), so a Byte, which only developer renderers draw, is hex.
     register(RendererMatch.type(Byte.serializer(), priority = 0.5), Place.Line, byte)
     register(RendererMatch.type(Byte.serializer(), priority = 0.5), byte)

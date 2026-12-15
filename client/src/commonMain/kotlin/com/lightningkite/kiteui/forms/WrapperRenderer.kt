@@ -18,7 +18,7 @@ import kotlinx.serialization.KSerializer
  * A [WrappingSerializer]'s value, such as a condition's `Equal`, drawn and edited as the value it wraps.  Such a
  * serializer isn't inline: its descriptor forwards everything, kind included, to the wrapped type's.
  */
-internal object Wrapped : ViewRenderer<Any?>, EditRenderer<Any?> {
+internal object WrappedRenderer : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("wrapped")
     override val name = "Value"
     override val intent = "Shows and edits the value it wraps, as that value's own renderer does."
@@ -53,6 +53,6 @@ internal fun FormModule.registerWrapper() {
     // Told apart by the serializer's class.  Above every renderer matched by kind (at most 1.2), since its descriptor
     // reports the kind and nullability of what it wraps.
     val wrapper = RendererMatch<Any?>(requireOther = { context, _ -> context.serializer is WrappingSerializer<*, *> }, priority = 1.5)
-    register(wrapper, Place.Line, Wrapped)
-    register(wrapper, Wrapped)
+    register(wrapper, Place.Line, WrappedRenderer)
+    register(wrapper, WrappedRenderer)
 }

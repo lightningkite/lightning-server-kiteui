@@ -20,20 +20,20 @@ class SegmentedSelectionTest {
 
     @Test
     fun anEnumOfAFewShortOptionsIsButtonsWithTheDropdownOffered() {
-        assertSame<Any?>(Segmented, editor(StatusTestStage.serializer()))
-        assertEquals(listOf<Any?>(Segmented, Dropdown), module.editOptions(RenderContext(StatusTestStage.serializer())).take(2))
+        assertSame<Any?>(SegmentedEditRenderer, editor(StatusTestStage.serializer()))
+        assertEquals(listOf<Any?>(SegmentedEditRenderer, DropdownEditRenderer), module.editOptions(RenderContext(StatusTestStage.serializer())).take(2))
     }
 
     @Test
     fun aNullableOneIsButtonsToo() {
-        assertSame<Any?>(Segmented, editor(StatusTestStage.serializer().nullable))
-        assertEquals(listOf<Any?>(Segmented, Dropdown), module.editOptions(RenderContext(StatusTestStage.serializer().nullable)).take(2))
+        assertSame<Any?>(SegmentedEditRenderer, editor(StatusTestStage.serializer().nullable))
+        assertEquals(listOf<Any?>(SegmentedEditRenderer, DropdownEditRenderer), module.editOptions(RenderContext(StatusTestStage.serializer().nullable)).take(2))
     }
 
     @Test
     fun moreThanFiveOptionsOrALabelOverTwelveCharactersIsADropdown() {
-        assertSame<Any?>(Dropdown, editor(SegmentTestSix.serializer()))
-        assertSame<Any?>(Dropdown, editor(SegmentTestLong.serializer()))
-        assertSame<Any?>(Dropdown, editor(SegmentTestLong.serializer().nullable))
+        assertSame<Any?>(DropdownEditRenderer, editor(SegmentTestSix.serializer()))
+        assertSame<Any?>(DropdownEditRenderer, editor(SegmentTestLong.serializer()))
+        assertSame<Any?>(DropdownEditRenderer, editor(SegmentTestLong.serializer().nullable))
     }
 }

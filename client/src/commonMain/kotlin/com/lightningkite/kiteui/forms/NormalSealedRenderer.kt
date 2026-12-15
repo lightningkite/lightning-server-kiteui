@@ -27,7 +27,7 @@ import kotlinx.serialization.descriptors.PolymorphicKind
 import kotlinx.serialization.internal.AbstractPolymorphicSerializer
 
 /** A plain Kotlin sealed class: which subclass it is, then that subclass's own fields. */
-internal object SealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
+internal object SealedOptionsRenderer : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("kotlin-sealed-options")
     override val name = "Options"
     override val intent = "Picks which kind it is from a list, then shows or edits that kind's fields."
@@ -84,6 +84,6 @@ internal fun FormModule.registerNormalSealed() {
         requireOther = { context, _ -> context.serializer is AbstractPolymorphicSerializer<*> },
         priority = 0.9,
     )
-    register(sealed, Place.Line, SealedOptions)
-    register(sealed, SealedOptions)
+    register(sealed, Place.Line, SealedOptionsRenderer)
+    register(sealed, SealedOptionsRenderer)
 }

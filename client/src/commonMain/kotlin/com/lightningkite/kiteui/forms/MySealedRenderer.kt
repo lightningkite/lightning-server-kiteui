@@ -24,7 +24,7 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.StructureKind
 
 /** A sealed class serialized by [MySealedClassSerializerInterface]: which option it is, then that option's own fields. */
-internal object MySealedOptions : ViewRenderer<Any?>, EditRenderer<Any?> {
+internal object MySealedOptionsRenderer : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("options")
     override val name = "Options"
     override val intent = "Picks which kind it is from a list, then shows or edits that kind's fields."
@@ -83,6 +83,6 @@ internal fun FormModule.registerMySealed() {
         requireOther = { context, _ -> context.serializer is MySealedClassSerializerInterface<*> },
         priority = 0.9,
     )
-    register(mySealed, Place.Line, MySealedOptions)
-    register(mySealed, MySealedOptions)
+    register(mySealed, Place.Line, MySealedOptionsRenderer)
+    register(mySealed, MySealedOptionsRenderer)
 }

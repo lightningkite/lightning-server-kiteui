@@ -26,16 +26,16 @@ class ForeignKeyRendererTypeReferenceTest {
     private val context = RenderContext(FkTestProfile.ID.serializer() as KSerializer<Any?>)
     @Test
     fun theTypesReferenceSelectsTheEditor() {
-        assertEquals(Reference.id, module.editRenderer(context)?.id)
+        assertEquals(ReferenceRenderer.id, module.editRenderer(context)?.id)
     }
 
     @Test
     fun viewFindsTheReferenceOnTheType() {
-        assertEquals(Reference.id, module.viewRenderer(context)?.id)
+        assertEquals(ReferenceRenderer.id, module.viewRenderer(context)?.id)
     }
 
     @Test
     fun aLineFindsTheReferenceOnTheType() {
-        assertEquals(ReferenceTitle.id, module.viewRenderer(context.copy(place = Place.Line))?.id)
+        assertEquals(ReferenceTitleViewRenderer.id, module.viewRenderer(context.copy(place = Place.Line))?.id)
     }
 }

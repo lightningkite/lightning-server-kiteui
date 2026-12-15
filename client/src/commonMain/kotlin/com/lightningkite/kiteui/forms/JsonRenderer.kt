@@ -22,7 +22,7 @@ private val prettyJson = Json {
  * Any value as JSON text, shown and typed, for developers: one line in a line, pretty elsewhere.  One renderer, so
  * choosing JSON for a field while editing it reads as JSON too (they share a remembered choice).
  */
-internal object JsonText : ViewRenderer<Any?>, EditRenderer<Any?> {
+internal object JsonTextRenderer : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("json")
     override val name = "JSON"
     override val intent = "Shows and types the value as JSON."
@@ -86,7 +86,7 @@ internal object JsonText : ViewRenderer<Any?>, EditRenderer<Any?> {
 }
 
 internal fun FormModule.registerJson() {
-    register(RendererMatch(priority = 0.1), Place.Line, JsonText)
-    register(RendererMatch(priority = 0.1), Place.Block, JsonText)
-    register(RendererMatch(priority = 0.1), JsonText)
+    register(RendererMatch(priority = 0.1), Place.Line, JsonTextRenderer)
+    register(RendererMatch(priority = 0.1), Place.Block, JsonTextRenderer)
+    register(RendererMatch(priority = 0.1), JsonTextRenderer)
 }

@@ -26,7 +26,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.descriptors.StructureKind
 
 /** A record as its title fields in a row: in a cell, on a card, as a heading. */
-internal object RecordTitle : ViewRenderer<Any?> {
+internal object RecordTitleViewRenderer : ViewRenderer<Any?> {
     override val id = RendererId("title")
     override val name = "Title"
     override val intent = "Names the record by its title fields."
@@ -63,7 +63,7 @@ internal object RecordTitle : ViewRenderer<Any?> {
  * A stored record (one of [FormModule.types]) boxed in a list: its title with its status chips at the line's end, then
  * the other fields its table shows by default across the card, a small label over each value.  The whole card links to the record's page when it has one.
  */
-internal object RecordCard : ViewRenderer<Any?> {
+internal object RecordCardViewRenderer : ViewRenderer<Any?> {
     override val id = RendererId("record-card")
     override val name = "Card"
     override val intent = "Shows the record's title, status and main fields, and opens it."
@@ -110,7 +110,7 @@ internal object RecordCard : ViewRenderer<Any?> {
  * context has a location) its fields flow along lines, as they belong together.  On a type with an editor of its own,
  * such as a coordinate or a date range, it is only for developers.
  */
-internal class Fields(override val developer: Boolean) : ViewRenderer<Any?>, EditRenderer<Any?> {
+internal class FieldsRenderer(override val developer: Boolean) : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("fields")
     override val name = "Fields"
     override val intent = "Shows and edits each field, in rows."
@@ -191,14 +191,14 @@ internal fun FormModule.registerRecords() {
         requireOther = { context, module -> !context.serializer.fields.isNullOrEmpty() && !module.hasOwnEditor(context) },
         priority = 0.6,
     )
-    register(plainRecord, Place.Line, RecordTitle)
-    val fields = Fields(developer = false)
+    register(plainRecord, Place.Line, RecordTitleViewRenderer)
+    val fields = FieldsRenderer(developer = false)
     register(plainRecord, Place.Block, fields)
     register(plainRecord, fields)
     val recordWithOwnEditor = plainRecord.copy(
         requireOther = { context, module -> !context.serializer.fields.isNullOrEmpty() && module.hasOwnEditor(context) },
     )
-    val developerFields = Fields(developer = true)
+    val developerFields = FieldsRenderer(developer = true)
     register(recordWithOwnEditor, Place.Block, developerFields)
     register(recordWithOwnEditor, developerFields)
     // Only a stored record has a page to open; the module knows which are.
@@ -209,7 +209,7 @@ internal fun FormModule.registerRecords() {
             priority = 0.6,
         ),
         Place.Card,
-        RecordCard,
+        RecordCardViewRenderer,
     )
 }
 

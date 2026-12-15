@@ -33,7 +33,7 @@ import kotlinx.serialization.descriptors.StructureKind
 internal val SerialDescriptor.isSet: Boolean get() = kind == StructureKind.LIST && "Set" in serialName
 
 /** Each item in a card, as a list shows them; editing adds and removes them, with no order to keep. */
-internal object SetCards : ViewRenderer<Any?>, EditRenderer<Any?> {
+internal object SetCardsRenderer : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("set")
     override val name = "Set"
     override val intent = "Shows each item in turn, and adds and removes them."
@@ -43,7 +43,7 @@ internal object SetCards : ViewRenderer<Any?>, EditRenderer<Any?> {
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
         val writer = this
-        with(ListCards) { writer.view(context, value) }
+        with(ListCardsRenderer) { writer.view(context, value) }
     }
 
     @Suppress("UNCHECKED_CAST")

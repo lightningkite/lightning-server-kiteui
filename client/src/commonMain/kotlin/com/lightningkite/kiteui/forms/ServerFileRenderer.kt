@@ -31,7 +31,7 @@ private fun ServerFile?.url(): String? = this?.location?.takeUnless { it.isBlank
 private fun ServerFile?.fileName(): String? = url()?.substringAfterLast('/')?.substringBefore('?')
 
 /** A file as its name, for a cell. */
-internal object FileName : ViewRenderer<ServerFile> {
+internal object FileNameViewRenderer : ViewRenderer<ServerFile> {
     override val id = RendererId("file-name")
     override val name = "File name"
     override val intent = "Names the file, without a preview."
@@ -47,7 +47,7 @@ internal object FileName : ViewRenderer<ServerFile> {
 }
 
 /** A file as a link with a preview. */
-internal object FileLink : ViewRenderer<ServerFile> {
+internal object FileLinkViewRenderer : ViewRenderer<ServerFile> {
     override val id = RendererId("file")
     override val name = "File"
     override val intent = "Links to the file, with a preview."
@@ -84,7 +84,7 @@ internal object FileLink : ViewRenderer<ServerFile> {
 }
 
 /** A file as a link with a preview, uploaded through [FormModule.fileUpload] when that is set. */
-internal object Upload : EditRenderer<ServerFile?> {
+internal object UploadEditRenderer : EditRenderer<ServerFile?> {
     override val id = RendererId("upload")
     override val name = "Upload"
     override val intent = "Shows the file with a preview, and uploads a new one."
@@ -160,10 +160,10 @@ public class TypeInfo<T : HasId<ID>, ID : Comparable<ID>>(
 )
 
 internal fun FormModule.registerServerFile() {
-    register(RendererMatch.type(ServerFile.serializer()), Place.Line, FileName)
-    register(RendererMatch.type(ServerFile.serializer()), Place.Block, FileLink)
+    register(RendererMatch.type(ServerFile.serializer()), Place.Line, FileNameViewRenderer)
+    register(RendererMatch.type(ServerFile.serializer()), Place.Block, FileLinkViewRenderer)
     // Upload edits a file and an optional one alike, offering Remove only for the optional one.
     @Suppress("UNCHECKED_CAST")
-    register(RendererMatch.type(ServerFile.serializer()), Upload as EditRenderer<ServerFile>)
-    register(RendererMatch.type(ServerFile.serializer().nullable), Upload)
+    register(RendererMatch.type(ServerFile.serializer()), UploadEditRenderer as EditRenderer<ServerFile>)
+    register(RendererMatch.type(ServerFile.serializer().nullable), UploadEditRenderer)
 }

@@ -24,7 +24,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
  * where the record is edited as plain fields: a type with its own editor (a range, a coordinate) keeps it, under the
  * optional value's checkbox.
  */
-internal object OptionalSection : EditRenderer<Any?> {
+internal object OptionalSectionEditRenderer : EditRenderer<Any?> {
     override val id = RendererId("add-remove")
     override val name = "Add / Remove"
     override val intent = "Adds the section when it is absent and removes it when it is there."

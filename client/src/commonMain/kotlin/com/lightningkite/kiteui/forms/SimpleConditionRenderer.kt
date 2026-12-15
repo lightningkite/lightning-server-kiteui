@@ -45,7 +45,7 @@ import kotlinx.serialization.descriptors.StructureKind
 import kotlin.time.Instant
 
 /** One row per filter: field, operator chosen by the field's type, value.  For conditions on a record. */
-internal object SimpleFilter : EditRenderer<Condition<Any?>> {
+internal object SimpleFilterEditRenderer : EditRenderer<Condition<Any?>> {
     override val id = RendererId("simple-filter")
     override val name = "Simple"
     override val intent = "Filters a record a field at a time, each row a field, a comparison and a value."

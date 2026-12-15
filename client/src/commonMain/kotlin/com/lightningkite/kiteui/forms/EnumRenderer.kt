@@ -43,7 +43,7 @@ internal fun enumDisplayName(serializer: KSerializer<*>, value: Any): String {
 }
 
 /** An enum value as its display name. */
-internal object EnumName : ViewRenderer<Any?> {
+internal object EnumNameViewRenderer : ViewRenderer<Any?> {
     override val id = RendererId("dropdown")
     override val name = "Dropdown"
     override val intent = "Shows the option's name and picks one from a list."
@@ -59,10 +59,10 @@ internal object EnumName : ViewRenderer<Any?> {
 }
 
 /** An enum picked from a dropdown as wide as its longest option; a nullable enum offers "N/A" too. */
-internal object Dropdown : EditRenderer<Any?> {
-    override val id = EnumName.id
-    override val name = EnumName.name
-    override val intent = EnumName.intent
+internal object DropdownEditRenderer : EditRenderer<Any?> {
+    override val id = EnumNameViewRenderer.id
+    override val name = EnumNameViewRenderer.name
+    override val intent = EnumNameViewRenderer.intent
     override fun width(context: RenderContext<Any?>, module: FormModule): Dimension {
         val longest = options(context).maxOfOrNull { label(context, it).length } ?: 0
         // The select's arrow takes about three characters more.
@@ -90,7 +90,7 @@ private const val MAX_SEGMENTS = 5
 private const val MAX_SEGMENT_LABEL = 12
 
 /** A few short options as a row of buttons, one pressed; a nullable enum's row starts with "None". */
-internal object Segmented : EditRenderer<Any?> {
+internal object SegmentedEditRenderer : EditRenderer<Any?> {
     override val id = RendererId("segmented")
     override val name = "Buttons"
     override val intent = "Picks one of a few short options, each a button."
@@ -122,9 +122,9 @@ internal object Segmented : EditRenderer<Any?> {
 }
 
 internal fun FormModule.registerEnum() {
-    register(RendererMatch(requireKinds = setOf(SerialKind.ENUM), priority = 0.9), Place.Line, EnumName)
+    register(RendererMatch(requireKinds = setOf(SerialKind.ENUM), priority = 0.9), Place.Line, EnumNameViewRenderer)
     // Each offers "N/A" or "None" itself, so it, rather than the optional value's checkbox, edits a nullable enum.
-    register(RendererMatch(requireKinds = setOf(SerialKind.ENUM), priority = 0.9), Dropdown)
+    register(RendererMatch(requireKinds = setOf(SerialKind.ENUM), priority = 0.9), DropdownEditRenderer)
     // Above the dropdown where a row of buttons holds the options.
     register(
         RendererMatch(
@@ -134,6 +134,6 @@ internal fun FormModule.registerEnum() {
                 entries.size <= MAX_SEGMENTS && entries.all { enumDisplayName(context.serializer, it!!).length <= MAX_SEGMENT_LABEL }
             },
         ),
-        Segmented,
+        SegmentedEditRenderer,
     )
 }

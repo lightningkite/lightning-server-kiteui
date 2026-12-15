@@ -30,7 +30,7 @@ import kotlinx.serialization.KSerializer
  * The items side by side as chips, for short ones such as tags.  Each chip shows its item as a line, and editing one
  * opens its editor in a dialog.
  */
-internal object HorizontalChips : ViewRenderer<Any?>, EditRenderer<Any?> {
+internal object HorizontalChipsRenderer : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("chips")
     override val name = "Side by side"
     override val intent = "Shows the items side by side as chips, each edited in a dialog."

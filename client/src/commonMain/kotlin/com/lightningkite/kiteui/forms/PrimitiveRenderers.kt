@@ -21,7 +21,7 @@ import kotlinx.serialization.builtins.serializer
 
 // ===== Boolean =====
 
-internal object YesNo : ViewRenderer<Boolean> {
+internal object YesNoViewRenderer : ViewRenderer<Boolean> {
     override val id = RendererId("yes-no")
     override val name = "Yes or no"
     override val intent = "Shows a tick or a cross."
@@ -36,7 +36,7 @@ internal object YesNo : ViewRenderer<Boolean> {
         values.map { if (it) "Yes" else "No" }
 }
 
-internal object Checkbox : EditRenderer<Boolean> {
+internal object CheckboxEditRenderer : EditRenderer<Boolean> {
     override val id = RendererId("checkbox")
     override val name = "Checkbox"
     override val intent = "Ticks a yes-or-no answer, with its label beside the box."
@@ -53,7 +53,7 @@ internal object Checkbox : EditRenderer<Boolean> {
     }
 }
 
-internal object YesNoNotApplicable : EditRenderer<Boolean?> {
+internal object YesNoNotApplicableEditRenderer : EditRenderer<Boolean?> {
     override val id = RendererId("yes-no-na")
     override val name = "Yes, no or N/A"
     override val intent = "Picks yes, no, or not applicable when the answer may be left out."
@@ -75,7 +75,7 @@ internal object YesNoNotApplicable : EditRenderer<Boolean?> {
 
 // ===== String =====
 
-internal object Text : ViewRenderer<String> {
+internal object TextViewRenderer : ViewRenderer<String> {
     override val id = RendererId("text")
     override val name = "Text"
     override val intent = "Shows and types a line of text."
@@ -91,10 +91,10 @@ internal object Text : ViewRenderer<String> {
 // Longer limits than this, and text with no limit, take the form's width.
 private const val MAX_SIZED_TEXT = 60
 
-internal object TextInput : EditRenderer<String> {
-    override val id = Text.id
-    override val name = Text.name
-    override val intent = Text.intent
+internal object TextInputEditRenderer : EditRenderer<String> {
+    override val id = TextViewRenderer.id
+    override val name = TextViewRenderer.name
+    override val intent = TextViewRenderer.intent
     override fun width(context: RenderContext<String>, module: FormModule): Dimension? =
         context.maxLength?.takeIf { it <= MAX_SIZED_TEXT }?.let { inputWidthFor(it) }
 
@@ -113,7 +113,7 @@ internal object TextInput : EditRenderer<String> {
  */
 internal fun inputWidthFor(characters: Int): Dimension = (characters * 0.6 + 2.0).coerceAtLeast(5.0).rem
 
-internal object MultilineText : ViewRenderer<String>, EditRenderer<String> {
+internal object MultilineTextRenderer : ViewRenderer<String>, EditRenderer<String> {
     override val id = RendererId("multiline")
     override val name = "Multiline text"
     override val intent = "Shows and types text that runs over several lines."
@@ -139,7 +139,7 @@ internal object MultilineText : ViewRenderer<String>, EditRenderer<String> {
     }
 }
 
-internal object FirstLine : ViewRenderer<String> {
+internal object FirstLineViewRenderer : ViewRenderer<String> {
     override val id = RendererId("first-line")
     override val name = "First line"
     override val intent = "Shows the first line of long text, cut short to fit a cell."
@@ -157,7 +157,7 @@ internal object FirstLine : ViewRenderer<String> {
 
 // ===== Numbers =====
 
-internal class NumberView<T : Any>(
+internal class NumberViewRenderer<T : Any>(
     override val id: RendererId,
     override val name: String,
     private val width: Dimension,
@@ -173,7 +173,7 @@ internal class NumberView<T : Any>(
 }
 
 /** A number input, where [build] turns what was typed into the value or throws to say what is wrong with it. */
-internal class NumberInput<T>(
+internal class NumberInputEditRenderer<T>(
     override val id: RendererId,
     override val name: String,
     private val width: Dimension,
@@ -197,27 +197,27 @@ private fun Double.whole(): Double = takeIf { it % 1.0 == 0.0 } ?: throw Illegal
 // ===== Registration =====
 
 internal fun FormModule.registerPrimitives() {
-    register(RendererMatch.type(Boolean.serializer()), Place.Line, YesNo)
-    register(RendererMatch.type(Boolean.serializer()), Checkbox)
-    register(RendererMatch.type(Boolean.serializer().nullable), YesNoNotApplicable)
+    register(RendererMatch.type(Boolean.serializer()), Place.Line, YesNoViewRenderer)
+    register(RendererMatch.type(Boolean.serializer()), CheckboxEditRenderer)
+    register(RendererMatch.type(Boolean.serializer().nullable), YesNoNotApplicableEditRenderer)
 
-    register(RendererMatch.type(String.serializer()), Place.Line, Text)
-    register(RendererMatch.type(String.serializer()), TextInput)
+    register(RendererMatch.type(String.serializer()), Place.Line, TextViewRenderer)
+    register(RendererMatch.type(String.serializer()), TextInputEditRenderer)
     // Above plain text, which matches the same field.
     val multiline = RendererMatch.type(String.serializer()).copy(requireAnnotations = setOf(Multiline::class), priority = 2.0)
-    register(multiline, Place.Line, FirstLine)
-    register(multiline, Place.Block, MultilineText)
-    register(multiline, MultilineText)
+    register(multiline, Place.Line, FirstLineViewRenderer)
+    register(multiline, Place.Block, MultilineTextRenderer)
+    register(multiline, MultilineTextRenderer)
 
     val wholeNumber = RendererId("number")
     val decimal = RendererId("decimal")
-    register(RendererMatch.type(Int.serializer()), Place.Line, NumberView<Int>(wholeNumber, "Number", 10.rem) { TextFormat.Integer.reformat(it.toString()) })
-    register(RendererMatch.type(Int.serializer()), NumberInput(wholeNumber, "Number", 10.rem, { it.toDouble() }, { (it ?: throw IllegalArgumentException("Enter a whole number")).whole().toInt() }))
-    register(RendererMatch.type(Int.serializer().nullable), NumberInput(wholeNumber, "Number", 10.rem, { it?.toDouble() }, { it?.whole()?.toInt() }))
-    register(RendererMatch.type(Long.serializer()), Place.Line, NumberView<Long>(wholeNumber, "Number", 12.rem) { TextFormat.Integer.reformat(it.toString()) })
-    register(RendererMatch.type(Long.serializer()), NumberInput(wholeNumber, "Number", 12.rem, { it.toDouble() }, { (it ?: throw IllegalArgumentException("Enter a whole number")).whole().toLong() }))
-    register(RendererMatch.type(Long.serializer().nullable), NumberInput(wholeNumber, "Number", 12.rem, { it?.toDouble() }, { it?.whole()?.toLong() }))
-    register(RendererMatch.type(Double.serializer()), Place.Line, NumberView<Double>(decimal, "Decimal", 12.rem) { TextFormat.Decimal.reformat(it.toStringNoExponential()) })
-    register(RendererMatch.type(Double.serializer()), NumberInput(decimal, "Decimal", 12.rem, { it }, { it ?: throw IllegalArgumentException("Enter a number") }))
-    register(RendererMatch.type(Double.serializer().nullable), NumberInput(decimal, "Decimal", 12.rem, { it }, { it }))
+    register(RendererMatch.type(Int.serializer()), Place.Line, NumberViewRenderer<Int>(wholeNumber, "Number", 10.rem) { TextFormat.Integer.reformat(it.toString()) })
+    register(RendererMatch.type(Int.serializer()), NumberInputEditRenderer(wholeNumber, "Number", 10.rem, { it.toDouble() }, { (it ?: throw IllegalArgumentException("Enter a whole number")).whole().toInt() }))
+    register(RendererMatch.type(Int.serializer().nullable), NumberInputEditRenderer(wholeNumber, "Number", 10.rem, { it?.toDouble() }, { it?.whole()?.toInt() }))
+    register(RendererMatch.type(Long.serializer()), Place.Line, NumberViewRenderer<Long>(wholeNumber, "Number", 12.rem) { TextFormat.Integer.reformat(it.toString()) })
+    register(RendererMatch.type(Long.serializer()), NumberInputEditRenderer(wholeNumber, "Number", 12.rem, { it.toDouble() }, { (it ?: throw IllegalArgumentException("Enter a whole number")).whole().toLong() }))
+    register(RendererMatch.type(Long.serializer().nullable), NumberInputEditRenderer(wholeNumber, "Number", 12.rem, { it?.toDouble() }, { it?.whole()?.toLong() }))
+    register(RendererMatch.type(Double.serializer()), Place.Line, NumberViewRenderer<Double>(decimal, "Decimal", 12.rem) { TextFormat.Decimal.reformat(it.toStringNoExponential()) })
+    register(RendererMatch.type(Double.serializer()), NumberInputEditRenderer(decimal, "Decimal", 12.rem, { it }, { it ?: throw IllegalArgumentException("Enter a number") }))
+    register(RendererMatch.type(Double.serializer().nullable), NumberInputEditRenderer(decimal, "Decimal", 12.rem, { it }, { it }))
 }

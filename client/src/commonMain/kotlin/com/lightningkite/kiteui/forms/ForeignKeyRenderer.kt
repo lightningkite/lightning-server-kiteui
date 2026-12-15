@@ -47,7 +47,7 @@ private fun referencedType(context: RenderContext<*>, module: FormModule) =
     module.typeInfo(referencedTypeName(context)!!)!! as TypeInfo<HasId<Comparable<Comparable<*>>>, Comparable<Comparable<*>>>
 
 /** A reference as the referenced record's title. */
-internal object ReferenceTitle : ViewRenderer<Any?> {
+internal object ReferenceTitleViewRenderer : ViewRenderer<Any?> {
     override val id = RendererId("reference-title")
     override val name = "Title"
     override val intent = "Names the referenced record in a cell, without a link."
@@ -88,7 +88,7 @@ internal object ReferenceTitle : ViewRenderer<Any?> {
 }
 
 /** A reference as a link to the referenced record, and picked from a searchable menu of them. */
-internal object Reference : ViewRenderer<Any?>, EditRenderer<Any?> {
+internal object ReferenceRenderer : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("reference")
     override val name = "Reference"
     override val intent = "Links to the referenced record, and picks one by searching."
@@ -226,8 +226,8 @@ internal fun FormModule.registerForeignKey() {
             requireOther = { context, module -> isReference(context, module) },
             priority = 2.0,
         )
-        register(reference, Place.Line, ReferenceTitle)
-        register(reference, Place.Block, Reference)
-        register(reference, Reference)
+        register(reference, Place.Line, ReferenceTitleViewRenderer)
+        register(reference, Place.Block, ReferenceRenderer)
+        register(reference, ReferenceRenderer)
     }
 }

@@ -19,7 +19,7 @@ import com.lightningkite.services.database.default
 import kotlinx.serialization.ExperimentalSerializationApi
 
 /** A checkbox for whether there is a value, beside the value's own editor while there is one. */
-internal object OptionalValue : EditRenderer<Any?> {
+internal object OptionalValueEditRenderer : EditRenderer<Any?> {
     override val id = RendererId("optional")
     override val name = "Optional"
     override val intent = "Ticks whether there is a value, and edits it when there is."

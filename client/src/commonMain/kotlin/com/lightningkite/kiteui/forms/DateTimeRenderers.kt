@@ -28,7 +28,7 @@ internal val exportTimeFormat = LocalTime.Format { hour(); char(':'); minute() }
 // ===== Views =====
 
 /** A timestamp as a date and time; a table compares rows, which relative wording would make harder. */
-internal object InstantText : ViewRenderer<Instant> {
+internal object InstantTextViewRenderer : ViewRenderer<Instant> {
     override val id = RendererId("instant")
     override val name = "Date and time"
     override val intent = "Shows the date and time in full, for comparing rows."
@@ -43,7 +43,7 @@ internal object InstantText : ViewRenderer<Instant> {
         values.map { exportDateTimeFormat.format(it.toLocalDateTime(TimeZone.currentSystemDefault())) }
 }
 
-internal object InstantRelative : ViewRenderer<Instant> {
+internal object InstantRelativeViewRenderer : ViewRenderer<Instant> {
     override val id = RendererId("relative-time")
     override val name = "Relative time"
     override val intent = "Shows a recent or coming time as \"2 hours ago\", with the full date and time beside it."
@@ -55,7 +55,7 @@ internal object InstantRelative : ViewRenderer<Instant> {
     }
 }
 
-internal object DateTimeText : ViewRenderer<LocalDateTime> {
+internal object DateTimeTextViewRenderer : ViewRenderer<LocalDateTime> {
     override val id = RendererId("date-time")
     override val name = "Date and time"
     override val intent = "Shows the date and time."
@@ -70,7 +70,7 @@ internal object DateTimeText : ViewRenderer<LocalDateTime> {
         values.map { exportDateTimeFormat.format(it) }
 }
 
-internal object DateText : ViewRenderer<LocalDate> {
+internal object DateTextViewRenderer : ViewRenderer<LocalDate> {
     override val id = RendererId("date")
     override val name = "Date"
     override val intent = "Shows the date."
@@ -82,7 +82,7 @@ internal object DateText : ViewRenderer<LocalDate> {
     }
 }
 
-internal object TimeText : ViewRenderer<LocalTime> {
+internal object TimeTextViewRenderer : ViewRenderer<LocalTime> {
     override val id = RendererId("time")
     override val name = "Time"
     override val intent = "Shows the time of day."
@@ -101,7 +101,7 @@ internal object TimeText : ViewRenderer<LocalTime> {
 // Each edits a T or a T? through what the picker holds: [build] turns that into the value, or throws to say it's missing.
 // Their widths hold the picker at its widest ("12/31/2026, 12:59 PM") with its icon, and the Now or Today button.
 
-internal class DateTimeInput<T>(private val read: (T) -> LocalDateTime?, private val build: (LocalDateTime?) -> T) : EditRenderer<T> {
+internal class DateTimeInputEditRenderer<T>(private val read: (T) -> LocalDateTime?, private val build: (LocalDateTime?) -> T) : EditRenderer<T> {
     override val id = RendererId("date-time")
     override val name = "Date and time"
     override val intent = "Picks a date and a time, with a button for now."
@@ -120,7 +120,7 @@ internal class DateTimeInput<T>(private val read: (T) -> LocalDateTime?, private
     }
 }
 
-internal class DateInput<T>(private val read: (T) -> LocalDate?, private val build: (LocalDate?) -> T) : EditRenderer<T> {
+internal class DateInputEditRenderer<T>(private val read: (T) -> LocalDate?, private val build: (LocalDate?) -> T) : EditRenderer<T> {
     override val id = RendererId("date")
     override val name = "Date"
     override val intent = "Picks a date, with a button for today."
@@ -139,7 +139,7 @@ internal class DateInput<T>(private val read: (T) -> LocalDate?, private val bui
     }
 }
 
-internal class TimeInput<T>(private val read: (T) -> LocalTime?, private val build: (LocalTime?) -> T) : EditRenderer<T> {
+internal class TimeInputEditRenderer<T>(private val read: (T) -> LocalTime?, private val build: (LocalTime?) -> T) : EditRenderer<T> {
     override val id = RendererId("time")
     override val name = "Time"
     override val intent = "Picks a time of day, with a button for now."
@@ -160,7 +160,7 @@ internal class TimeInput<T>(private val read: (T) -> LocalTime?, private val bui
 
 // ===== TimeZone =====
 
-internal object TimeZoneSelect : ViewRenderer<TimeZone>, EditRenderer<TimeZone> {
+internal object TimeZoneSelectRenderer : ViewRenderer<TimeZone>, EditRenderer<TimeZone> {
     override val id = RendererId("time-zone")
     override val name = "Time zone"
     override val intent = "Shows a time zone's ID and picks one from the list."
@@ -178,7 +178,7 @@ internal object TimeZoneSelect : ViewRenderer<TimeZone>, EditRenderer<TimeZone> 
     }
 }
 
-internal object OptionalTimeZoneSelect : EditRenderer<TimeZone?> {
+internal object OptionalTimeZoneSelectEditRenderer : EditRenderer<TimeZone?> {
     override val id = RendererId("optional-time-zone")
     override val name = "Time zone"
     override val intent = "Picks a time zone from the list, or none."
@@ -194,26 +194,26 @@ internal object OptionalTimeZoneSelect : EditRenderer<TimeZone?> {
 // ===== Registration =====
 
 internal fun FormModule.registerDateTimes() {
-    register(RendererMatch.type(Instant.serializer()), Place.Line, InstantText)
-    register(RendererMatch.type(Instant.serializer()), Place.Block, InstantRelative)
-    register(RendererMatch.type(Instant.serializer()), DateTimeInput<Instant>({ it.toLocalDateTime(TimeZone.currentSystemDefault()) }, { it?.toInstant(TimeZone.currentSystemDefault()) ?: throw IllegalArgumentException("Enter a date and time") }))
-    register(RendererMatch.type(Instant.serializer().nullable), DateTimeInput<Instant?>({ it?.toLocalDateTime(TimeZone.currentSystemDefault()) }, { it?.toInstant(TimeZone.currentSystemDefault()) }))
+    register(RendererMatch.type(Instant.serializer()), Place.Line, InstantTextViewRenderer)
+    register(RendererMatch.type(Instant.serializer()), Place.Block, InstantRelativeViewRenderer)
+    register(RendererMatch.type(Instant.serializer()), DateTimeInputEditRenderer<Instant>({ it.toLocalDateTime(TimeZone.currentSystemDefault()) }, { it?.toInstant(TimeZone.currentSystemDefault()) ?: throw IllegalArgumentException("Enter a date and time") }))
+    register(RendererMatch.type(Instant.serializer().nullable), DateTimeInputEditRenderer<Instant?>({ it?.toLocalDateTime(TimeZone.currentSystemDefault()) }, { it?.toInstant(TimeZone.currentSystemDefault()) }))
 
-    register(RendererMatch.type(LocalDateTime.serializer()), Place.Line, DateTimeText)
-    register(RendererMatch.type(LocalDateTime.serializer()), DateTimeInput<LocalDateTime>({ it }, { it ?: throw IllegalArgumentException("Enter a date and time") }))
-    register(RendererMatch.type(LocalDateTime.serializer().nullable), DateTimeInput<LocalDateTime?>({ it }, { it }))
+    register(RendererMatch.type(LocalDateTime.serializer()), Place.Line, DateTimeTextViewRenderer)
+    register(RendererMatch.type(LocalDateTime.serializer()), DateTimeInputEditRenderer<LocalDateTime>({ it }, { it ?: throw IllegalArgumentException("Enter a date and time") }))
+    register(RendererMatch.type(LocalDateTime.serializer().nullable), DateTimeInputEditRenderer<LocalDateTime?>({ it }, { it }))
 
-    register(RendererMatch.type(LocalDate.serializer()), Place.Line, DateText)
-    register(RendererMatch.type(LocalDate.serializer()), DateInput<LocalDate>({ it }, { it ?: throw IllegalArgumentException("Enter a date") }))
-    register(RendererMatch.type(LocalDate.serializer().nullable), DateInput<LocalDate?>({ it }, { it }))
+    register(RendererMatch.type(LocalDate.serializer()), Place.Line, DateTextViewRenderer)
+    register(RendererMatch.type(LocalDate.serializer()), DateInputEditRenderer<LocalDate>({ it }, { it ?: throw IllegalArgumentException("Enter a date") }))
+    register(RendererMatch.type(LocalDate.serializer().nullable), DateInputEditRenderer<LocalDate?>({ it }, { it }))
 
-    register(RendererMatch.type(LocalTime.serializer()), Place.Line, TimeText)
-    register(RendererMatch.type(LocalTime.serializer()), TimeInput<LocalTime>({ it }, { it ?: throw IllegalArgumentException("Enter a time") }))
-    register(RendererMatch.type(LocalTime.serializer().nullable), TimeInput<LocalTime?>({ it }, { it }))
+    register(RendererMatch.type(LocalTime.serializer()), Place.Line, TimeTextViewRenderer)
+    register(RendererMatch.type(LocalTime.serializer()), TimeInputEditRenderer<LocalTime>({ it }, { it ?: throw IllegalArgumentException("Enter a time") }))
+    register(RendererMatch.type(LocalTime.serializer().nullable), TimeInputEditRenderer<LocalTime?>({ it }, { it }))
 
     // Deprecated only for storing a TimeZone; matching a field that already is one is what it's still for.
     @Suppress("DEPRECATION") val timeZone = TimeZone.serializer()
-    register(RendererMatch.type(timeZone), Place.Line, TimeZoneSelect)
-    register(RendererMatch.type(timeZone), TimeZoneSelect)
-    register(RendererMatch.type(timeZone.nullable), OptionalTimeZoneSelect)
+    register(RendererMatch.type(timeZone), Place.Line, TimeZoneSelectRenderer)
+    register(RendererMatch.type(timeZone), TimeZoneSelectRenderer)
+    register(RendererMatch.type(timeZone.nullable), OptionalTimeZoneSelectEditRenderer)
 }

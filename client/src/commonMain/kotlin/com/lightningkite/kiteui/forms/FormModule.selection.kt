@@ -17,7 +17,7 @@ internal fun <T> FormModule.viewRenderer(context: RenderContext<T>, candidates: 
     chosen(context, candidates.candidates)?.let { return it as ViewRenderer<T> }
     val type = context.serializer.descriptor.serialName
     warnOnce("view $type ${context.place}", "Nothing is registered to view $type at ${context.place} or the places it falls back to, so it is drawn as JSON. Was defaults() called?")
-    return JsonText as ViewRenderer<T>
+    return JsonTextRenderer as ViewRenderer<T>
 }
 
 @Suppress("UNCHECKED_CAST")
@@ -25,7 +25,7 @@ internal fun <T> FormModule.editRenderer(context: RenderContext<T>): EditRendere
     chosen(context, editCandidates(context))?.let { return it as EditRenderer<T> }
     val type = context.serializer.descriptor.serialName
     warnOnce("edit $type", "Nothing is registered to edit $type, so it is edited as JSON. Was defaults() called?")
-    return JsonText as EditRenderer<T>
+    return JsonTextRenderer as EditRenderer<T>
 }
 
 /** The width [context]'s editor wants; null for the whole width.  A view's width is for a table column. */
@@ -90,7 +90,7 @@ private fun Registration.applies(context: RenderContext<*>, module: FormModule, 
 // asks the registrations because an app makes a type single-valued just by registering an editor for it. The cheap
 // tests come first, and the fields are skipped: their own match asks this very question.
 internal fun FormModule.hasOwnEditor(context: RenderContext<*>): Boolean = editRegistrations.any { registration ->
-    registration.renderer !is Fields && !registration.renderer.developer && registration.match.conditions().isNotEmpty() &&
+    registration.renderer !is FieldsRenderer && !registration.renderer.developer && registration.match.conditions().isNotEmpty() &&
         registration.applies(context, this, ignoringNullability = false)
 }
 

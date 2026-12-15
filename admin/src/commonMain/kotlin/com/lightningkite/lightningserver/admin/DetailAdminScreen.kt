@@ -6,7 +6,7 @@ import com.lightningkite.kiteui.ExperimentalKiteUi
 import com.lightningkite.kiteui.Routable
 import com.lightningkite.kiteui.forms.ColumnInfo
 import com.lightningkite.kiteui.models.Align
-import com.lightningkite.kiteui.forms.Table
+import com.lightningkite.kiteui.forms.TableViewRenderer
 import com.lightningkite.kiteui.forms.Place
 import com.lightningkite.kiteui.forms.RenderContext
 import com.lightningkite.kiteui.forms.RendererId
@@ -386,7 +386,7 @@ class DetailAdminPage(val collectionName: String, val itemId: String) : Page, Ca
                         val records = relation.type.cache().query(Query(relation.condition(id), orderBy = type.naturalSort(), limit = inlineUpTo))
                         val chosen = forms.chosen(section)
                         swapView {
-                            swapping(current = { chosen().id == Table.id }) { isTable ->
+                            swapping(current = { chosen().id == TableViewRenderer.id }) { isTable ->
                                 // The library's table can't link its rows, so the table is drawn here.
                                 if (isTable) table(
                                     data = records,

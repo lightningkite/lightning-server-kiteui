@@ -13,7 +13,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.descriptors.StructureKind
 
 /** A Kotlin `object`, which has nothing to edit, shown by its type's name. */
-internal object Singleton : ViewRenderer<Any?>, EditRenderer<Any?> {
+internal object SingletonRenderer : ViewRenderer<Any?>, EditRenderer<Any?> {
     override val id = RendererId("object")
     override val name = "Name"
     override val intent = "Names a value that has only one possible state."
@@ -35,6 +35,6 @@ internal object Singleton : ViewRenderer<Any?>, EditRenderer<Any?> {
 
 internal fun FormModule.registerSingletonObject() {
     val singleton = RendererMatch<Any?>(requireKinds = setOf(StructureKind.OBJECT), requireNullable = false)
-    register(singleton, Place.Line, Singleton)
-    register(singleton, Singleton)
+    register(singleton, Place.Line, SingletonRenderer)
+    register(singleton, SingletonRenderer)
 }

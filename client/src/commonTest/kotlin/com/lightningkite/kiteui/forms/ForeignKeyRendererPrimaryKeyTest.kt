@@ -91,7 +91,7 @@ class ForeignKeyRendererPrimaryKeyTest {
             "FkTestOrg._id references FkTestOrg itself, so it should be flagged as a primary key"
         )
         assertFalse(
-            module.editOptions(ctx).any { it.id == Reference.id },
+            module.editOptions(ctx).any { it.id == ReferenceRenderer.id },
             "The reference picker should not be offered for a self-referencing primary key"
         )
     }
@@ -119,7 +119,7 @@ class ForeignKeyRendererPrimaryKeyTest {
         ))
 
         assertEquals(
-            Reference.id,
+            ReferenceRenderer.id,
             module.editRenderer(ctx)?.id,
             "The reference picker should be chosen when the primary key is an FK to a different type"
         )
