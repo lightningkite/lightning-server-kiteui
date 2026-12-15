@@ -123,7 +123,7 @@ private fun FormModule.warnOnce(key: String, message: String) {
 }
 
 /** Every renderer considered for this context and what became of it, for finding out why one was chosen. */
-public fun FormModule.explain(context: RenderContext<*>): String {
+internal fun FormModule.explain(context: RenderContext<*>): String {
     val shown = context.notNull()
     val type = context.serializer.descriptor.serialName
     val viewing = viewCandidates(shown)

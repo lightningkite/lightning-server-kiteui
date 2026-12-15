@@ -96,7 +96,7 @@ The core of the library is a pluggable **form rendering system** in `client/.../
   renderer may be registered at several priorities, one registration per situation (horizontal chips: any list at
   0.5, a list of sort parts at 1.2). Two different renderers tied at the top draw the first registered, with one
   warning per place and type; registration order decides nothing else, and the library has no ties of its own
-  (`PlacesSelectionTest`). `module.explain(context)` lists every registration considered, with its priority, its
+  (`PlacesSelectionTest`). the warning for a tie lists every registration considered (`FormModule.explain`, internal), with its priority, its
   match's conditions and what became of it.
 - **Registering**: `register(match, place, viewRenderer)` and `register(match, editRenderer)`. A new type usually needs
   a view at `Line` (which every other place falls back to) and an editor. From `SpecialTypeRenderers.kt`:
