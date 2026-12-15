@@ -667,7 +667,7 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
                 suspend fun csv(): String {
                     // Straight from the server: the cache answers at once with the rows the table has loaded so far.
                     val data = mc.uncached.query(query().copy(limit = EXPORT_LIMIT))
-                    return if (asShown.value) exportCsv(forms, data, columns())
+                    return if (asShown.value) forms.exportCsv(data, columns())
                     else createCsvFormat().encodeToString(ListSerializer(mc.serializer), data)
                 }
 

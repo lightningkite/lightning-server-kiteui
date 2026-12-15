@@ -121,13 +121,13 @@ internal val ColumnInfo<*>.header: String get() = path.fields.joinToString(" ") 
  */
 @Suppress("UNCHECKED_CAST")
 @ExperimentalKiteUi
-public suspend fun <T> exportCsv(module: FormModule, items: List<T>, columns: List<ColumnInfo<T>>): String {
+public suspend fun <T> FormModule.exportCsv(items: List<T>, columns: List<ColumnInfo<T>>): String {
     val cellsByColumn = columns.map { column ->
         // Where the row's permissions hide the field, the server sent a placeholder: it never reaches the renderer, and
         // the cell is empty, as the table shows it.
-        val shown = items.map { module.loadedVisibility(it, column.path) != FieldVisibility.HIDDEN }
+        val shown = items.map { loadedVisibility(it, column.path) != FieldVisibility.HIDDEN }
         val shownValues = items.filterIndexed { row, _ -> shown[row] }.map { (column.path as Optic<T, Any?>).get(it) }
-        val texts = module.exportTexts(column.ctx, shownValues, column.viewRenderer(module)).iterator()
+        val texts = exportTexts(column.ctx, shownValues, column.viewRenderer(this)).iterator()
         val isNumber = (column.ctx.serializer.nullElement() ?: column.ctx.serializer).descriptor.kind in numberKinds
         shown.map { isShown ->
             if (!isShown) ""

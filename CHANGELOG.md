@@ -9,6 +9,7 @@
 - Every renderer is named for what it is: `…ViewRenderer`, `…EditRenderer`, or `…Renderer` when it is both (`Table` is now `TableViewRenderer`, `Upload` `UploadEditRenderer`, `Fields` `FieldsRenderer`). `RendererId`s, which are stored in saved choices, are unchanged.
 - `pickByMagnitude(value, units)` is now `List<ValueUnit<T>>.pickByMagnitude(value)`, and internal: only the numeric unit renderers use it.
 - `FormModule.explain` is internal; the tie warning still prints it.
+- `exportCsv(module, items, columns)` is now `FormModule.exportCsv(items, columns)`.
 - `Condition.friendly()` is now `toHumanReadableString()`.
 - `ColumnInfo` and `exportCsv` are `@ExperimentalKiteUi`, like `renderTable` and `tableColumn`: their shape depends on an open design question about collection renderers. Opt in with `@OptIn(ExperimentalKiteUi::class)`.
 - `notSavedSummary` is gone from the library; it is presentation, and now lives in the admin. The library exposes `ElementContext.elementShowing(issue)`, the field currently showing an issue, for bringing it into view.

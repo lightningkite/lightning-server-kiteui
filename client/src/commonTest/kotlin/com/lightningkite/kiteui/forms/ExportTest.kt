@@ -138,8 +138,7 @@ class ExportTest {
     @Test
     fun referenceThatCantBeLookedUpIsItsId() = runTest2 {
         users.connectivityFailure = true
-        val csv = exportCsv(
-            module,
+        val csv = module.exportCsv(
             listOf(ExportTestRacer(club = striders._id), ExportTestRacer(club = null), ExportTestRacer(club = harriers._id)),
             listOf(ColumnInfo(ExportTestRacer.club)),
         )
@@ -227,8 +226,7 @@ class ExportTest {
 
     @Test
     fun csvHasTheTableHeadersAndQuotesWhatNeedsIt() = runTest2 {
-        val csv = exportCsv(
-            module,
+        val csv = module.exportCsv(
             listOf(ExportTestRacer(name = "Ann, Jr.", club = striders._id, status = ExportTestStatus.DidNotFinish, notes = "said \"hi\"\nthen left")),
             columns,
         )
@@ -247,8 +245,7 @@ class ExportTest {
                 pacers = listOf(harriers._id, striders._id).take(it % 3),
             )
         }
-        val csv = exportCsv(
-            module,
+        val csv = module.exportCsv(
             racers,
             listOf(
                 ColumnInfo(ExportTestRacer.club),
@@ -270,7 +267,7 @@ class ExportTest {
         val counting = CountingRenderer()
         val module = module.copy().apply { register(RendererMatch.type(String.serializer(), priority = 3.0), Place.Line, counting) }
         val racers = List(1000) { ExportTestRacer(name = "R$it", notes = "N$it") }
-        val csv = exportCsv(module, racers, listOf(ExportTestRacer.name, ExportTestRacer.notes).map { ColumnInfo(it) })
+        val csv = module.exportCsv(racers, listOf(ExportTestRacer.name, ExportTestRacer.notes).map { ColumnInfo(it) })
         assertEquals<List<List<Any?>>>(listOf(racers.map { it.name }, racers.map { it.notes }), counting.calls)
         assertEquals("Name,Notes\n" + racers.joinToString("") { "${it.name},${it.notes}\n" }, csv)
     }
@@ -280,8 +277,7 @@ class ExportTest {
         permissions = ModelPermissions.allowAll<ExportTestRacer>().copy(
             readMask = Mask(listOf(Condition<ExportTestRacer> { it.name eq "Ann" } to Modification<ExportTestRacer> { it.notes assign "" }))
         )
-        val csv = exportCsv(
-            module,
+        val csv = module.exportCsv(
             listOf(ExportTestRacer(name = "Ann", notes = "visible"), ExportTestRacer(name = "Cy", notes = "placeholder"), ExportTestRacer(name = "Ann", notes = "also")),
             columns,
         )
@@ -295,15 +291,14 @@ class ExportTest {
         )
         val counting = CountingRenderer()
         val module = module.copy().apply { register(RendererMatch.type(String.serializer(), priority = 3.0), Place.Line, counting) }
-        exportCsv(module, listOf(ExportTestRacer(name = "Ann", notes = "visible"), ExportTestRacer(name = "Cy", notes = "placeholder")), listOf(ColumnInfo(ExportTestRacer.notes)))
+        module.exportCsv(listOf(ExportTestRacer(name = "Ann", notes = "visible"), ExportTestRacer(name = "Cy", notes = "placeholder")), listOf(ColumnInfo(ExportTestRacer.notes)))
         assertEquals(listOf(listOf<Any?>("visible")), counting.calls)
         assertFalse(counting.calls.flatten().any { it == "placeholder" })
     }
 
     @Test
     fun csvKeepsTextThatLooksLikeAFormulaAsText() = runTest2 {
-        val csv = exportCsv(
-            module,
+        val csv = module.exportCsv(
             listOf(ExportTestRacer(name = "=1+2", notes = "-1 lap"), ExportTestRacer(name = "@me", notes = "+1")),
             listOf(ExportTestRacer.name, ExportTestRacer.notes).map { ColumnInfo(it) },
         )
@@ -312,7 +307,7 @@ class ExportTest {
 
     @Test
     fun csvLeavesANegativeNumberAsANumber() = runTest2 {
-        val csv = exportCsv(module, listOf(ExportTestRacer(bib = -5)), listOf(ColumnInfo(ExportTestRacer.bib)))
+        val csv = module.exportCsv(listOf(ExportTestRacer(bib = -5)), listOf(ColumnInfo(ExportTestRacer.bib)))
         assertEquals("Bib\n-5\n", csv)
     }
 }
