@@ -62,17 +62,15 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
 
     private val freshnessChanges: Listenable = sockets?.let { coverage.updates + it.listeningStatus } ?: coverage.updates
 
-    init {
-        scope.launch {
-            try {
-                coverage.useMasking(uncached.permissions().readMask)
-                // Claude: A non-empty mask can empty out what readers hold mid-poll, so wake them.
-                pollWaits.interrupt()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                log?.log("Could not read permissions, so masked sorts stay conservative: $e")
-            }
+    private val maskingLoad: Job = scope.launch(start = CoroutineStart.LAZY) {
+        try {
+            coverage.useMasking(uncached.permissions().readMask)
+            // A non-empty mask can empty out what readers hold mid-poll, so wake them.
+            pollWaits.interrupt()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log?.log("Could not read permissions, so masked sorts stay conservative: $e")
         }
     }
 
@@ -487,6 +485,7 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
 
         private val processWhileRunning: ResourceUse = object : ResourceUse {
             override fun beginUse(): () -> Unit {
+                maskingLoad.start()
                 enteredAt = scope.now()
                 return refreshing.beginUse()
             }
