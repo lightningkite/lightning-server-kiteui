@@ -48,9 +48,10 @@ Three main modules:
 ### Admin Panel (Web)
 ```bash
 # Build production web bundle (admin)
-./gradlew :admin:viteBuild
+./gradlew :admin:jsBrowserProductionVite
 
-# No dev server is configured - build and open the output manually
+# Dev server on port 8010 (next free port if taken); proxies /api to localhost:8090
+./gradlew :admin:jsViteDev
 ```
 
 ### Publishing

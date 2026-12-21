@@ -140,7 +140,7 @@ fun ViewWriter.app(navigator: PageNavigator) {
         val compactBreakpoint = 40.rem
 
         val nav = Nav(this,
-            appLogo = Icon.settings.toImageSource(Color.white),
+            appLogo = ImageRemote("/icon.svg"),
             appName = APP_NAME,
             showNav = { true },
             menuItems = { collectionMenuItems() },
@@ -186,13 +186,6 @@ private fun ReactiveContext.collectionMenuItems(): List<Nav.Item> {
     return buildList {
         add(Nav.Link(title = "Home", icon = Icon.home) { HomePage() })
 
-        // Optional endpoints screen (enabled via admin settings)
-        // Useful for debugging and API exploration
-        if (adminSettings().showEndpoints) {
-            add(Nav.Link(title = "Endpoints", icon = Icon.menu) { EndpointsPage() })
-            add(Nav.Link(title = "Renderer Gallery", icon = Icon.list) { com.lightningkite.lightningserver.admin.tests.RendererGalleryScreen() })
-        }
-
         // A link to each collection unless the user is known not to read it (a link grants nothing; the server decides),
         // grouped by @Group and sorted alphabetically.
         val groups = adminServer().models.entries
@@ -212,15 +205,12 @@ private fun ReactiveContext.collectionMenuItems(): List<Nav.Item> {
                     .map { (key, model) -> Nav.Link(title = model.navTitle, icon = Icon.list) { CollectionAdminPage(key) } }
                     .sortedBy { it.title }
             }
-        add(
-            Nav.Group(
-                title = "Collections",
-                icon = Icon.list,
-                // A lone group adds a level of nesting and nothing else.
-                children = groups.singleOrNull()?.second
-                    ?: groups.map { (group, links) -> Nav.Group(title = group, icon = Icon.menu, children = links) }
-            )
+        addAll(
+            groups.singleOrNull()?.second
+                ?: groups.map { (group, links) -> Nav.Group(title = group, icon = Icon.menu, children = links) }
         )
+
+        add(Nav.Link(title = "Endpoints", icon = Icon.menu) { EndpointsPage() })
     }
 }
 

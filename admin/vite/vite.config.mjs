@@ -9,7 +9,7 @@ export default defineConfig({
         allowedHosts: ["jivie.lightningkite.com", "localhost:8080", "localhost:5174"],
         proxy: {
             '/api': {
-                target: 'http://localhost:8080',
+                target: 'http://localhost:8090',
                 // changeOrigin: true,
                 rewrite: (path) => path.replace(/^\/api/, ''),
                 ws: true,
