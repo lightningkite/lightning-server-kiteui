@@ -430,6 +430,8 @@ class ModelCacheRaceTest {
         }
         delay(10.milliseconds)
         page.cancel()
+        delay(1.milliseconds)
+        assertTrue(page.isCompleted, "The page isn't cleaned up until it completes")
         delay(1.seconds)
 
         assertFalse(wentOn, "The page went on after it was closed")

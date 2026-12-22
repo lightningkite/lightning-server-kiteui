@@ -206,14 +206,29 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         coverage.mutated(listOf(item), scope.now())
     }
 
-    /** Runs [write] to its end though its caller is cancelled: stopping it wouldn't tell whether the server got it. */
-    private suspend fun <R> finishing(write: suspend () -> R): R = try {
-        withContext(NonCancellable) { write() }
-    } catch (e: Exception) {
-        if (!currentCoroutineContext().isActive) log?.log("A write failed after its caller had left: $e")
-        throw e
-    } finally {
-        currentCoroutineContext().ensureActive()
+    /**
+     * Runs [write] to its end though its caller is cancelled, which calls [onLeave]: stopping it wouldn't tell whether
+     * the server got it.
+     */
+    private suspend fun <R> finishing(onLeave: () -> Unit = {}, write: suspend () -> R): R {
+        val answer = CompletableDeferred<R>()
+        var left = false
+        // Not NonCancellable: a closed page would keep running until the answer came.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                answer.complete(write())
+            } catch (e: Throwable) {
+                answer.completeExceptionally(e)
+                if (left && e !is CancellationException) log?.log("A write failed after its caller had left: $e")
+            }
+        }
+        try {
+            return answer.await()
+        } catch (e: CancellationException) {
+            left = true
+            onLeave()
+            throw e
+        }
     }
 
     /** A write that changes its row by [change]. [assigns] is the paths an [assign] or [assignRow] sets. */
@@ -247,8 +262,20 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         val write = Write(row.lastOrNull()?.finished, change, assigns)
         row += write
 
-        suspend fun sendNow(): R = finishing {
+        val caller = currentCoroutineContext()
+        var sent = false
+        return finishing(onLeave = { if (assigns == null && !sent) row.remove(write) }) {
             try {
+                write.previous?.join()
+                // The page closed, or a bound control has a newer value.
+                val unwanted = !caller.isActive && (assigns == null || row.drop(row.indexOf(write) + 1).any { later ->
+                    assigns.all { path -> later.assigns.orEmpty().any { path.take(it.size) == it } }
+                })
+                if (unwanted) {
+                    row.remove(write)
+                    throw CancellationException("No longer wanted")
+                }
+                sent = true
                 write.overtaken = false
                 val answer = try {
                     send()
@@ -260,37 +287,11 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
                 if (write.overtaken) scope.launch { rereadAfterAnswer(id) }
                 answer
             } finally {
-                if (row.isEmpty()) writes.remove(id)
+                // A dropped write gets here late, when later ones may already have a new list.
+                if (row.isEmpty() && writes[id] === row) writes.remove(id)
                 write.finished.complete()
             }
         }
-
-        try {
-            write.previous?.join()
-        } catch (e: CancellationException) {
-            if (assigns == null) {
-                row.remove(write)
-                write.previous?.invokeOnCompletion { write.finished.complete() }
-            } else scope.launch {
-                // The page closed, or a bound control has a newer value.
-                write.previous?.join()
-                val superseded = row.drop(row.indexOf(write) + 1).any { later ->
-                    assigns.all { path -> later.assigns.orEmpty().any { path.take(it.size) == it } }
-                }
-                if (superseded) {
-                    row.remove(write)
-                    write.finished.complete()
-                } else try {
-                    sendNow()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    log?.log("Could not save a change to $id whose caller had left: $e")
-                }
-            }
-            throw e
-        }
-        return sendNow()
     }
 
     override suspend fun bulkModify(bulkUpdate: MassModification<T>): Int = finishing {

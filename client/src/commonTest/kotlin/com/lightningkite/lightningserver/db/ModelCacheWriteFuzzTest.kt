@@ -22,6 +22,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 /**
@@ -38,7 +39,10 @@ class ModelCacheWriteFuzzTest {
     private sealed interface Request {
         data class Modify(val change: Modification<LargeTestModel>) : Request
         data class Put(val item: LargeTestModel) : Request
-        data object Delete : Request
+        /** Not a data object, as one delete must be told from another. */
+        class Delete : Request {
+            override fun toString() = "Delete"
+        }
     }
 
     private class Server(private val network: Random, private val internet: CoroutineScope) :
@@ -53,6 +57,9 @@ class ModelCacheWriteFuzzTest {
 
         /** The write that is out for each row. */
         val out = HashMap<Uuid, Request>()
+
+        /** The write last answered for each row, and when. */
+        val answered = HashMap<Uuid, Pair<Request, Instant>>()
 
         /** Off to let the first reads through. */
         var failures = false
@@ -96,6 +103,7 @@ class ModelCacheWriteFuzzTest {
                 return request({ arrived.getOrPut(id) { ArrayList() } += request }, { answerLost += id }, action)
                     .also { answerLost -= id }
             } finally {
+                answered[id] = request to internet.now()
                 out -= id
             }
         }
@@ -112,7 +120,7 @@ class ModelCacheWriteFuzzTest {
             write(id, Request.Modify(input)) { super.modify(id, input) }
         override suspend fun upsert(id: Uuid, input: LargeTestModel) = write(id, Request.Put(input)) { super.upsert(id, input) }
         override suspend fun replace(id: Uuid, input: LargeTestModel) = write(id, Request.Put(input)) { super.replace(id, input) }
-        override suspend fun delete(id: Uuid) = write(id, Request.Delete) { super.delete(id) }
+        override suspend fun delete(id: Uuid) = write(id, Request.Delete()) { super.delete(id) }
         override suspend fun bulkModify(input: MassModification<LargeTestModel>) = bulk { super.bulkModify(input) }
         override suspend fun bulkDelete(input: Condition<LargeTestModel>) = bulk { super.bulkDelete(input) }
     }
@@ -124,6 +132,9 @@ class ModelCacheWriteFuzzTest {
         val isRequest: (Request) -> Boolean,
     ) {
         lateinit var job: Job
+
+        /** What was out for the row when this was cancelled. */
+        var outWhenCancelled: Request? = null
 
         /** Cancelled while it waited its turn. */
         var dropped = false
@@ -141,7 +152,7 @@ class ModelCacheWriteFuzzTest {
                 write.sets == null || failures || writes.drop(index + 1).any { it.sets == write.sets || it.sets == "row" }
             else write.connectionFailed || (failures && write.job.isCancelled)
             // Deletes look the same, so which of them was out when one was cancelled isn't certain.
-            val cancelledDelete = write.job.isCancelled && write.isRequest(Request.Delete)
+            val cancelledDelete = write.job.isCancelled && write.isRequest(Request.Delete())
             val mayArrive = write.sets != null || !write.dropped || cancelledDelete
             reachable = BooleanArray(requests.size + 1) { n ->
                 (reachable[n] && (mayBeMissing || (cancelledDelete && write.sets == null))) || (n > 0 && mayArrive && reachable[n - 1] && write.isRequest(requests[n - 1]))
@@ -172,8 +183,13 @@ class ModelCacheWriteFuzzTest {
         fun cancel(id: Uuid, write: Write) {
             if (write.job.isCompleted || write.job.isCancelled) return
             // Two deletes look the same, and only the first can be out.
-            fun isOut(it: Write) = !it.job.isCompleted && server.out[id]?.let(it.isRequest) == true
-            write.dropped = writes.getValue(id).firstOrNull(::isOut) != write
+            fun isOut(it: Write) = server.out[id]?.let { out ->
+                it.isRequest(out) && (!it.job.isCompleted || it.outWhenCancelled === out)
+            } == true
+            // The caller hears of the answer a little after the next write goes out.
+            val justAnswered = server.answered[id]?.let { (request, at) -> at == app.now() && write.isRequest(request) } == true
+            write.dropped = !justAnswered && writes.getValue(id).firstOrNull(::isOut) != write
+            write.outWhenCancelled = server.out[id]
             write.job.cancel()
         }
 
@@ -227,7 +243,7 @@ class ModelCacheWriteFuzzTest {
                     val item = row1.copy(_id = id, string = "upserted $n")
                     write("upsert", isRequest = { it == Request.Put(item) }) { cache.upsert(id, item) }
                 }
-                9 -> write("delete", isRequest = { it == Request.Delete }) { cache.delete(id) }
+                9 -> write("delete", isRequest = { it is Request.Delete }) { cache.delete(id) }
                 10 -> ofRow.filter { !it.job.isCompleted }.randomOrNull(random)?.let {
                     history += "cancel $it"
                     cancel(id, it)
@@ -239,7 +255,7 @@ class ModelCacheWriteFuzzTest {
                     page.cancel()
                     page = newPage()
                 }
-                12 -> write("set to null", sets = "row", isRequest = { it == Request.Delete }) { ref.set(null) }
+                12 -> write("set to null", sets = "row", isRequest = { it is Request.Delete }) { ref.set(null) }
                 else -> bulkWrites += page.launch(start = CoroutineStart.UNDISPATCHED) {
                     val change = modification<LargeTestModel> { it.list += n }
                     try {
@@ -285,11 +301,11 @@ class ModelCacheWriteFuzzTest {
         app.cancel()
     }
 
-    @Test fun writes() = runTest2 { repeat(300) { backgroundScope.run(it) } }
+    @Test fun writes() = runTest2 { repeat(1000) { backgroundScope.run(it) } }
 
-    @Test fun writesThatMayFail() = runTest2 { repeat(300) { backgroundScope.run(it, failures = true) } }
+    @Test fun writesThatMayFail() = runTest2 { repeat(1000) { backgroundScope.run(it, failures = true) } }
 
-    @Test fun writesAndBulkWrites() = runTest2 { repeat(300) { backgroundScope.run(it, bulk = true) } }
+    @Test fun writesAndBulkWrites() = runTest2 { repeat(1000) { backgroundScope.run(it, bulk = true) } }
 
-    @Test fun writesAndBulkWritesThatMayFail() = runTest2 { repeat(300) { backgroundScope.run(it, failures = true, bulk = true) } }
+    @Test fun writesAndBulkWritesThatMayFail() = runTest2 { repeat(1000) { backgroundScope.run(it, failures = true, bulk = true) } }
 }
