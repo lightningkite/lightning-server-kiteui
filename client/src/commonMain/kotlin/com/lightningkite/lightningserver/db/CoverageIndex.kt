@@ -145,12 +145,12 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
     private fun backing(query: Query<T>): Claim<T>? {
         val extent = query.extent()
         claims[extent]?.let { return it }
-        // Claude: Every held row has a one-row claim; skip them unless the query names an ID.
-        val wantsOneRow = singleId(extent.condition) != null
+        // Every held row has a one-row claim, which can only answer a query naming the same ID.
+        val wantedId = singleId(extent.condition)
         val wanted = extent.effective()
         return claims.entries
             .filter { (e, claim) ->
-                (wantsOneRow || singleId(e.condition) == null) &&
+                singleId(e.condition).let { it == null || it == wantedId } &&
                         orderCovers(e.order, claim, extent.order) &&
                         implies(wanted, e.effective())
             }
