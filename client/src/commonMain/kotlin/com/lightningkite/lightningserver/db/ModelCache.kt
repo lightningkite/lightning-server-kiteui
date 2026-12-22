@@ -15,6 +15,10 @@ import com.lightningkite.reactive.extensions.use
 import com.lightningkite.reactive.lensing.lens
 import com.lightningkite.reactive.lensing.lensListenable
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Instant
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -166,24 +170,56 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
     // Writes - all recorded in the coverage index as changes we watched happen
     // =============================================================================
 
-    override suspend fun insert(item: T): T =
+    override suspend fun insert(item: T): T = inTurn(item._id) {
         uncached.insert(item).also { coverage.mutated(listOf(it), scope.now()) }
+    }
 
     override suspend fun bulkInsert(items: List<T>): List<T> =
         uncached.insertBulk(items).also { coverage.mutated(it, scope.now()) }
 
-    override suspend fun upsert(id: ID, item: T): T =
+    override suspend fun upsert(id: ID, item: T): T = inTurn(id) {
         uncached.upsert(id, item).also { coverage.mutated(listOf(it), scope.now()) }
+    }
 
-    override suspend fun replace(id: ID, item: T): T =
+    override suspend fun replace(id: ID, item: T): T = inTurn(id) {
         uncached.replace(id, item).also { coverage.mutated(listOf(it), scope.now()) }
+    }
 
-    override suspend fun modify(id: ID, modification: Modification<T>): T =
+    override suspend fun modify(id: ID, modification: Modification<T>): T = inTurn(id) {
         uncached.modify(id, modification).also { coverage.mutated(listOf(it), scope.now()) }
+    }
 
-    override suspend fun delete(id: ID) {
+    override suspend fun delete(id: ID): Unit = inTurn(id) {
         uncached.delete(id)
         deletionRecorded(setOf(id))
+    }
+
+    private class Turns {
+        val mutex = Mutex()
+        var users = 0
+    }
+
+    private val turns = HashMap<ID, Turns>()
+
+    private class Writing(val turns: Turns) : AbstractCoroutineContextElement(Writing) {
+        companion object : CoroutineContext.Key<Writing>
+    }
+
+    /**
+     * Runs [write] once every earlier write to the row [id] has finished.
+     *
+     * Requests sent together can reach the server, and be answered, in any order, so an older edit could
+     * otherwise replace a newer one. Writes to the row made inside [write] are part of it and don't wait.
+     */
+    internal suspend fun <R> inTurn(id: ID, write: suspend () -> R): R {
+        val turns = turns.getOrPut(id) { Turns() }
+        if (currentCoroutineContext()[Writing]?.turns === turns) return write()
+        turns.users++
+        try {
+            return turns.mutex.withLock { withContext(Writing(turns)) { write() } }
+        } finally {
+            if (--turns.users == 0) this.turns.remove(id)
+        }
     }
 
     override suspend fun bulkModify(bulkUpdate: MassModification<T>): Int {

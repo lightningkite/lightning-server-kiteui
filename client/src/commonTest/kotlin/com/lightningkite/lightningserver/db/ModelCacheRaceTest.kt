@@ -139,12 +139,6 @@ class ModelCacheRaceTest {
         assertEquals("ab", mock.data[row._id]?.string)
     }
 
-    // Writes to one row
-
-    // Fetches in flight
-
-    // Paging
-
     @Test fun editsStayWithTheRecordTheyWereMadeOn() = runTest2 {
         val first = LargeTestModel(string = "first")
         val second = LargeTestModel(string = "second")
@@ -159,5 +153,45 @@ class ModelCacheRaceTest {
         delay(1.seconds)
 
         assertEquals("second", draft.awaitOnce().string)
+    }
+
+    // Writes to one row
+
+    @Test fun aSlowAnswerToAnOlderWriteDoesNotReplaceANewerOne() = runTest2 {
+        val row = LargeTestModel(string = "a")
+        val (mock, cache) = backgroundScope.fixture(row)
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(1.seconds)
+
+        mock.answerDelay = 500.milliseconds
+        val older = async { ref.modify(modification { it.string assign "ab" }) }
+        delay(10.milliseconds)
+        mock.answerDelay = 100.milliseconds
+        val newer = async { ref.modify(modification { it.string assign "abc" }) }
+        older.await()
+        newer.await()
+
+        assertEquals("abc", mock.data[row._id]?.string)
+        assertEquals("abc", ref.awaitOnce()?.string)
+        release()
+    }
+
+    @Test fun settingBackToTheHeldValueDuringASaveIsSent() = runTest2 {
+        val row = LargeTestModel(boolean = false)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(1.seconds)
+
+        val on = async { ref.set(row.copy(boolean = true)) }
+        delay(10.milliseconds)
+        val off = async { ref.set(row.copy(boolean = false)) }
+        on.await()
+        off.await()
+
+        assertEquals(false, mock.data[row._id]?.boolean)
+        assertEquals(false, ref.awaitOnce()?.boolean)
+        release()
     }
 }

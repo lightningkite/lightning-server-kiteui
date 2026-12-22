@@ -250,6 +250,13 @@ public interface ModelStore<T : HasId<ID>, ID : Comparable<ID>> {
         override fun addListener(listener: () -> Unit): () -> Unit = detail.addListener(listener)
 
         override suspend fun set(value: T?) {
+            // Claude: Compared with the held row only once earlier writes are in it. Turning a switch on and straight
+            // back off would otherwise find no difference and send nothing.
+            if (store is ModelCache) store.inTurn(id) { setNow(value) }
+            else setNow(value)
+        }
+
+        private suspend fun setNow(value: T?) {
             if (value == null) return delete()
             val existing = awaitOnce()
             if (existing == null) upsert(value)
