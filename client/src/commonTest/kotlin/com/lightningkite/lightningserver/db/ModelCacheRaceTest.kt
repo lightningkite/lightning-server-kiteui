@@ -245,4 +245,39 @@ class ModelCacheRaceTest {
         assertEquals(emptyList(), list.awaitOnce())
         release()
     }
+
+    // Paging
+
+    @Test fun invalidatingWhileAPageLoadsDoesNotFailThePage() = runTest2 {
+        val rows = (1..6).map { LargeTestModel(int = it) }
+        val (_, cache) = backgroundScope.fixture(*rows.toTypedArray())
+        val list = cache.query(Query(Condition.Always, byInt, limit = 2), RefreshPolicy.CACHED_IF_ANY)
+        val release = list.addListener { }
+        delay(1.seconds)
+
+        val page = async { list.limit(4) }
+        delay(50.milliseconds)
+        cache.invalidateAll()
+        page.await()
+        delay(1.seconds)
+
+        assertEquals(rows.take(4), list.awaitOnce())
+        release()
+    }
+
+    @Test fun aPageThatFailedCanBeAskedForAgain() = runTest2 {
+        val rows = (1..6).map { LargeTestModel(int = it) }
+        val (mock, cache) = backgroundScope.fixture(*rows.toTypedArray())
+        val list = cache.query(Query(Condition.Always, byInt, limit = 2), RefreshPolicy.CACHED_IF_ANY)
+        val release = list.addListener { }
+        delay(1.seconds)
+
+        mock.fails = true
+        assertFails { list.limit(4) }
+        mock.fails = false
+        list.limit(4)
+
+        assertEquals(rows.take(4), list.awaitOnce())
+        release()
+    }
 }

@@ -650,7 +650,6 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
 
         override suspend fun limit(count: Int) {
             require(count > 0) { "A limit of $count asks the server for nothing." }
-            if (count == currentQuery.limit) return
             currentQuery = currentQuery.copy(limit = count)
 
             // Nothing is known yet, so there is no edge to page from - read the list instead.
@@ -660,16 +659,17 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
             val boundary = coverage.boundary(currentQuery)!!
 
             recordingOutcome {
-                val at = scope.now()
                 val pageLimit = count - known.items.size
-                val page = uncached.query(
-                    Query(
-                        condition = Condition.And(listOf(currentQuery.condition, currentQuery.orderBy.after(boundary))),
-                        orderBy = currentQuery.orderBy,
-                        limit = pageLimit,
-                    )
+                val page = Query(
+                    condition = Condition.And(listOf(currentQuery.condition, currentQuery.orderBy.after(boundary))),
+                    orderBy = currentQuery.orderBy,
+                    limit = pageLimit,
                 )
-                coverage.paged(currentQuery, boundary, page, pageLimit, at)
+                ask(page) { rows, at ->
+                    if (coverage.known(currentQuery) != null) coverage.paged(currentQuery, boundary, rows, pageLimit, at)
+                }
+                // The rows before the page were forgotten while it loaded.
+                if (coverage.known(currentQuery) == null) retrieve()
             }
         }
 
