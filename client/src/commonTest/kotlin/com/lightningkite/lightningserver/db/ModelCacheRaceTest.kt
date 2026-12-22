@@ -194,4 +194,55 @@ class ModelCacheRaceTest {
         assertEquals(false, ref.awaitOnce()?.boolean)
         release()
     }
+
+    // Fetches in flight
+
+    @Test fun invalidateAllDoesNotSettleForAnAnswerAlreadyOnItsWay() = runTest2 {
+        val row = LargeTestModel(int = 1)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val list = cache.query(Query(Condition.Always, byInt), RefreshPolicy.CACHED_IF_ANY)
+        val release = list.addListener { }
+        delay(50.milliseconds)
+
+        // A custom endpoint changes the row behind the cache's back.
+        mock.data[row._id] = row.copy(int = 2)
+        cache.invalidateAll()
+        delay(5.seconds)
+
+        assertEquals(listOf(2), list.awaitOnce().map { it.int })
+        release()
+    }
+
+    @Test fun invalidatingARowDoesNotSettleForAnAnswerAlreadyOnItsWay() = runTest2 {
+        val row = LargeTestModel(int = 1)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(50.milliseconds)
+
+        mock.data[row._id] = row.copy(int = 2)
+        ref.invalidate()
+        delay(5.seconds)
+
+        assertEquals(2, ref.awaitOnce()?.int)
+        release()
+    }
+
+    @Test fun aRowThatLeavesALiveListWhileItLoadsStaysOut() = runTest2 {
+        val row = LargeTestModel(int = 1, boolean = true)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val list = cache.query(Query(condition { it.boolean eq true }, byInt), RefreshPolicy.LIVE)
+        val release = list.addListener { }
+        while (cache.lastUpdate(row._id).state.getOrNull() == null) delay(10.milliseconds)
+        delay(20.seconds)
+
+        // Reopen on a new fetch, which reads the row just before it stops matching.
+        cache.invalidateAll()
+        delay(50.milliseconds)
+        mock.change(CollectionUpdates(updates = setOf(row.copy(boolean = false))))
+        delay(1.seconds)
+
+        assertEquals(emptyList(), list.awaitOnce())
+        release()
+    }
 }

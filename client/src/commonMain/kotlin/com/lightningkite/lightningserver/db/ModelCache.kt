@@ -51,6 +51,7 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
                 if (update.overload) {
                     invalidateAll()
                 } else {
+                    inFlight.forEach { it.left += update.remove }
                     coverage.socketDelta(
                         changed = update.updates,
                         removed = update.remove,
@@ -247,11 +248,13 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
     // Claude: Fetches rather than only forgetting, because a list that covers this ID would otherwise keep answering for it.
     override suspend fun invalidate(id: ID) {
         coverage.invalidate(id)
-        multiget(id)
+        // Not multiget, which shares a request that may have gone out before the change.
+        fetchByIds(setOf(id))
         pollWaits.interrupt()
     }
 
     override fun invalidateAll() {
+        inFlight.forEach { it.invalidated = true }
         coverage.invalidate(scope.now())
         pollWaits.interrupt()
     }
@@ -318,19 +321,49 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         ids.map { map[it] }
     }
 
-    private suspend fun fetchByIds(ids: Set<ID>): List<T> {
-        val at = scope.now()
-        val found = uncached.query(
-            Query(
-                condition = Condition.OnField(idProp, Condition.Inside(ids)),
-                // Must cover the whole batch.  Anything the query doesn't return is treated as
-                // confirmed-missing below, so a limit shorter than the batch would report existing
-                // items as deleted.  Query's default limit is far smaller than a full batch.
-                limit = ids.size,
-            )
+    private suspend fun fetchByIds(ids: Set<ID>): List<T> = ask(
+        Query(
+            condition = Condition.OnField(idProp, Condition.Inside(ids)),
+            // Must cover the whole batch.  Anything the query doesn't return is treated as
+            // confirmed-missing below, so a limit shorter than the batch would report existing
+            // items as deleted.  Query's default limit is far smaller than a full batch.
+            limit = ids.size,
         )
-        coverage.identified(found, ids - found.mapTo(HashSet()) { it._id }, at)
-        return found
+    ) { found, at -> coverage.identified(found, ids - found.mapTo(HashSet()) { it._id }, at) }
+
+    /** What has been learned while a request was out, which its answer may not know. */
+    private class InFlight<ID> {
+        var invalidated = false
+
+        /** The rows the socket said left its subscriptions, which it doesn't send the new version of. */
+        val left = HashSet<ID>()
+    }
+
+    private val inFlight = HashSet<InFlight<ID>>()
+
+    /** Sends [query] and has [record] store the answer, asking again if what was held was invalidated meanwhile. */
+    private suspend fun ask(query: Query<T>, record: (rows: List<T>, at: Instant) -> Unit): List<T> {
+        while (true) {
+            val request = InFlight<ID>()
+            inFlight += request
+            try {
+                // Stamped before the request goes out, not after it returns, so a fetch that
+                // raced a change is never authoritative for longer than it was in flight.
+                val at = scope.now()
+                val rows = uncached.query(query)
+                while (!request.invalidated) {
+                    val left = rows.map { it._id }.filterTo(HashSet()) { it in request.left }
+                    if (left.isEmpty()) {
+                        record(rows, at)
+                        return rows
+                    }
+                    request.left.clear()
+                    fetchByIds(left)
+                }
+            } finally {
+                inFlight -= request
+            }
+        }
     }
 
     // Each query carries its own outcome, since a batch that throws fails every caller in it.
@@ -339,11 +372,8 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
             coroutineScope {
                 queries.map { query ->
                     async {
-                        // Stamped before the request goes out, not after it returns, so a fetch that
-                        // raced a change is never authoritative for longer than it was in flight.
-                        val at = scope.now()
                         try {
-                            Result.success(uncached.query(query).also { coverage.queried(query, it, at) })
+                            Result.success(ask(query) { rows, at -> coverage.queried(query, rows, at) })
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
