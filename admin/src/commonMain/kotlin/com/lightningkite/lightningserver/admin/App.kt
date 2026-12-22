@@ -74,6 +74,8 @@ import com.lightningkite.services.files.DirectServerFileSerializer
 import com.lightningkite.services.files.ServerFile
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * External JavaScript module for timezone support.
@@ -422,16 +424,26 @@ private fun ViewWriter.profileMenuButton() {
                     }
                     onClick("Log Out") {
                         context.confirmDanger("Log Out", "Are you sure you want to log out?", "Log Out") {
-                            // Null when the server can't be reached, which mustn't keep anyone signed in here.
+                            // Null unless the server has loaded, which mustn't keep anyone signed in here.
+                            val server = adminServer.state.getOrNull()
                             val auth = adminAuthentication.state.getOrNull()
                             // TODO: Preserve current navigation state instead of always resetting to HomePage
                             context.pageNavigator.reset(HomePage())
                             adminCredentials.set(null)
-                            if (auth != null) try {
-                                adminServer().authEndpoints(auth).subjects.getValue(auth.subjectPath).terminateSession()
-                            } catch (e: LsErrorException) {
-                                if (e.status != 401) throw e  // 401: the session had already ended
-                            }
+                            // Limited because requests are retried for as long as the server can't be reached.
+                            val ended = withTimeoutOrNull(5.seconds) {
+                                if (server == null || auth == null) return@withTimeoutOrNull false
+                                try {
+                                    server.authEndpoints(auth).subjects.getValue(auth.subjectPath).terminateSession()
+                                    true
+                                } catch (e: LsErrorException) {
+                                    e.status == 400 || e.status == 401  // Not a session, or one that had already ended
+                                }
+                            } ?: false
+                            if (!ended) context.alert(
+                                "Logged out in this browser only",
+                                "The server didn't confirm that your session ended, so it may stay valid until it expires."
+                            )
                         }
                     }
                 }
