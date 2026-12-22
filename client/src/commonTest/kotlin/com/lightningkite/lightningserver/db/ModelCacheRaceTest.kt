@@ -32,12 +32,16 @@ class ModelCacheRaceTest {
         ClientModelRestEndpointsPlusUpdatesWebSocketMock<LargeTestModel, Uuid>(scope, delayAmount = Duration.ZERO) {
         var answerDelay: Duration = 100.milliseconds
         var fails: Boolean = false
+
+        /** How long a request travels. The server never hears of one that is cancelled before it arrives. */
+        var travelTime: Duration = Duration.ZERO
         val writes: MutableList<Modification<LargeTestModel>> = mutableListOf()
         val queries: MutableList<Query<LargeTestModel>> = mutableListOf()
 
         private suspend fun <R> answering(action: suspend () -> R): R {
             val delay = answerDelay
             val failing = fails
+            delay(travelTime)
             val answer = if (failing) null else action()
             delay(delay)
             if (failing) throw ConnectionException("down")
@@ -58,6 +62,13 @@ class ModelCacheRaceTest {
         override suspend fun upsert(id: Uuid, input: LargeTestModel): LargeTestModel = answering { super.upsert(id, input) }
 
         override suspend fun delete(id: Uuid): Unit = answering { super.delete(id) }
+
+        override suspend fun bulkDelete(input: Condition<LargeTestModel>): Int = answering { super.bulkDelete(input) }
+
+        override suspend fun bulkModify(input: MassModification<LargeTestModel>): Int {
+            delay(travelTime)
+            return super.bulkModify(input)
+        }
     }
 
     private fun CoroutineScope.fixture(vararg rows: LargeTestModel): Pair<SlowAnswersMock, ModelCache<LargeTestModel, Uuid>> {
@@ -401,6 +412,85 @@ class ModelCacheRaceTest {
         ref.set(row)
 
         assertEquals(row, mock.data[row._id])
+        release()
+    }
+
+    @Test fun aWriteOnItsWayArrivesThoughItsPageCloses() = runTest2 {
+        val row = LargeTestModel(string = "a")
+        val (mock, cache) = backgroundScope.fixture(row)
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(1.seconds)
+
+        mock.travelTime = 50.milliseconds
+        var wentOn = false
+        val page = launch {
+            ref.set(row.copy(string = "b"))
+            wentOn = true
+        }
+        delay(10.milliseconds)
+        page.cancel()
+        delay(1.seconds)
+
+        assertFalse(wentOn, "The page went on after it was closed")
+        assertEquals("b", mock.data[row._id]?.string)
+        assertEquals("b", ref.awaitOnce()?.string)
+        release()
+    }
+
+    @Test fun aWriteWaitsForAnEarlierOneThatWasCancelledOnItsWay() = runTest2 {
+        val row = LargeTestModel(boolean = false)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(1.seconds)
+
+        // As a bound switch writes: turning it back off cancels turning it on.
+        val on = launch { ref.set(row.copy(boolean = true)) }
+        delay(10.milliseconds)
+        on.cancel()
+        val off = async { ref.set(row) }
+        delay(10.milliseconds)
+        assertEquals(1, mock.writes.size, "the server could still handle the second write first")
+        off.await()
+
+        assertEquals(false, mock.data[row._id]?.boolean)
+        release()
+    }
+
+    @Test fun creatingARowAgainAfterACancelledTryIsSent() = runTest2 {
+        val row = LargeTestModel(string = "a")
+        val (mock, cache) = backgroundScope.fixture()
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(1.seconds)
+
+        mock.travelTime = 50.milliseconds
+        val first = launch { ref.set(row) }
+        delay(10.milliseconds)
+        first.cancel()
+        ref.set(row)
+        delay(1.seconds)
+
+        assertEquals(row, mock.data[row._id])
+        release()
+    }
+
+    @Test fun aBulkWriteOnItsWayArrivesThoughItsPageCloses() = runTest2 {
+        val row = LargeTestModel(int = 1)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(1.seconds)
+
+        mock.travelTime = 50.milliseconds
+        val page = launch { cache.bulkModify(MassModification(Condition.Always, modification { it.int assign 2 })) }
+        delay(10.milliseconds)
+        page.cancel()
+        delay(1.seconds)
+
+        assertEquals(row.copy(int = 2), mock.data[row._id])
+        assertEquals(row.copy(int = 2), ref.awaitOnce())
         release()
     }
 

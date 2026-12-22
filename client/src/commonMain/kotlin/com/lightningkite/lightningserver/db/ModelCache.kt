@@ -171,8 +171,9 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
     override suspend fun insert(item: T): T =
         inTurn(item._id, { item }, record = ::changed) { uncached.insert(item) }
 
-    override suspend fun bulkInsert(items: List<T>): List<T> =
+    override suspend fun bulkInsert(items: List<T>): List<T> = finishing {
         uncached.insertBulk(items).also { coverage.mutated(it, scope.now()) }
+    }
 
     override suspend fun upsert(id: ID, item: T): T =
         inTurn(id, { item }, record = ::changed) { uncached.upsert(id, item) }
@@ -194,15 +195,25 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         coverage.mutated(listOf(item), scope.now())
     }
 
+    /** Runs [write] to its end though its caller is cancelled: stopping it wouldn't tell whether the server got it. */
+    private suspend fun <R> finishing(write: suspend () -> R): R = try {
+        withContext(NonCancellable) { write() }
+    } catch (e: Exception) {
+        if (!currentCoroutineContext().isActive) log?.log("A write failed after its caller had left: $e")
+        throw e
+    } finally {
+        currentCoroutineContext().ensureActive()
+    }
+
     /** A write that changes its row by [change]. [setting] is what an [assign] sends. */
     private class Write<T>(val previous: Job?, val change: (T?) -> T?, val setting: Modification<T>?) {
         val finished: CompletableJob = Job()
     }
 
-    /** Each row's writes in the order asked for: waiting, sent, or cancelled once sent, which the server may have received. */
+    /** Each row's unanswered writes in the order asked for. */
     private val writes = HashMap<ID, ArrayList<Write<T>>>()
 
-    /** Returns [held], the row [id], as the writes to it that aren't known to be answered will leave it. */
+    /** Returns [held], the row [id], as its unanswered writes will leave it. */
     internal fun expected(id: ID, held: T?): T? = writes[id].orEmpty().fold(held) { row, write -> write.change(row) }
 
     /**
@@ -222,17 +233,15 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         val write = Write(row.lastOrNull()?.finished, change, setting)
         row += write
 
-        suspend fun sendNow(): R {
+        suspend fun sendNow(): R = finishing {
             try {
-                val answer = send()
-                row.subList(0, row.indexOf(write) + 1).clear()
+                val answer = try {
+                    send()
+                } finally {
+                    row.remove(write)
+                }
                 record(answer)
-                return answer
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                row.remove(write)
-                throw e
+                answer
             } finally {
                 if (row.isEmpty()) writes.remove(id)
                 write.finished.complete()
@@ -267,27 +276,27 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         return sendNow()
     }
 
-    override suspend fun bulkModify(bulkUpdate: MassModification<T>): Int {
+    override suspend fun bulkModify(bulkUpdate: MassModification<T>): Int = finishing {
         // Claude: Read before the change; afterwards the modified rows may no longer match.
         val held = coverage.cachedItems().filter { bulkUpdate.condition(it) }.mapTo(HashSet()) { it._id }
         val count = uncached.bulkModify(bulkUpdate)
         doubtAnswersOnTheirWay()
         coverage.bulkModified(bulkUpdate.modification, scope.now())
         reread(held)
-        return count
+        count
     }
 
-    override suspend fun bulkModify(ids: Set<ID>, modification: Modification<T>): Int {
+    override suspend fun bulkModify(ids: Set<ID>, modification: Modification<T>): Int = finishing {
         val count = uncached.bulkModify(MassModification(Condition.OnField(idProp, Condition.Inside(ids)), modification))
         coverage.rowsModified(modification, scope.now())
         reread(ids)
-        return count
+        count
     }
 
-    override suspend fun bulkDelete(condition: Condition<T>): Int {
+    override suspend fun bulkDelete(condition: Condition<T>): Int = finishing {
         val count = uncached.bulkDelete(condition)
         localBulkDelete(condition)
-        return count
+        count
     }
 
     // Claude: Fetches rather than only forgetting, because a list that covers this ID would otherwise keep answering for it.

@@ -4,7 +4,7 @@
 
 ### Fixes that change behavior
 
-- `ModelCache` sends writes to one row one at a time: a write waits for earlier ones to that row, so a stuck request holds the later ones up. Bulk writes don't take turns. What was set through a reference and is still waiting when its page closes is sent anyway; other waiting writes are dropped when their caller is cancelled.
+- `ModelCache` sends writes to one row one at a time: a write waits for earlier ones to that row, so a stuck request holds the later ones up. Bulk writes don't take turns. What was set through a reference and is still waiting when its page closes is sent anyway; other waiting writes are dropped when their caller is cancelled. Any write that was already sent, bulk writes included, is finished though its caller is cancelled.
 - A draft (`draftOrThrow` and the like) keeps what is typed while it saves, and its edits apply only to the record they were made on. It holds edits to one record at a time: editing another discards them.
 - Set and map editors refuse duplicates with a message instead of merging them, and whole number fields refuse numbers too big for them.
 - `lensWithBuffer` drops invalid text when the value under it changes.
