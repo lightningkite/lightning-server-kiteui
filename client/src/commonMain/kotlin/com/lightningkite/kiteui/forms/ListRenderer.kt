@@ -12,15 +12,18 @@ import com.lightningkite.kiteui.models.ListSemantic
 import com.lightningkite.kiteui.models.px
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.views.ElementWriter
+import com.lightningkite.kiteui.views.ViewWriter
 import com.lightningkite.kiteui.views.card
 import com.lightningkite.kiteui.views.centered
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.kiteui.views.forEachUpdating
 import com.lightningkite.kiteui.views.themed
+import com.lightningkite.reactive.context.ReactiveContext
 import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
+import com.lightningkite.reactive.core.remember
 import com.lightningkite.reactive.extensions.flatten
 import com.lightningkite.reactive.lensing.lens
 import com.lightningkite.reactive.lensing.lensByElementAssumingSetNeverManipulates
@@ -32,6 +35,7 @@ import com.lightningkite.services.data.serialNameFQN
 import com.lightningkite.services.database.SortPartSerializer
 import com.lightningkite.services.database.default
 import com.lightningkite.services.database.listElement
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
@@ -53,6 +57,32 @@ internal object ItemCountViewRenderer : ViewRenderer<Any?> {
     @Suppress("UNCHECKED_CAST")
     override suspend fun exportTexts(context: RenderContext<Any?>, values: List<Any?>, module: FormModule): List<String> =
         context.exportElements(values as List<Collection<Any?>>, module)
+}
+
+/**
+ * Reports the issues of [part], which has a tree of its own, as one issue of the collection it is part of, each line
+ * under [label].
+ */
+context(scope: CoroutineScope)
+internal fun MutableValidated<*>.reportPart(part: MutableValidated<*>, label: ReactiveContext.() -> String) {
+    reportReactive {
+        val issues = part.issues()
+        val name = label()
+        if (issues.isEmpty()) null
+        else Issue(issues.joinToString("\n") { it.summary }, issues.joinToString("\n") { it.namedUnder(name) })
+    }
+}
+
+/**
+ * An item's editor inside forEachUpdating, which only hides a removed item's row and shows it again for the next one
+ * added: without this, the removed item's issues and invalid text would live on in it.
+ */
+internal fun ElementWriter.CanAddTheme.whilePresent(present: ReactiveContext.() -> Boolean, editor: ViewWriter.() -> Unit) {
+    // Swapped only when the item appears or goes, not on every keystroke, which would lose focus.
+    val shown = remember(action = present)
+    swapView {
+        swapping(current = { shown() }) { if (it) editor() }
+    }
 }
 
 /** Each item in a card, one under another; editing adds, removes and drags them into order. */
@@ -115,14 +145,8 @@ internal object ListCardsRenderer : ViewRenderer<Any?>, EditRenderer<Any?> {
                             }
                         }
                         val item = itemLens.flatten().validated()
-                        // The item's fields report into a tree of its own; the list reports them as one issue, each
-                        // line named by the item's place in the list.
-                        value.reportReactive {
-                            val issues = item.issues()
-                            if (issues.isEmpty()) null
-                            else Issue(issues.joinToString("\n") { it.summary }, issues.joinToString("\n") { it.namedUnder("Item ${itemLens().index() + 1}") })
-                        }
-                        expanding.frame { module.form(elementContext, item)() }
+                        value.reportPart(item) { "Item ${itemLens().index() + 1}" }
+                        expanding.whilePresent({ itemLens().index() < list().size }) { module.form(elementContext, item)() }
                         button {
                             centered.icon(Icon.close.copy(width = 1.rem, height = 1.rem), "Remove")
                             onClick {

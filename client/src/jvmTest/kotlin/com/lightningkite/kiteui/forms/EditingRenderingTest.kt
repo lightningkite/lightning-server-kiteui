@@ -31,6 +31,30 @@ class EditingRenderingTest {
     private val module = FormModule().apply { defaults() }
 
     @Test
+    fun removingAnInvalidItemRemovesItsIssue() {
+        val roster = Signal(ValidationTestRoster(listOf(ValidationTestMember("Ann"), ValidationTestMember("x".repeat(12)))))
+        val validated = roster.validated()
+        uiTest(content = { with(module) { fieldForm(validated, ValidationTestRoster.members) } }) {
+            waitFor(description = "the issue") { validated.issues.awaitOnce().isNotEmpty() }
+            roster.value = ValidationTestRoster(listOf(ValidationTestMember("Ann")))
+            waitFor(description = "the removed item's issue to go") { validated.issues.awaitOnce().isEmpty() }
+        }
+    }
+
+    @Test
+    fun anAddedItemStartsWithoutTheRemovedOnesText() {
+        val list = Signal(listOf(1, 2))
+        uiTest(content = { form(module, ListSerializer(Int.serializer()), list) }) {
+            setValue(assertNotNull(findWithAction("2", "setValue"), snapshot()).path, "2.5")
+            waitForText("2.5")
+            list.value = listOf(1)
+            waitFor(description = "the item to go") { findWithAction("2.5", "setValue") == null }
+            list.value = listOf(1, 9)
+            waitFor(description = "the new item") { findWithAction("9", "setValue") != null }
+        }
+    }
+
+    @Test
     fun aFailedUploadDoesNotLookUploaded() {
         val file = Signal<ServerFile?>(ServerFile("https://example.com/old.png"))
         val refusing = FormModule().apply { defaults(); fileUpload = { throw IllegalStateException("The upload failed") } }
