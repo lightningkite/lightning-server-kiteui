@@ -9,6 +9,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
@@ -18,7 +19,12 @@ class AccessTokenFromCookieTest {
 
     private class CookieAuth : AuthClientEndpoints<HasId<String>, String> {
         var cookieFetches = 0
-        override suspend fun getTokenFromCookie(): String = "token${++cookieFetches}"
+        var failing = false
+        override suspend fun getTokenFromCookie(): String {
+            cookieFetches++
+            if (failing) throw IllegalStateException("The server is restarting")
+            return "token$cookieFetches"
+        }
 
         override suspend fun logIn(input: List<Proof>): IdAndAuthMethods<String> = TODO()
         override suspend fun logInV2(input: LogInRequest): IdAndAuthMethods<String> = TODO()
@@ -60,5 +66,15 @@ class AccessTokenFromCookieTest {
         invalidate.value++
         assertEquals("token2", accessToken())
         assertEquals(2, auth.cookieFetches)
+    }
+
+    @Test
+    fun refetchesAfterAFailure() = runTest2 {
+        val auth = CookieAuth()
+        val accessToken = auth.accessTokenFromCookie(maxAge = 4.minutes)
+        auth.failing = true
+        assertFailsWith<IllegalStateException> { accessToken() }
+        auth.failing = false
+        assertEquals("token2", accessToken())
     }
 }

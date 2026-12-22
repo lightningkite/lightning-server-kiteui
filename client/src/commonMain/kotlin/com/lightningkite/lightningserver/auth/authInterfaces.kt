@@ -378,6 +378,7 @@ private fun cachedAccessToken(
             lastRefresh = now
             val out = AppScope.async { fetchToken() }
             token = out
+            out.invokeOnCompletion { failure -> if (failure != null && token === out) token = null }
             toUse = out
         }
         toUse.await()
