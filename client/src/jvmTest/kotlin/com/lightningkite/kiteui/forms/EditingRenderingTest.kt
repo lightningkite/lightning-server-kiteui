@@ -30,6 +30,21 @@ import kotlin.test.assertTrue
 class EditingRenderingTest {
     private val module = FormModule().apply { defaults() }
 
+    @Test
+    fun aFailedUploadDoesNotLookUploaded() {
+        val file = Signal<ServerFile?>(ServerFile("https://example.com/old.png"))
+        val refusing = FormModule().apply { defaults(); fileUpload = { throw IllegalStateException("The upload failed") } }
+        lateinit var root: Element
+        uiTest(content = { frame { root = this; form(refusing, ServerFile.serializer().nullable, file) } }) {
+            mockFile(byteArrayOf(1), "image/png", "new.png")
+            val upload = snapshot().lines().first { "Button [click]" in it }.trim().substringBefore(":")
+            click(upload)
+            assertEquals(1, Regex("RequestFile").findAll(mockCalls()).count(), mockCalls() + snapshot())
+            val image = root.descendants().filterIsInstance<ImageView>().single()
+            assertEquals<ImageSource?>(ImageRemote("https://example.com/old.png"), image.source)
+        }
+    }
+
     private fun Element.descendants(): Sequence<Element> = sequenceOf(this) + (this as? ElementWithChildren)?.children.orEmpty().asSequence().flatMap { it.descendants() }
 
     private fun <T> issuesAfterTyping(serializer: KSerializer<T>, initial: T, typed: String): Pair<T, List<String>> {

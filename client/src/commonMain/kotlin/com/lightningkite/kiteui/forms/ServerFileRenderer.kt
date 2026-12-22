@@ -93,7 +93,8 @@ internal object UploadEditRenderer : EditRenderer<ServerFile?> {
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<ServerFile?>, value: MutableValidated<ServerFile?>) {
         fieldTheme.row {
-            val localFile = Signal<FileReference?>(null)
+            // The file just uploaded and what it was uploaded as, to preview it without downloading it again.
+            val uploaded = Signal<Pair<ServerFile, FileReference>?>(null)
             centered.expanding.text {
                 ::shown { value().url() == null }
                 content = "No file"
@@ -106,7 +107,7 @@ internal object UploadEditRenderer : EditRenderer<ServerFile?> {
                     sizeConstraints(width = 3.rem, height = 3.rem).card.unpadded.frame {
                         centered.icon(Icon.download, "File")
                         image {
-                            ::source { localFile()?.let(::ImageLocal) ?: value().url()?.let(::ImageRemote) }
+                            ::source { uploaded()?.takeIf { it.first == value() }?.let { ImageLocal(it.second) } ?: value().url()?.let(::ImageRemote) }
                         }
                     }
                     centered.expanding.text {
@@ -123,18 +124,16 @@ internal object UploadEditRenderer : EditRenderer<ServerFile?> {
                 onClick {
                     val fileUpload = module.fileUpload ?: return@onClick
                     rContext.requestFile()?.let { fileRef ->
-                        localFile.set(fileRef)
-                        value set fileUpload(fileRef)
+                        val file = fileUpload(fileRef)
+                        uploaded.value = file to fileRef
+                        value set file
                     }
                 }
             }
             centered.button {
                 ::shown { context.serializer.descriptor.isNullable && value() != null }
                 icon(Icon.close, "Remove")
-                onClick {
-                    localFile.set(null)
-                    value set null
-                }
+                onClick { value set null }
             }
         }
     }
