@@ -586,6 +586,18 @@ class ModelCacheRaceTest {
         release()
     }
 
+    @Test fun aBulkWriteDoesNotFailBecauseReadingItsRowsAgainDid() = runTest2 {
+        val row = LargeTestModel(int = 1)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(1.seconds)
+
+        mock.fails = true // The mock only fails what it answers slowly, which bulkModify isn't.
+        assertEquals(1, cache.bulkModify(setOf(row._id), modification { it.int assign 2 }))
+        release()
+    }
+
     @Test fun aBulkWriteOnItsWayArrivesThoughItsPageCloses() = runTest2 {
         val row = LargeTestModel(int = 1)
         val (mock, cache) = backgroundScope.fixture(row)

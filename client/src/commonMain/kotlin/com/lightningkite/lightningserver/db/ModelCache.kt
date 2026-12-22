@@ -352,9 +352,16 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         pollWaits.interrupt()
     }
 
-    // Claude: Waking the readers lets a list that lost a row fetch the one that moved up to fill the gap.
+    /** Reads [ids] again after a write to them. The write succeeded, so failing to is only logged. */
     private suspend fun reread(ids: Set<ID>) {
-        if (ids.isNotEmpty()) fetchByIds(ids)
+        try {
+            if (ids.isNotEmpty()) fetchByIds(ids)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log?.log("Could not read $ids again after writing to them: $e")
+        }
+        // Claude: Waking the readers lets a list that lost a row fetch the one that moved up to fill the gap.
         pollWaits.interrupt()
     }
 
