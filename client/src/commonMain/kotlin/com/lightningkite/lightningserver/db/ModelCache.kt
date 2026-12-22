@@ -18,8 +18,6 @@ import com.lightningkite.reactive.lensing.lensListenable
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.coroutines.AbstractCoroutineContextElement
-import kotlin.coroutines.CoroutineContext
 import kotlin.time.Instant
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -187,8 +185,23 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         uncached.replace(id, item).also { coverage.mutated(listOf(it), scope.now()) }
     }
 
-    override suspend fun modify(id: ID, modification: Modification<T>): T = inTurn(id) {
-        uncached.modify(id, modification).also { coverage.mutated(listOf(it), scope.now()) }
+    override suspend fun modify(id: ID, modification: Modification<T>): T {
+        val row = writes.getOrPut(id) { RowWrites() }
+        row.unanswered += modification
+        return inTurn(id) {
+            try {
+                uncached.modify(id, modification).also {
+                    row.answered(modification)
+                    coverage.mutated(listOf(it), scope.now())
+                }
+            } catch (e: CancellationException) {
+                // It may have reached the server, so it stays in [unanswered].
+                throw e
+            } catch (e: Exception) {
+                row.answered(modification)
+                throw e
+            }
+        }
     }
 
     override suspend fun delete(id: ID): Unit = inTurn(id) {
@@ -196,33 +209,39 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         deletionRecorded(setOf(id))
     }
 
-    private class Turns {
-        val mutex = Mutex()
+    private class RowWrites<T> {
+        val turns = Mutex()
         var users = 0
+
+        /** Every modification asked for and not known to have been answered, oldest first. */
+        val unanswered = ArrayList<Modification<T>>()
+
+        /** Forgets [modification] and those before it. */
+        fun answered(modification: Modification<T>) {
+            unanswered.subList(0, unanswered.indexOfFirst { it === modification } + 1).clear()
+        }
     }
 
-    private val turns = HashMap<ID, Turns>()
-
-    private class Writing(val turns: Turns) : AbstractCoroutineContextElement(Writing) {
-        companion object : CoroutineContext.Key<Writing>
-    }
+    private val writes = HashMap<ID, RowWrites<T>>()
 
     /**
      * Runs [write] once every earlier write to the row [id] has finished.
      *
      * Requests sent together can reach the server, and be answered, in any order, so an older edit could
-     * otherwise replace a newer one. Writes to the row made inside [write] are part of it and don't wait.
+     * otherwise replace a newer one.
      */
-    internal suspend fun <R> inTurn(id: ID, write: suspend () -> R): R {
-        val turns = turns.getOrPut(id) { Turns() }
-        if (currentCoroutineContext()[Writing]?.turns === turns) return write()
-        turns.users++
+    private suspend fun <R> inTurn(id: ID, write: suspend () -> R): R {
+        val row = writes.getOrPut(id) { RowWrites() }
+        row.users++
         try {
-            return turns.mutex.withLock { withContext(Writing(turns)) { write() } }
+            return row.turns.withLock { write() }
         } finally {
-            if (--turns.users == 0) this.turns.remove(id)
+            if (--row.users == 0 && row.unanswered.isEmpty()) writes.remove(id)
         }
     }
+
+    /** Returns [held], the row [id], as it will be once the modifications on their way to the server are answered. */
+    internal fun expected(id: ID, held: T): T = writes[id]?.unanswered.orEmpty().fold(held) { row, edit -> edit(row) }
 
     override suspend fun bulkModify(bulkUpdate: MassModification<T>): Int {
         // Claude: Read before the change; afterwards the modified rows may no longer match.

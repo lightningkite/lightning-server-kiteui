@@ -218,6 +218,59 @@ class ModelCacheRaceTest {
         release()
     }
 
+    @Test fun editingTwoFieldsAtOnceKeepsBoth() = runTest2 {
+        val row = LargeTestModel(string = "a", int = 1)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(1.seconds)
+
+        // As two fields bound to the same row write: each sends back the whole row it saw with its own part changed.
+        val name = async { ref.set(row.copy(string = "b")) }
+        delay(10.milliseconds)
+        val number = async { ref.set(row.copy(int = 2)) }
+        name.await()
+        number.await()
+
+        assertEquals(row.copy(string = "b", int = 2), mock.data[row._id])
+        release()
+    }
+
+    @Test fun settingBackToTheHeldValueLeavesSomeoneElsesChangeAlone() = runTest2 {
+        val row = LargeTestModel(boolean = false, int = 1)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(1.seconds)
+
+        mock.data[row._id] = row.copy(int = 2)
+        val on = async { ref.set(row.copy(boolean = true)) }
+        delay(10.milliseconds)
+        val off = async { ref.set(row) }
+        on.await()
+        off.await()
+
+        assertEquals(row.copy(int = 2), mock.data[row._id])
+        release()
+    }
+
+    @Test fun settingBackToTheHeldValueAfterACancelledWriteIsSent() = runTest2 {
+        val row = LargeTestModel(boolean = false)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(1.seconds)
+
+        // As a bound control writes: each write cancels the one before, which may already have reached the server.
+        val on = launch { ref.set(row.copy(boolean = true)) }
+        delay(10.milliseconds)
+        on.cancel()
+        ref.set(row)
+
+        assertEquals(false, mock.data[row._id]?.boolean)
+        release()
+    }
+
     // Fetches in flight
 
     @Test fun invalidateAllDoesNotSettleForAnAnswerAlreadyOnItsWay() = runTest2 {

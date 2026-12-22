@@ -250,17 +250,18 @@ public interface ModelStore<T : HasId<ID>, ID : Comparable<ID>> {
         override fun addListener(listener: () -> Unit): () -> Unit = detail.addListener(listener)
 
         override suspend fun set(value: T?) {
-            // Claude: Compared with the held row only once earlier writes are in it. Turning a switch on and straight
-            // back off would otherwise find no difference and send nothing.
-            if (store is ModelCache) store.inTurn(id) { setNow(value) }
-            else setNow(value)
-        }
-
-        private suspend fun setNow(value: T?) {
             if (value == null) return delete()
-            val existing = awaitOnce()
-            if (existing == null) upsert(value)
-            else modification(store.serializer, existing, value)?.let { modify(it) }
+            val held = awaitOnce()
+            if (held == null) {
+                upsert(value)
+                return
+            }
+            // Claude: The held row again undoes the edits still on their way, or turning a switch on and straight back off
+            // would find no difference and send nothing. Any other value is compared with the held row, which is what it
+            // was made from: against those edits, a change to one field would undo a change just made to another.
+            val expected = (store as? ModelCache<T, ID>)?.expected(id, held) ?: held
+            val edit = modification(store.serializer, held, value) ?: modification(store.serializer, expected, value)
+            if (edit != null) modify(edit)
         }
 
         /** Upserts [item] as this row. See [ModelStore.upsert]. */
