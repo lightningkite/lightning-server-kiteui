@@ -433,4 +433,11 @@ class ModelCacheRaceTest {
         val list = cache.query(Query(Condition.Always, byInt), RefreshPolicy.CACHED_IF_ANY)
         assertEquals(listOf(row), withTimeoutOrNull(5.seconds) { list.awaitOnce() })
     }
+
+    @Test fun rowsInvalidatedTogetherAreReadTogether() = runTest2 {
+        val rows = (1..5).map { LargeTestModel(int = it) }
+        val (mock, cache) = backgroundScope.fixture(*rows.toTypedArray())
+        rows.map { launch { cache.invalidate(it._id) } }.joinAll()
+        assertEquals(1, mock.queries.size)
+    }
 }

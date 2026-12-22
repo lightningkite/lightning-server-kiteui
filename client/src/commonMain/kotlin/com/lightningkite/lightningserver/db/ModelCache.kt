@@ -249,8 +249,7 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
     // Claude: Fetches rather than only forgetting, because a list that covers this ID would otherwise keep answering for it.
     override suspend fun invalidate(id: ID) {
         coverage.invalidate(id)
-        // Not multiget, which shares a request that may have gone out before the change.
-        fetchByIds(setOf(id))
+        multigetAgain(Again(id))
         pollWaits.interrupt()
     }
 
@@ -335,6 +334,14 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
     private val multiget: BatchAndQueue<ID, T?> = BatchAndQueue<ID, T?>(scope, log = log?.tag("multiget")) { ids ->
         val map = fetchByIds(ids.toSet()).associateBy { it._id }
         ids.map { map[it] }
+    }
+
+    /** Not a data class: each is a new input, so none shares a request that may have gone out before the change. */
+    private class Again<ID>(val id: ID)
+
+    private val multigetAgain: BatchAndQueue<Again<ID>, Unit> = BatchAndQueue(scope, log = log?.tag("multigetAgain")) { rows ->
+        fetchByIds(rows.mapTo(HashSet()) { it.id })
+        rows.map { }
     }
 
     private suspend fun fetchByIds(ids: Set<ID>): List<T> = ask(
