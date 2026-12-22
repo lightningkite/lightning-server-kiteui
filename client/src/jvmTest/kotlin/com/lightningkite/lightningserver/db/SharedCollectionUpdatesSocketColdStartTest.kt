@@ -41,19 +41,21 @@ class SharedCollectionUpdatesSocketColdStartTest {
 
     private class FakeWebSocket : WebSocket {
         val sent = java.util.concurrent.CopyOnWriteArrayList<String>()
-        @Volatile var hasOpenHandler = false
-        private val onOpenList = ArrayList<() -> Unit>()
+        private val onOpenList = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+
+        /** [retryWebSocket] adds a second handler, to wait for the connection, once it has kept the socket to send on. */
+        val isAwaited get() = onOpenList.size >= 2
 
         override fun close(code: Short, reason: String) {}
         override fun send(data: String) { sent.add(data) }
         override fun send(data: Blob) {}
-        override fun onOpen(action: () -> Unit) { onOpenList.add(action); hasOpenHandler = true }
+        override fun onOpen(action: () -> Unit) { onOpenList.add(action) }
         override fun onMessage(action: (String) -> Unit) {}
         override fun onBinaryMessage(action: (Blob) -> Unit) {}
         override fun onClose(action: (Short) -> Unit) {}
 
         /** Simulates the server accepting the connection. */
-        fun open() = onOpenList.toList().forEach { it() }
+        fun open() = onOpenList.forEach { it() }
     }
 
     private fun awaitTrue(timeoutMs: Long, condition: () -> Boolean) {
@@ -76,8 +78,8 @@ class SharedCollectionUpdatesSocketColdStartTest {
             val release = updates.require(Condition { it.int gt 4 }).beginUse()
 
             // The requirement starts the connection; the handshake completes only once handlers exist, as in a browser.
-            awaitTrue(5_000) { transport.hasOpenHandler }
-            assertTrue(transport.hasOpenHandler, "requiring a condition should start connecting the transport")
+            awaitTrue(5_000) { transport.isAwaited }
+            assertTrue(transport.isAwaited, "requiring a condition should start connecting the transport")
             transport.open()
 
             // Well inside the 4 s acknowledgement retry and ModelCache's 5 s socket wait: the send must come from onOpen.
