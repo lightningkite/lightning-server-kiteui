@@ -45,8 +45,10 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
 
     // Claude: Every match of the extent up to and including [through] is known as of [at]; a null
     // [through] means all of them. [through] is only a position in the order, so it stays valid after
-    // that row changes.
-    private class Claim<T>(val through: T?, val at: Instant)
+    // that row changes. Queries for more rows than [limit] use [longer], an older answer that reached further.
+    private class Claim<T>(val through: T?, val at: Instant, val limit: Int = Int.MAX_VALUE, val longer: Claim<T>? = null) {
+        fun answering(limit: Int): Claim<T> = longer?.takeIf { limit > this.limit } ?: this
+    }
 
     private val claims = HashMap<Extent<T>, Claim<T>>()
 
@@ -146,18 +148,19 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
     // match, then complete over bounded, then newest.
     private fun backing(query: Query<T>): Claim<T>? {
         val extent = query.extent()
-        claims[extent]?.let { return it }
+        claims[extent]?.let { return it.answering(query.limit) }
         // Every held row has a one-row claim, which can only answer a query naming the same ID.
         val wantedId = singleId(extent.condition)
         val wanted = extent.effective()
         return claims.entries
+            .map { (e, claim) -> e to claim.answering(query.limit) }
             .filter { (e, claim) ->
                 singleId(e.condition).let { it == null || it == wantedId } &&
                         orderCovers(e.order, claim, extent.order) &&
                         implies(wanted, e.effective())
             }
-            .maxWithOrNull(compareBy({ if (it.value.through == null) 1 else 0 }, { it.value.at }))
-            ?.value
+            .maxWithOrNull(compareBy({ (_, claim) -> if (claim.through == null) 1 else 0 }, { (_, claim) -> claim.at }))
+            ?.second
     }
 
     // Claude: Claims assume "short means the end" and start at the first row, which a limit of zero
@@ -253,7 +256,8 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
     /**
      * Records [result] as the server's answer to [query], requested at [at].
      *
-     * The new claim replaces the old one for the same query, even if the old one reached further.
+     * The new claim replaces the old one for the same query, except that one which reached further still answers
+     * for longer limits.
      *
      * @param at the time the request was sent, not received, so a fetch that raced a change never
      *   outranks it.
@@ -267,7 +271,11 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
         val through = if (reachedEndOf(result, query.limit, reachedEnd)) null else result.lastOrNull()
         val staleRows = reconcile(extent.effective(), query.orderBy, after = null, through = through, returned = result, at = at)
         result.forEach { record(it, at, change = false) }
-        claims[extent] = Claim(through, at)
+        val further = through?.let {
+            listOfNotNull(claims[extent], claims[extent]?.longer)
+                .firstOrNull { it.through == null || query.orderBy.comparator!!.compare(it.through, through) > 0 }
+        }
+        claims[extent] = Claim(through, at, query.limit, further?.let { Claim(it.through, it.at) })
         notifyChanged()
         return staleRows
     }
@@ -300,7 +308,9 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
         val through = if (reachedEndOf(result, pageLimit, reachedEnd)) null else result.lastOrNull()
         val staleRows = reconcile(extent.effective(), query.orderBy, after = after, through = through, returned = result, at = at)
         result.forEach { record(it, at, change = false) }
-        claims[extent] = Claim(through, minOf(previous.at, at))
+        val shorter = claims[extent]?.takeIf { it.longer === previous }
+        val extended = Claim(through, minOf(previous.at, at))
+        claims[extent] = if (shorter == null) extended else Claim(shorter.through, shorter.at, shorter.limit, extended)
         notifyChanged()
         return staleRows
     }
@@ -365,7 +375,7 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
             // Claude: Otherwise the row would read as deleted rather than unknown.
             claims.remove(idExtent(id))
             claims.entries.removeAll { (extent, claim) ->
-                extent.effective()(old) && !live(extent.condition, claim.at)
+                extent.effective()(old) && !live(extent.condition, claim.longer?.at ?: claim.at)
             }
         }
         notifyChanged()
