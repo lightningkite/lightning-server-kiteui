@@ -36,7 +36,7 @@ class HomePage : Page {
                     ::content { adminServer.invoke().schema.baseUrl.substringAfter("://") }
                 }
                 subtext { ::content { "${environmentFor(serverUrl()).label} server" } }
-                shownWhen { adminAuthentication() == null }.card.col {
+                shownWhen { adminCredentials()?.session == null }.card.col {
                     h3("You're not signed in")
                     text("Sign in from the Account menu at the top right to see this server's collections and status.")
                 }
