@@ -147,6 +147,7 @@ public class StaticSiteRenderer(
 
     private fun outputFileFor(path: String): File {
         val trimmed = path.trim('/')
+        require(trimmed.split('/', '\\').none { it == "." || it == ".." }) { "The route \"$path\" would be written over another file." }
         return if (trimmed.isEmpty()) {
             outputDir.resolve("index.html")
         } else {
