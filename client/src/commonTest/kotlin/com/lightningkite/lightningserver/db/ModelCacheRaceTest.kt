@@ -56,6 +56,8 @@ class ModelCacheRaceTest {
         }
 
         override suspend fun upsert(id: Uuid, input: LargeTestModel): LargeTestModel = answering { super.upsert(id, input) }
+
+        override suspend fun delete(id: Uuid): Unit = answering { super.delete(id) }
     }
 
     private fun CoroutineScope.fixture(vararg rows: LargeTestModel): Pair<SlowAnswersMock, ModelCache<LargeTestModel, Uuid>> {
@@ -292,7 +294,7 @@ class ModelCacheRaceTest {
         release()
     }
 
-    @Test fun lettersTypedWhileAnotherWriteIsOutAreSentTogether() = runTest2 {
+    @Test fun lettersTypedWhileAnotherWriteIsOutAreNotAllSent() = runTest2 {
         val row = LargeTestModel(string = "", int = 1)
         val (mock, cache) = backgroundScope.fixture(row)
         val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
@@ -311,8 +313,94 @@ class ModelCacheRaceTest {
         delay(1.seconds)
 
         assertEquals(row.copy(string = "abcde", int = 2), mock.data[row._id])
-        // The number, the letters left behind, and the last letter.
-        assertEquals(3, mock.writes.size)
+        assertEquals(2, mock.writes.size)
+        release()
+    }
+
+    @Test fun settingARowBeingDeletedBringsItBack() = runTest2 {
+        val row = LargeTestModel(int = 1)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(1.seconds)
+
+        val gone = async { ref.set(null) }
+        delay(10.milliseconds)
+        val back = async { ref.set(row) }
+        gone.await()
+        back.await()
+
+        assertEquals(row, mock.data[row._id])
+        release()
+    }
+
+    @Test fun aClosedPagesEditIsNotSentAfterANewerOne() = runTest2 {
+        val row = LargeTestModel(string = "", int = 1)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(1.seconds)
+
+        val number = async { ref.set(row.copy(int = 2)) }
+        delay(10.milliseconds)
+        val older = async { ref.set(row.copy(string = "older")) }
+        delay(10.milliseconds)
+        val newer = launch { ref.set(row.copy(string = "newer")) }
+        delay(10.milliseconds)
+        newer.cancel()
+        number.await()
+        older.await()
+        delay(1.seconds)
+        assertEquals("newer", mock.data[row._id]?.string)
+
+        val slow = async { ref.set(row.copy(int = 3, string = "newer")) }
+        delay(10.milliseconds)
+        val left = launch { ref.set(row.copy(int = 2, string = "left")) }
+        delay(10.milliseconds)
+        val replaced = async { ref.upsert(row.copy(string = "replaced")) }
+        delay(10.milliseconds)
+        left.cancel()
+        slow.await()
+        replaced.await()
+        delay(1.seconds)
+        assertEquals("replaced", mock.data[row._id]?.string)
+        release()
+    }
+
+    @Test fun aCancelledModifyIsNotSent() = runTest2 {
+        val row = LargeTestModel(int = 1)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val first = async { cache.modify(row._id, modification { it.string assign "a" }) }
+        delay(10.milliseconds)
+        val cancelled = launch { cache.modify(row._id, modification { it.int assign 5 }) }
+        delay(10.milliseconds)
+        val last = async { cache.modify(row._id, modification { it.string assign "b" }) }
+        delay(10.milliseconds)
+        cancelled.cancel()
+        first.await()
+        last.await()
+        delay(1.seconds)
+
+        assertEquals(row.copy(string = "b"), mock.data[row._id])
+        assertEquals(listOf<Modification<LargeTestModel>>(modification { it.string assign "a" }, modification { it.string assign "b" }), mock.writes)
+    }
+
+    @Test fun aFailedWriteDoesNotHideAnEarlierCancelledOne() = runTest2 {
+        val row = LargeTestModel(boolean = false, int = 1)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(1.seconds)
+
+        val on = launch { ref.set(row.copy(boolean = true)) }
+        delay(10.milliseconds)
+        on.cancel()
+        mock.fails = true
+        assertFails { ref.set(row.copy(int = 2)) }
+        mock.fails = false
+        ref.set(row)
+
+        assertEquals(row, mock.data[row._id])
         release()
     }
 

@@ -252,16 +252,19 @@ public interface ModelStore<T : HasId<ID>, ID : Comparable<ID>> {
         override suspend fun set(value: T?) {
             if (value == null) return delete()
             val held = awaitOnce()
-            if (held == null) {
+            val cache = store as? ModelCache<T, ID>
+            val expected = if (cache == null) held else cache.expected(id, held)
+            if (expected == null) {
                 upsert(value)
                 return
             }
-            // Claude: The held row again undoes the edits still on their way, or turning a switch on and straight back off
+            // Claude: The held row again undoes the writes still on their way, or turning a switch on and straight back off
             // would find no difference and send nothing. Any other value is compared with the held row, which is what it
-            // was made from: against those edits, a change to one field would undo a change just made to another.
-            val expected = (store as? ModelCache<T, ID>)?.expected(id, held) ?: held
-            val edit = modification(store.serializer, held, value) ?: modification(store.serializer, expected, value)
-            if (edit != null) modify(edit)
+            // was made from: against those writes, a change to one field would undo a change just made to another.
+            val edit = held?.let { modification(store.serializer, it, value) }
+                ?: modification(store.serializer, expected, value)
+                ?: return
+            if (cache == null) modify(edit) else cache.assign(id, edit)
         }
 
         /** Upserts [item] as this row. See [ModelStore.upsert]. */

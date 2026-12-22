@@ -16,8 +16,6 @@ import com.lightningkite.reactive.extensions.use
 import com.lightningkite.reactive.lensing.lens
 import com.lightningkite.reactive.lensing.lensListenable
 import kotlinx.coroutines.*
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlin.time.Instant
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -170,107 +168,104 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
     // Writes - all recorded in the coverage index as changes we watched happen
     // =============================================================================
 
-    override suspend fun insert(item: T): T = inTurn(item._id) {
-        uncached.insert(item).also { coverage.mutated(listOf(it), scope.now()) }
-    }
+    override suspend fun insert(item: T): T =
+        inTurn(item._id, { item }, record = ::changed) { uncached.insert(item) }
 
     override suspend fun bulkInsert(items: List<T>): List<T> =
         uncached.insertBulk(items).also { coverage.mutated(it, scope.now()) }
 
-    override suspend fun upsert(id: ID, item: T): T = inTurn(id) {
-        uncached.upsert(id, item).also { coverage.mutated(listOf(it), scope.now()) }
+    override suspend fun upsert(id: ID, item: T): T =
+        inTurn(id, { item }, record = ::changed) { uncached.upsert(id, item) }
+
+    override suspend fun replace(id: ID, item: T): T =
+        inTurn(id, { item }, record = ::changed) { uncached.replace(id, item) }
+
+    override suspend fun modify(id: ID, modification: Modification<T>): T =
+        inTurn(id, { it?.let(modification::invoke) }, record = ::changed) { uncached.modify(id, modification) }
+
+    /** Like [modify], for a [setting] that only assigns: it is sent even if the caller is cancelled while it waits its turn. */
+    internal suspend fun assign(id: ID, setting: Modification<T>): T =
+        inTurn(id, { it?.let(setting::invoke) }, setting, record = ::changed) { uncached.modify(id, setting) }
+
+    override suspend fun delete(id: ID): Unit =
+        inTurn(id, { null }, record = { deletionRecorded(setOf(id)) }) { uncached.delete(id) }
+
+    private fun changed(item: T) {
+        coverage.mutated(listOf(item), scope.now())
     }
 
-    override suspend fun replace(id: ID, item: T): T = inTurn(id) {
-        uncached.replace(id, item).also { coverage.mutated(listOf(it), scope.now()) }
+    /** A write that changes its row by [change]. [setting] is what an [assign] sends. */
+    private class Write<T>(val previous: Job?, val change: (T?) -> T?, val setting: Modification<T>?) {
+        val finished: CompletableJob = Job()
     }
 
-    override suspend fun modify(id: ID, modification: Modification<T>): T {
-        val row = writes.getOrPut(id) { RowWrites() }
-        row.unanswered += modification
-        var sent = false
-        try {
-            return inTurn(id) {
-                sent = true
-                row.send(id, row.left + modification)
-            }
-        } catch (e: CancellationException) {
-            if (!sent) {
-                row.left += modification
-                scope.launch { sendLeft(id, row) }
-            }
-            throw e
-        }
-    }
+    /** Each row's writes in the order asked for: waiting, sent, or cancelled once sent, which the server may have received. */
+    private val writes = HashMap<ID, ArrayList<Write<T>>>()
 
-    override suspend fun delete(id: ID): Unit = inTurn(id) {
-        uncached.delete(id)
-        deletionRecorded(setOf(id))
-    }
-
-    private class RowWrites<T> {
-        val turns = Mutex()
-        var users = 0
-
-        /** Every modification asked for and not known to have been answered, oldest first. */
-        val unanswered = ArrayList<Modification<T>>()
-
-        /** Forgets [modification] and those before it. */
-        fun answered(modification: Modification<T>) {
-            unanswered.subList(0, unanswered.indexOfFirst { it === modification } + 1).clear()
-        }
-
-        /** The modifications whose callers were cancelled before their turn, as when a page closes. The next write takes them along. */
-        val left = ArrayList<Modification<T>>()
-    }
-
-    private val writes = HashMap<ID, RowWrites<T>>()
+    /** Returns [held], the row [id], as the writes to it that aren't known to be answered will leave it. */
+    internal fun expected(id: ID, held: T?): T? = writes[id].orEmpty().fold(held) { row, write -> write.change(row) }
 
     /**
-     * Runs [write] once every earlier write to the row [id] has finished.
+     * Runs [send] once every earlier write to the row [id] has finished, then has [record] store the answer.
      *
      * Requests sent together can reach the server, and be answered, in any order, so an older edit could
      * otherwise replace a newer one.
      */
-    private suspend fun <R> inTurn(id: ID, write: suspend () -> R): R {
-        val row = writes.getOrPut(id) { RowWrites() }
-        row.users++
-        try {
-            return row.turns.withLock { write() }
-        } finally {
-            if (--row.users == 0 && row.unanswered.isEmpty()) writes.remove(id)
-        }
-    }
+    private suspend fun <R> inTurn(
+        id: ID,
+        change: (T?) -> T?,
+        setting: Modification<T>? = null,
+        record: (R) -> Unit,
+        send: suspend () -> R,
+    ): R {
+        val row = writes.getOrPut(id) { ArrayList() }
+        val write = Write(row.lastOrNull()?.finished, change, setting)
+        row += write
 
-    private suspend fun RowWrites<T>.send(id: ID, modifications: List<Modification<T>>): T {
-        left.clear()
+        suspend fun sendNow(): R {
+            try {
+                val answer = send()
+                row.subList(0, row.indexOf(write) + 1).clear()
+                record(answer)
+                return answer
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                row.remove(write)
+                throw e
+            } finally {
+                if (row.isEmpty()) writes.remove(id)
+                write.finished.complete()
+            }
+        }
+
         try {
-            return uncached.modify(id, modifications.singleOrNull() ?: Modification.Chain(modifications))
-                .also {
-                    answered(modifications.last())
-                    coverage.mutated(listOf(it), scope.now())
+            write.previous?.join()
+        } catch (e: CancellationException) {
+            if (setting == null) {
+                row.remove(write)
+                write.previous?.invokeOnCompletion { write.finished.complete() }
+            } else scope.launch {
+                // The page closed, or a bound control has a newer value.
+                write.previous?.join()
+                val superseded = row.drop(row.indexOf(write) + 1).any { later ->
+                    later.setting?.affectsPaths()?.containsAll(setting.affectsPaths()) == true
                 }
-        } catch (e: CancellationException) {
-            // It may have reached the server, so it stays in [unanswered].
-            throw e
-        } catch (e: Exception) {
-            answered(modifications.last())
+                if (superseded) {
+                    row.remove(write)
+                    write.finished.complete()
+                } else try {
+                    sendNow()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    log?.log("Could not save a change to $id whose caller had left: $e")
+                }
+            }
             throw e
         }
+        return sendNow()
     }
-
-    private suspend fun sendLeft(id: ID, row: RowWrites<T>) {
-        try {
-            inTurn(id) { if (row.left.isNotEmpty()) row.send(id, row.left.toList()) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            log?.log("Could not save changes to $id that were waiting when their page closed: $e")
-        }
-    }
-
-    /** Returns [held], the row [id], as it will be once the modifications on their way to the server are answered. */
-    internal fun expected(id: ID, held: T): T = writes[id]?.unanswered.orEmpty().fold(held) { row, edit -> edit(row) }
 
     override suspend fun bulkModify(bulkUpdate: MassModification<T>): Int {
         // Claude: Read before the change; afterwards the modified rows may no longer match.
