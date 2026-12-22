@@ -31,6 +31,54 @@ class EditingRenderingTest {
     private val module = FormModule().apply { defaults() }
 
     @Test
+    fun typingKeepsTheEditorBeingTypedInto() {
+        val list = Signal(listOf("one"))
+        val set = Signal(setOf("two"))
+        val map = Signal(mapOf("first" to "three"))
+        lateinit var root: Element
+        uiTest(content = {
+            col {
+                root = this
+                form(module, ListSerializer(String.serializer()), list)
+                form(module, SetSerializer(String.serializer()), set)
+                form(module, MapSerializer(String.serializer(), String.serializer()), map)
+            }
+        }) {
+            val inputs = root.descendants().filterIsInstance<TextInput>().toList()
+            assertEquals(4, inputs.size, snapshot())
+            for (text in listOf("one", "two", "first", "three")) {
+                setValue(assertNotNull(findWithAction(text, "setValue"), snapshot()).path, "$text!")
+            }
+            waitFor(description = "the text to be written") {
+                list.value == listOf("one!") && set.value == setOf("two!") && map.value == mapOf("first!" to "three!")
+            }
+            assertEquals(inputs, root.descendants().filterIsInstance<TextInput>().toList())
+        }
+    }
+
+    @Test
+    fun typingAMapsKeyThroughAnotherKeyKeepsBothEntries() {
+        val map = Signal(mapOf("ab" to "one", "abcd" to "two"))
+        uiTest(content = { form(module, MapSerializer(String.serializer(), String.serializer()), map) }) {
+            setValue(assertNotNull(findWithAction("abcd", "setValue"), snapshot()).path, "ab")
+            waitForText("two")
+            val second = findWithAction("two", "setValue")
+            assertNotNull(second, "the entry being edited is still there:\n${snapshot()}")
+            assertNotNull(findWithAction("one", "setValue"), snapshot())
+        }
+    }
+
+    @Test
+    fun typingASetsItemThroughAnotherItemKeepsBoth() {
+        val set = Signal(setOf("ab", "abcd"))
+        uiTest(content = { form(module, SetSerializer(String.serializer()), set) }) {
+            setValue(assertNotNull(findWithAction("abcd", "setValue"), snapshot()).path, "ab")
+            waitFor(description = "the edit to be handled") { findWithAction("abcd", "setValue") == null }
+            assertEquals(2, Regex("\"ab\"").findAll(snapshot()).count(), snapshot())
+        }
+    }
+
+    @Test
     fun removingAnInvalidItemRemovesItsIssue() {
         val roster = Signal(ValidationTestRoster(listOf(ValidationTestMember("Ann"), ValidationTestMember("x".repeat(12)))))
         val validated = roster.validated()
@@ -38,6 +86,26 @@ class EditingRenderingTest {
             waitFor(description = "the issue") { validated.issues.awaitOnce().isNotEmpty() }
             roster.value = ValidationTestRoster(listOf(ValidationTestMember("Ann")))
             waitFor(description = "the removed item's issue to go") { validated.issues.awaitOnce().isEmpty() }
+        }
+    }
+
+    @Test
+    fun aProblemInAMapsValueIsReported() {
+        val map = Signal(mapOf("a" to 1))
+        val validated = map.validated()
+        uiTest(content = { module.form(RenderContext(MapSerializer(String.serializer(), Int.serializer())), validated)() }) {
+            setValue(assertNotNull(findWithAction("1", "setValue"), snapshot()).path, "1.5")
+            waitFor(description = "the issue") { validated.issues.awaitOnce().isNotEmpty() }
+        }
+    }
+
+    @Test
+    fun aProblemInASetsItemIsReported() {
+        val set = Signal(setOf(1))
+        val validated = set.validated()
+        uiTest(content = { module.form(RenderContext(SetSerializer(Int.serializer())), validated)() }) {
+            setValue(assertNotNull(findWithAction("1", "setValue"), snapshot()).path, "1.5")
+            waitFor(description = "the issue") { validated.issues.awaitOnce().isNotEmpty() }
         }
     }
 

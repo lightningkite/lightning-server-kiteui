@@ -13,13 +13,16 @@ import com.lightningkite.kiteui.views.card
 import com.lightningkite.kiteui.views.centered
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.expanding
+import com.lightningkite.kiteui.views.forEachUpdating
 import com.lightningkite.kiteui.views.themed
+import com.lightningkite.optics.lensWithBuffer
 import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.context.reactive
 import com.lightningkite.reactive.core.Constant
-import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
+import com.lightningkite.reactive.extensions.flatten
 import com.lightningkite.reactive.lensing.lens
+import com.lightningkite.reactive.lensing.lensByElementAssumingSetNeverManipulates
 import com.lightningkite.reactive.lensing.validation.MutableValidated
 import com.lightningkite.services.database.default
 import com.lightningkite.services.database.mapKeyElement
@@ -90,41 +93,43 @@ internal object MapEntriesRenderer : ViewRenderer<Any?>, EditRenderer<Any?> {
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Any?>, value: MutableValidated<Any?>) {
         val (keyContext, valueContext) = partContexts(context)
-        val map = value as MutableReactive<Map<Any?, Any?>>
+        // A list, so a key typed on its way through another's doesn't replace that entry.
+        val entries = (value as MutableValidated<Map<Any?, Any?>>).lensWithBuffer(
+            read = { it.toList() },
+            build = { entries -> entries.toMap().also { require(it.size == entries.size) { "Two entries have the same key" } } },
+        )
         col {
             gap = 0.px
             sectionHeading(context)
             text {
-                ::shown { map().isEmpty() }
+                ::shown { entries().isEmpty() }
                 content = "Empty"
             }
             themed(ListSemantic).col {
-                reactive {
-                    clearChildren()
-                    for ((entryKey, entryValue) in map()) {
-                        val keyLens = map.lens(
-                            get = { entryKey },
-                            modify = { original, newKey ->
-                                if (newKey == entryKey) original
-                                else (original - entryKey) + (newKey to (original[entryKey] ?: entryValue))
-                            },
-                        )
-                        val valueLens = map.lens(
-                            get = { entryValue },
-                            modify = { original, newValue -> original + (entryKey to newValue) },
-                        )
-                        card.row {
-                            expanding.col {
-                                subtext("Key")
-                                module.form(keyContext, keyLens.validated())()
+                forEachUpdating(entries.lensByElementAssumingSetNeverManipulates()) { entryLens ->
+                    card.row {
+                        val entry = entryLens.flatten()
+                        val key = entry.lens(get = { it.first }, modify = { old, new -> new to old.second }).validated()
+                        val entryValue = entry.lens(get = { it.second }, modify = { old, new -> old.first to new }).validated()
+                        value.reportPart(key) { "Entry ${entryLens().index() + 1} Key" }
+                        value.reportPart(entryValue) { "Entry ${entryLens().index() + 1} Value" }
+                        expanding.whilePresent({ entryLens().index() < entries().size }) {
+                            row {
+                                expanding.col {
+                                    subtext("Key")
+                                    module.form(keyContext, key)()
+                                }
+                                expanding.col {
+                                    subtext("Value")
+                                    module.form(valueContext, entryValue)()
+                                }
                             }
-                            expanding.col {
-                                subtext("Value")
-                                module.form(valueContext, valueLens.validated())()
-                            }
-                            centered.button {
-                                icon(Icon.close.copy(width = 1.rem, height = 1.rem), "Remove")
-                                onClick { map set (map() - entryKey) }
+                        }
+                        centered.button {
+                            icon(Icon.close.copy(width = 1.rem, height = 1.rem), "Remove")
+                            onClick {
+                                val i = entryLens().index()
+                                entries set entries().filterIndexed { index, _ -> index != i }
                             }
                         }
                     }
@@ -132,7 +137,7 @@ internal object MapEntriesRenderer : ViewRenderer<Any?>, EditRenderer<Any?> {
             }
             button {
                 centered.icon(Icon.add.copy(width = 1.rem, height = 1.rem), "Add")
-                onClick { map set (map() + (keyContext.serializer.default() to valueContext.serializer.default())) }
+                onClick { entries set (entries() + (keyContext.serializer.default() to valueContext.serializer.default())) }
             }
         }
     }

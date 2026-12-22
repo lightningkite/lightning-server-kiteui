@@ -15,11 +15,10 @@ import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.kiteui.views.forEachUpdating
 import com.lightningkite.kiteui.views.themed
+import com.lightningkite.optics.lensWithBuffer
 import com.lightningkite.reactive.context.invoke
-import com.lightningkite.reactive.core.MutableReactive
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.extensions.flatten
-import com.lightningkite.reactive.lensing.lens
 import com.lightningkite.reactive.lensing.lensByElementAssumingSetNeverManipulates
 import com.lightningkite.reactive.lensing.validation.MutableValidated
 import com.lightningkite.services.database.default
@@ -50,28 +49,37 @@ internal object SetCardsRenderer : ViewRenderer<Any?>, EditRenderer<Any?> {
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<Any?>, value: MutableValidated<Any?>) {
         val elementContext = context.elementContext(Place.Block)
-        val set = value as MutableReactive<Set<Any?>>
+        // A list, so an item typed on its way through another's value doesn't merge with it.
+        val list = (value as MutableValidated<Set<Any?>>).lensWithBuffer(
+            read = { it.toList() },
+            build = { items -> items.toSet().also { require(it.size == items.size) { "Two items are the same" } } },
+        )
         col {
             gap = 0.px
             sectionHeading(context)
             text {
-                ::shown { set().isEmpty() }
+                ::shown { list().isEmpty() }
                 content = "Empty"
             }
             themed(ListSemantic).col {
-                forEachUpdating(set.lens(get = { it.toList() }, set = { it.toSet() }).lensByElementAssumingSetNeverManipulates()) { itemLens ->
+                forEachUpdating(list.lensByElementAssumingSetNeverManipulates()) { itemLens ->
                     card.row {
-                        expanding.frame { module.form(elementContext, itemLens.flatten().validated())() }
+                        val item = itemLens.flatten().validated()
+                        value.reportPart(item) { "Item ${itemLens().index() + 1}" }
+                        expanding.whilePresent({ itemLens().index() < list().size }) { module.form(elementContext, item)() }
                         button {
                             icon(Icon.close.copy(width = 1.rem, height = 1.rem), "Remove")
-                            onClick { set set (set() - itemLens()) }
+                            onClick {
+                                val i = itemLens().index()
+                                list set list().filterIndexed { index, _ -> index != i }
+                            }
                         }
                     }
                 }
             }
             button {
                 centered.icon(Icon.add.copy(width = 1.rem, height = 1.rem), "Add")
-                onClick { set set (set() + elementContext.serializer.default()) }
+                onClick { list set (list() + elementContext.serializer.default()) }
             }
         }
     }
