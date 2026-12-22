@@ -56,13 +56,11 @@ data class AdminCredentials(
 
 val serverUrl = PersistentProperty("url", "http://localhost:8080")
 
-/** By server URL, like [savedViews].  Kept in this browser only. */
-private val credentialsByServer = PersistentProperty<Map<String, AdminCredentials>>("credentialsByServer", mapOf())
+/** A storage key per server, so that a tab can't write back another server's sign-in that a second tab changed. */
+private val credentialsByServer = HashMap<String, PersistentProperty<AdminCredentials?>>()
 
-fun credentialsFor(serverUrl: String): MutableReactiveValue<AdminCredentials?> = credentialsByServer.lens(
-    get = { it[serverUrl] },
-    modify = { all, credentials -> if (credentials == null) all - serverUrl else all + (serverUrl to credentials) },
-)
+fun credentialsFor(serverUrl: String): MutableReactiveValue<AdminCredentials?> =
+    credentialsByServer.getOrPut(serverUrl) { PersistentProperty("credentials $serverUrl", null) }
 
 /** For the server at [serverUrl]. */
 val adminCredentials: MutableReactive<AdminCredentials?> = remember { credentialsFor(serverUrl()) }.flatten()
