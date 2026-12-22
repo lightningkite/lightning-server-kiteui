@@ -75,6 +75,14 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
     /** Fires whenever the rows or claims change. */
     public val updates: BasicListenable = BasicListenable()
 
+    // Each open list is read several times per change, and answering one filters and sorts every row.
+    private val answers = HashMap<Query<T>, Answer<T>?>()
+
+    private fun notifyChanged() {
+        answers.clear()
+        updates.invokeAll()
+    }
+
     private val idOrder: List<SortPart<T>> = listOf<SortPart<T>>().ensureTotal(serializer)
 
     /** Returns the query that reads the row with [id], which every lookup by ID must use to share claims. */
@@ -110,7 +118,7 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
         masking = mask
         permitSortCache.clear()
         // Claude: Summaries are kept, since the server's answers never depended on us knowing the mask.
-        if (mask.pairs.isNotEmpty()) forgetRows() else updates.invokeAll()
+        if (mask.pairs.isNotEmpty()) forgetRows() else notifyChanged()
     }
 
     // Claude: Terms the server adds to every query, like permissions, are left out; they cancel in
@@ -178,6 +186,11 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
      */
     public fun known(query: Query<T>): Answer<T>? {
         requireCacheable(query)
+        if (query !in answers) answers[query] = answer(query)
+        return answers[query]
+    }
+
+    private fun answer(query: Query<T>): Answer<T>? {
         val extent = query.extent()
         val claim = backing(query) ?: return null
         val effective = extent.effective()
@@ -226,7 +239,7 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
         // from staying stale until the clock catches up.
         val changedAt = (summaries[key]?.changedAt ?: lastChangeAt)?.coerceAtMost(receivedAt)
         summaries[key] = Summary(condition, fields, value, at, changedAt)
-        updates.invokeAll()
+        notifyChanged()
     }
 
     /** Returns the last row known for [query], or `null` if every row is known or no claim covers it. */
@@ -252,7 +265,7 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
         reconcile(extent.effective(), query.orderBy, after = null, through = through, returned = result, at = at)
         result.forEach { record(it, at, change = false) }
         claims[extent] = Claim(through, at)
-        updates.invokeAll()
+        notifyChanged()
     }
 
     private fun reachedEndOf(result: List<T>, limit: Int, declared: Boolean?): Boolean =
@@ -283,20 +296,20 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
         reconcile(extent.effective(), query.orderBy, after = after, through = through, returned = result, at = at)
         result.forEach { record(it, at, change = false) }
         claims[extent] = Claim(through, minOf(previous.at, at))
-        updates.invokeAll()
+        notifyChanged()
     }
 
     /** Records a lookup by ID that found the rows [found] and confirmed the IDs [missing] don't exist. */
     public fun identified(found: List<T>, missing: Set<ID>, at: Instant) {
         found.forEach { record(it, at, change = false) }
         missing.forEach { gone(it, at, change = false) }
-        updates.invokeAll()
+        notifyChanged()
     }
 
     /** Records rows this client changed itself. Every claim stays valid. */
     public fun mutated(changed: Collection<T>, at: Instant) {
         changed.forEach { record(it, at, change = true) }
-        updates.invokeAll()
+        notifyChanged()
     }
 
     /**
@@ -306,7 +319,7 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
      */
     public fun deleted(ids: Set<ID>, at: Instant) {
         ids.forEach { gone(it, at, change = true) }
-        updates.invokeAll()
+        notifyChanged()
     }
 
     /**
@@ -318,7 +331,7 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
         items.values.filter { condition(it) }.forEach { gone(it._id, at, change = true) }
         noteChange(at)
         summaries.values.forEach { it.changed(at) }
-        updates.invokeAll()
+        notifyChanged()
     }
 
     /**
@@ -349,7 +362,7 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
                 extent.effective()(old) && !live(extent.condition, claim.at)
             }
         }
-        updates.invokeAll()
+        notifyChanged()
     }
 
     /**
@@ -372,7 +385,7 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
         items.clear()
         claims.clear()
         seenAt.clear()
-        updates.invokeAll()
+        notifyChanged()
     }
 
     /**
@@ -400,7 +413,7 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
         summaries.values
             .filter { s -> (s.condition.readPaths() + s.fields).any { modification.affects(it) } }
             .forEach { it.changed(at) }
-        updates.invokeAll()
+        notifyChanged()
     }
 
     /**
@@ -410,7 +423,7 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
      */
     public fun invalidate(id: ID) {
         claims.remove(idExtent(id))
-        updates.invokeAll()
+        notifyChanged()
     }
 
     // Claude: [change] means the row changed on the server, not that we only read it. A read of a row

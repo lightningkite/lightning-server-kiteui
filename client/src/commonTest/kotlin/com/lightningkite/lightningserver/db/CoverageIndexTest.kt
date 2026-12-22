@@ -7,6 +7,7 @@ import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -172,6 +173,19 @@ class CoverageIndexTest {
     ) {
         assertNotNull(known(control), "the claim under test was never made, so this test proves nothing")
         assertNull(known(refused), message)
+    }
+
+    /** Every open list asks several times per change, so an unchanged store must not redo the work. */
+    @Test fun anUnchangedStoreReusesItsAnswer() {
+        val store = store()
+        val data = rows(1, 2, 3)
+        store.queried(query(), data, t(1))
+
+        val answer = store.known(query())
+        assertSame(answer, store.known(query()))
+
+        store.mutated(listOf(data[0].copy(int = 4)), t(2))
+        assertEquals(listOf(2, 3, 4), store.known(query())?.items?.ints())
     }
 
     // =========================================================================
