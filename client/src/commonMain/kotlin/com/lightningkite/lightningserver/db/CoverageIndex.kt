@@ -272,7 +272,7 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
         val staleRows = reconcile(extent.effective(), query.orderBy, after = null, through = through, returned = result, at = at)
         result.forEach { record(it, at, change = false) }
         val further = through?.let {
-            listOfNotNull(claims[extent], claims[extent]?.longer)
+            listOfNotNull(claims[extent]?.longer, claims[extent])
                 .firstOrNull { it.through == null || query.orderBy.comparator!!.compare(it.through, through) > 0 }
         }
         claims[extent] = Claim(through, at, query.limit, further?.let { Claim(it.through, it.at) })

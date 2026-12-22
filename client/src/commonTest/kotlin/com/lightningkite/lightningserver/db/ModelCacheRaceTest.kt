@@ -385,4 +385,21 @@ class ModelCacheRaceTest {
         }
         releases.forEach { it() }
     }
+
+    @Test fun aLongListStaysWholeAsRowsAreAddedBeforeIt() = runTest2 {
+        val rows = (1..8).map { LargeTestModel(int = it) }
+        val (_, cache) = backgroundScope.fixture(*rows.toTypedArray())
+        val long = cache.query(Query(Condition.Always, byInt, limit = 6), RefreshPolicy.CACHED_IF_ANY)
+        val short = cache.query(Query(Condition.Always, byInt, limit = 2), RefreshPolicy.poll(40.seconds))
+        val releases = listOf(long.addListener { }, short.addListener { })
+        delay(50.seconds)
+
+        val first = LargeTestModel(int = 0)
+        cache.insert(first)
+        repeat(60) {
+            delay(1.seconds)
+            assertEquals(listOf(first) + rows.take(5), long.state.getOrNull())
+        }
+        releases.forEach { it() }
+    }
 }
