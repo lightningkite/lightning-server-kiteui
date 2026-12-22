@@ -7,6 +7,7 @@ import com.lightningkite.lightningserver.typed.ClientModelRestEndpoints
 import com.lightningkite.lightningserver.typed.ClientModelRestUpdatesWebSocket
 import com.lightningkite.services.database.*
 import com.lightningkite.services.database.optics.AnyOptic
+import com.lightningkite.services.database.optics.NotNullOptic
 import com.lightningkite.services.database.optics.Optic
 import com.lightningkite.reactive.context.onRemove
 import com.lightningkite.reactive.core.*
@@ -655,6 +656,7 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
             // Nothing is known yet, so there is no edge to page from - read the list instead.
             val known = coverage.known(currentQuery) ?: return fetch()
             if (!known.partial) return
+            if (!currentQuery.orderBy.all { it.pageable() }) return fetch()
             // A partial answer always has a boundary; that is what makes it partial.
             val boundary = coverage.boundary(currentQuery)!!
 
@@ -671,6 +673,13 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
                 // The rows before the page were forgotten while it loaded.
                 if (coverage.known(currentQuery) == null) retrieve()
             }
+        }
+
+        // [after] can't say "comes later" for text sorted ignoring case, or for a null unless [NotNullOptic]
+        // marks the sorted field itself as the nullable one.
+        private fun SortPart<T>.pageable(): Boolean {
+            val nullable = field.fields.filter { it.serializer.descriptor.isNullable }
+            return !ignoreCase && (nullable.isEmpty() || (field is NotNullOptic<*, *> && nullable == listOf(field.fields.last())))
         }
 
         override fun equals(other: Any?): Boolean = other is ModelCache<*, *>.ListReader

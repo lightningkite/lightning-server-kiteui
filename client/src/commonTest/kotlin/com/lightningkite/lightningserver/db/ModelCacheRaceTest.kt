@@ -280,4 +280,52 @@ class ModelCacheRaceTest {
         assertEquals(rows.take(4), list.awaitOnce())
         release()
     }
+
+    @Test fun aCaseInsensitiveListCanBePaged() = runTest2 {
+        val rows = listOf("a", "B", "c", "D", "e").map { LargeTestModel(string = it) }
+        val (_, cache) = backgroundScope.fixture(*rows.toTypedArray())
+        val byName = listOf(SortPart(LargeTestModel.string, ascending = true, ignoreCase = true))
+        val list = cache.query(Query(Condition.Always, byName, limit = 2), RefreshPolicy.CACHED_IF_ANY)
+        val release = list.addListener { }
+        delay(1.seconds)
+
+        list.limit(4)
+
+        assertEquals(rows.take(4), list.awaitOnce())
+        release()
+    }
+
+    @Test fun aListSortedByAFieldOfSomethingMissingCanBePaged() = runTest2 {
+        val rows = listOf(null, null, "a", "b", "c").mapIndexed { index, value ->
+            LargeTestModel(_id = Uuid.fromLongs(0, index.toLong()), embeddedNullable = value?.let { ClassUsedForEmbedding(it) })
+        }
+        val (_, cache) = backgroundScope.fixture(*rows.toTypedArray())
+        val byEmbedded = listOf(SortPart(LargeTestModel.embeddedNullable.notNull.value1))
+        val list = cache.query(Query(Condition.Always, byEmbedded, limit = 2), RefreshPolicy.CACHED_IF_ANY)
+        val release = list.addListener { }
+        delay(1.seconds)
+
+        list.limit(4)
+
+        assertEquals(rows.take(4), list.awaitOnce())
+        release()
+    }
+
+    @Test fun rowsWithNothingToSortByAreReachedByPaging() = runTest2 {
+        val rows = listOf(3, 2, 1, null, null).mapIndexed { index, value ->
+            LargeTestModel(_id = Uuid.fromLongs(0, index.toLong()), intNullable = value)
+        }
+        val (_, cache) = backgroundScope.fixture(*rows.toTypedArray())
+        // As a sort typed into a URL or the admin is read: by the nullable field itself, not its notNull.
+        val byIntNullable = listOf(SortPart(LargeTestModel.intNullable, ascending = false))
+        val list = cache.query(Query(Condition.Always, byIntNullable, limit = 2), RefreshPolicy.CACHED_IF_ANY)
+        val release = list.addListener { }
+        delay(1.seconds)
+
+        list.limit(4)
+        assertEquals(rows.take(4), list.awaitOnce())
+        list.limit(5)
+        assertEquals(rows, list.awaitOnce())
+        release()
+    }
 }
