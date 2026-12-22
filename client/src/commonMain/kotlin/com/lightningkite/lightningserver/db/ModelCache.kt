@@ -297,15 +297,22 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         return found
     }
 
-    private val queryInternal: BatchAndQueue<Query<T>, List<T>> =
-        BatchAndQueue<Query<T>, List<T>>(scope, log = log?.tag("queryInternal")) { queries ->
+    // Each query carries its own outcome, since a batch that throws fails every caller in it.
+    private val queryInternal: BatchAndQueue<Query<T>, Result<List<T>>> =
+        BatchAndQueue<Query<T>, Result<List<T>>>(scope, log = log?.tag("queryInternal")) { queries ->
             coroutineScope {
                 queries.map { query ->
                     async {
                         // Stamped before the request goes out, not after it returns, so a fetch that
                         // raced a change is never authoritative for longer than it was in flight.
                         val at = scope.now()
-                        uncached.query(query).also { coverage.queried(query, it, at) }
+                        try {
+                            Result.success(uncached.query(query).also { coverage.queried(query, it, at) })
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Result.failure(e)
+                        }
                     }
                 }.awaitAll()
             }
@@ -562,7 +569,7 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         override fun needsMore(): Boolean = coverage.known(currentQuery)?.partial == true
 
         override suspend fun retrieve() {
-            queryInternal(currentQuery)
+            queryInternal(currentQuery).getOrThrow()
         }
 
         override var limit: Int

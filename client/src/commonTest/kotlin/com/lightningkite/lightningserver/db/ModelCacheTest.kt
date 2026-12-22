@@ -1764,5 +1764,28 @@ class ModelCacheTest {
 
         release()
     }
-}
 
+    /** Lists opened together share a batch, but one the server rejects must not take the others down. */
+    @Test fun aRejectedListDoesNotFailTheListsOpenedWithIt() = runTest2 {
+        val rejected = Condition<LargeTestModel> { it.int gt 5 }
+        val mock = object : ClientModelRestEndpointsMock<LargeTestModel, Uuid>(this) {
+            override suspend fun query(input: Query<LargeTestModel>): List<LargeTestModel> {
+                if (input.condition == rejected) throw IllegalStateException("Rejected")
+                delay(100.milliseconds)
+                return super.query(input)
+            }
+        }
+        val row = LargeTestModel(int = 1)
+        mock.data[row._id] = row
+        val cache = ModelCache<LargeTestModel, Uuid>(mock, LargeTestModel.serializer(), scope = backgroundScope)
+
+        val good = cache.query(Query(Condition<LargeTestModel> { it.int lt 5 }))
+        val bad = cache.query(Query(rejected))
+        val releases = listOf(good.addListener { }, bad.addListener { })
+        delay(1.seconds)
+
+        assertEquals(listOf(row), good.state.getOrNull())
+        assertNotNull(bad.state.exception)
+        releases.forEach { it() }
+    }
+}
