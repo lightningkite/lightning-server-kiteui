@@ -109,9 +109,6 @@ public class ConnectivityFetcher(
     private val stringArrayFormat = StringArrayFormat(json.serializersModule)
 
     override fun <T> url(value: T, serializer: KSerializer<T>): String =
-        stringArrayFormat.encodeToString(serializer, value).requireOnePathSegment()
-            .replace(charactersWithMeaningInUrls) { encodeURIComponent(it.value) }
-
-    /** `\` because browsers read it as `/`, and `&` for a [ws] that takes the path as a query parameter. */
-    private val charactersWithMeaningInUrls = Regex("""[%?#&\\]""")
+        encodeURIComponent(stringArrayFormat.encodeToString(serializer, value).requireOnePathSegment())
+            .replace("+", "%20")  // On the JVM a space is encoded as +, which in a path is a plus
 }

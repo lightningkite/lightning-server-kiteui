@@ -110,6 +110,14 @@ class ConnectivityFetcherUrlTest {
         assertEquals(listOf("/codes/50%25 off? #1 a&b\\\\c/check"), paths)
     }
 
+    /** Browsers drop tabs, newlines and a last space from a URL, and `+` is a space where the path travels as a query parameter. */
+    @Test
+    fun anIdIsEncodedForBrowsersAndQueryParameters() {
+        val fetcher = ConnectivityFetcher(http = "http://127.0.0.1", ws = "ws://127.0.0.1")
+        assertEquals(".%09.", fetcher.url(".\t.", String.serializer()))
+        assertEquals("a%0Ab%2Bc%20", fetcher.url("a\nb+c ", String.serializer()))
+    }
+
     @Test
     fun anIdMustBeOneSegmentOfThePath() {
         val connectivity = ConnectivityFetcher(http = "http://127.0.0.1", ws = "ws://127.0.0.1")
