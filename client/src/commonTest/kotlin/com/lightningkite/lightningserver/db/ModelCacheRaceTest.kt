@@ -420,4 +420,17 @@ class ModelCacheRaceTest {
         assertEquals(rows.take(9), list.state.getOrNull())
         release()
     }
+
+    @Test fun constantInvalidationDoesNotKeepAListFromLoading() = runTest2 {
+        val row = LargeTestModel()
+        val (_, cache) = backgroundScope.fixture(row)
+        backgroundScope.launch {
+            while (true) {
+                delay(50.milliseconds)
+                cache.invalidateAll()
+            }
+        }
+        val list = cache.query(Query(Condition.Always, byInt), RefreshPolicy.CACHED_IF_ANY)
+        assertEquals(listOf(row), withTimeoutOrNull(5.seconds) { list.awaitOnce() })
+    }
 }

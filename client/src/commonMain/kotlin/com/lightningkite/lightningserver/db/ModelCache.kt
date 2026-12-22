@@ -357,8 +357,13 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
 
     private val inFlight = HashSet<InFlight<ID>>()
 
-    /** Sends [query] and has [record] store the answer, asking again if what was held was invalidated meanwhile. */
+    /**
+     * Sends [query] and has [record] store the answer, asking again if what was held was invalidated meanwhile.
+     *
+     * Only once, or invalidations coming faster than answers would keep anything from ever loading.
+     */
     private suspend fun ask(query: Query<T>, record: (rows: List<T>, at: Instant) -> Unit): List<T> {
+        var askedAgain = false
         while (true) {
             val request = InFlight<ID>()
             inFlight += request
@@ -367,7 +372,7 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
                 // raced a change is never authoritative for longer than it was in flight.
                 val at = scope.now()
                 val rows = uncached.query(query)
-                while (!request.invalidated) {
+                while (askedAgain || !request.invalidated) {
                     val left = rows.map { it._id }.filterTo(HashSet()) { it in request.left }
                     if (left.isEmpty()) {
                         record(rows, at)
@@ -376,6 +381,7 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
                     request.left.clear()
                     fetchByIds(left)
                 }
+                askedAgain = true
             } finally {
                 inFlight -= request
             }
