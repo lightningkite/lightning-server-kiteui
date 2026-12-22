@@ -8,6 +8,7 @@ import com.lightningkite.reactive.core.Signal
 import com.lightningkite.services.database.*
 import com.lightningkite.services.database.optics.*
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
@@ -268,6 +269,50 @@ class ModelCacheRaceTest {
         ref.set(row)
 
         assertEquals(false, mock.data[row._id]?.boolean)
+        release()
+    }
+
+    @Test fun aWriteWaitingItsTurnIsSentThoughItsPageCloses() = runTest2 {
+        val row = LargeTestModel(string = "a", int = 1)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(1.seconds)
+
+        val page = launch {
+            launch { ref.set(row.copy(string = "b")) }
+            launch { ref.set(row.copy(int = 2)) }
+        }
+        delay(10.milliseconds)
+        page.cancel()
+        delay(1.seconds)
+
+        assertEquals(row.copy(string = "b", int = 2), mock.data[row._id])
+        assertEquals(row.copy(string = "b", int = 2), ref.awaitOnce())
+        release()
+    }
+
+    @Test fun lettersTypedWhileAnotherWriteIsOutAreSentTogether() = runTest2 {
+        val row = LargeTestModel(string = "", int = 1)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(1.seconds)
+
+        val number = async { ref.set(row.copy(int = 2)) }
+        var typing: Job? = null
+        for (text in listOf("a", "ab", "abc", "abcd", "abcde")) {
+            delay(10.milliseconds)
+            typing?.cancel()
+            typing = launch { ref.set(row.copy(string = text)) }
+        }
+        number.await()
+        typing?.join()
+        delay(1.seconds)
+
+        assertEquals(row.copy(string = "abcde", int = 2), mock.data[row._id])
+        // The number, the letters left behind, and the last letter.
+        assertEquals(3, mock.writes.size)
         release()
     }
 

@@ -188,19 +188,18 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
     override suspend fun modify(id: ID, modification: Modification<T>): T {
         val row = writes.getOrPut(id) { RowWrites() }
         row.unanswered += modification
-        return inTurn(id) {
-            try {
-                uncached.modify(id, modification).also {
-                    row.answered(modification)
-                    coverage.mutated(listOf(it), scope.now())
-                }
-            } catch (e: CancellationException) {
-                // It may have reached the server, so it stays in [unanswered].
-                throw e
-            } catch (e: Exception) {
-                row.answered(modification)
-                throw e
+        var sent = false
+        try {
+            return inTurn(id) {
+                sent = true
+                row.send(id, row.left + modification)
             }
+        } catch (e: CancellationException) {
+            if (!sent) {
+                row.left += modification
+                scope.launch { sendLeft(id, row) }
+            }
+            throw e
         }
     }
 
@@ -220,6 +219,9 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         fun answered(modification: Modification<T>) {
             unanswered.subList(0, unanswered.indexOfFirst { it === modification } + 1).clear()
         }
+
+        /** The modifications whose callers were cancelled before their turn, as when a page closes. The next write takes them along. */
+        val left = ArrayList<Modification<T>>()
     }
 
     private val writes = HashMap<ID, RowWrites<T>>()
@@ -237,6 +239,33 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
             return row.turns.withLock { write() }
         } finally {
             if (--row.users == 0 && row.unanswered.isEmpty()) writes.remove(id)
+        }
+    }
+
+    private suspend fun RowWrites<T>.send(id: ID, modifications: List<Modification<T>>): T {
+        left.clear()
+        try {
+            return uncached.modify(id, modifications.singleOrNull() ?: Modification.Chain(modifications))
+                .also {
+                    answered(modifications.last())
+                    coverage.mutated(listOf(it), scope.now())
+                }
+        } catch (e: CancellationException) {
+            // It may have reached the server, so it stays in [unanswered].
+            throw e
+        } catch (e: Exception) {
+            answered(modifications.last())
+            throw e
+        }
+    }
+
+    private suspend fun sendLeft(id: ID, row: RowWrites<T>) {
+        try {
+            inTurn(id) { if (row.left.isNotEmpty()) row.send(id, row.left.toList()) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log?.log("Could not save changes to $id that were waiting when their page closed: $e")
         }
     }
 
