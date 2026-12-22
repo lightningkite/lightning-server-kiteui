@@ -46,6 +46,10 @@ internal fun String.withQuery(metadata: RequestMetadata): String {
         entries.joinToString("&") { "${encodeURIComponent(it.first)}=${encodeURIComponent(it.second)}" }
 }
 
+/** Fails if this, put in a path, would name another endpoint: by a slash, or by `..`, which browsers resolve. */
+internal fun String.requireOnePathSegment(): String = also {
+    require('/' !in it && it != "." && it != "..") { "\"$it\" can't be part of a path, because it would name another endpoint." }
+}
 
 // WebSockets
 

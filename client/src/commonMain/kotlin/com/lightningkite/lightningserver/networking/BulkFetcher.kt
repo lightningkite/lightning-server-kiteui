@@ -52,7 +52,12 @@ public class BulkFetcher(
     public val metadata: suspend RequestMetadata.() -> Unit = {},
 ) : Fetcher {
     private val stringArrayFormat = StringArrayFormat(json.serializersModule)
-    override fun <T> url(value: T, serializer: KSerializer<T>): String = stringArrayFormat.encodeToString(serializer, value)
+    override fun <T> url(value: T, serializer: KSerializer<T>): String {
+        val segment = stringArrayFormat.encodeToString(serializer, value).requireOnePathSegment()
+        // The server splits a bulk request's path from its query here, and decodes neither.
+        require('?' !in segment) { "\"$segment\" can't be part of a bulk request's path, because it has a question mark." }
+        return segment
+    }
 
     override fun withMetadata(block: suspend RequestMetadata.() -> Unit): Fetcher =
         BulkFetcher(httpBulk, wsMultiplex, json, pingTime, delay, log, metadata = { metadata(); block() })

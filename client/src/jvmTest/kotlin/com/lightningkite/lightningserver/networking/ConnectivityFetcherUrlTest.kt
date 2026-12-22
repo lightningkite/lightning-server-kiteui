@@ -21,6 +21,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -100,6 +101,25 @@ class ConnectivityFetcherUrlTest {
     fun rootEndpointHitsRoot(): Unit = withHttpServer { fetcher, paths ->
         fetcher.getInt("")
         assertEquals(listOf("/"), paths)
+    }
+
+    @Test
+    fun anIdKeepsCharactersThatMeanSomethingInAUrl(): Unit = withHttpServer { fetcher, paths ->
+        val id = """50%25 off? #1 a&b\c"""
+        fetcher.getInt("codes/${fetcher.url(id, String.serializer())}/check")
+        assertEquals(listOf("/codes/50%25 off? #1 a&b\\\\c/check"), paths)
+    }
+
+    @Test
+    fun anIdMustBeOneSegmentOfThePath() {
+        val connectivity = ConnectivityFetcher(http = "http://127.0.0.1", ws = "ws://127.0.0.1")
+        val bulk = BulkFetcher(httpBulk = "http://127.0.0.1/meta/bulk", wsMultiplex = "ws://127.0.0.1/multiplex")
+        for (id in listOf("a/b", ".", "..")) {
+            assertFailsWith<IllegalArgumentException>(id) { connectivity.url(id, String.serializer()) }
+            assertFailsWith<IllegalArgumentException>(id) { bulk.url(id, String.serializer()) }
+        }
+        assertFailsWith<IllegalArgumentException> { bulk.url("a?b", String.serializer()) }
+        assertEquals("a:b%c", bulk.url("a:b%c", String.serializer()))
     }
 
     /**
