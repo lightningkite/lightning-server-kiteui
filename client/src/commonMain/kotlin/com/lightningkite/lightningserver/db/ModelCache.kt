@@ -323,7 +323,7 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         val count = request.during { uncached.bulkDelete(condition) }
         localBulkDelete(condition)
         // The server may have got some of these only after it deleted.
-        reread(request.written)
+        reread(request.written + request.heard.filterValues { condition(it) }.keys)
         count
     }
 

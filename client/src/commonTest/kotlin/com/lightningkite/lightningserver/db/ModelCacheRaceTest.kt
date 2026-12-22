@@ -643,6 +643,22 @@ class ModelCacheRaceTest {
         release()
     }
 
+    @Test fun aRowAnotherAddsWhileABulkDeleteIsAnsweredIsShown() = runTest2 {
+        val (mock, cache) = backgroundScope.fixture(LargeTestModel(int = 1))
+        val list = cache.query(Query(Condition.Always, byInt), RefreshPolicy.LIVE)
+        val release = list.addListener { }
+        delay(20.seconds)
+
+        launch { cache.bulkDelete(Condition.Always) }
+        delay(50.milliseconds)
+        val added = LargeTestModel(int = 2)
+        mock.change(CollectionUpdates(updates = setOf(added)))
+        delay(1.seconds)
+
+        assertEquals(listOf(added), list.awaitOnce())
+        release()
+    }
+
     @Test fun hearingOfItsOwnChangeFromTheSocketDoesNotCauseARead() = runTest2 {
         val row = LargeTestModel(int = 1)
         val (mock, cache) = backgroundScope.fixture(row)
