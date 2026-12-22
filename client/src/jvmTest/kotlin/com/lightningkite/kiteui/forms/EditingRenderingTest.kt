@@ -123,6 +123,32 @@ class EditingRenderingTest {
     }
 
     @Test
+    fun removingAnItemDoesNotLeaveItsTextOnTheNext() {
+        val list = Signal(listOf(1, 2))
+        val validated = list.validated()
+        uiTest(content = { module.form(RenderContext(ListSerializer(Int.serializer())), validated)() }) {
+            setValue(assertNotNull(findWithAction("1", "setValue"), snapshot()).path, "1.5")
+            waitFor(description = "the issue") { validated.issues.awaitOnce().isNotEmpty() }
+            list.value = listOf(2)
+            waitFor(description = "the item after it") { findWithAction("2", "setValue") != null }
+            waitFor(description = "the issue to go") { validated.issues.awaitOnce().isEmpty() }
+        }
+    }
+
+    @Test
+    fun cancellingBringsBackASetWithADuplicateTyped() {
+        val set = Signal(setOf("ab", "abc"))
+        uiTest(content = { form(module, SetSerializer(String.serializer()), set) }) {
+            setValue(assertNotNull(findWithAction("abc", "setValue"), snapshot()).path, "abd")
+            waitFor(description = "the edit to be written") { "abd" in set.value }
+            setValue(assertNotNull(findWithAction("abd", "setValue"), snapshot()).path, "ab")
+            waitFor(description = "the edit to be handled") { findWithAction("abd", "setValue") == null }
+            set.value = setOf("ab", "abc")
+            waitFor(description = "the old items") { findWithAction("abc", "setValue") != null }
+        }
+    }
+
+    @Test
     fun aFailedUploadDoesNotLookUploaded() {
         val file = Signal<ServerFile?>(ServerFile("https://example.com/old.png"))
         val refusing = FormModule().apply { defaults(); fileUpload = { throw IllegalStateException("The upload failed") } }

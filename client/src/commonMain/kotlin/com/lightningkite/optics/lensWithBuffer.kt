@@ -38,15 +38,29 @@ public fun <T, E> MutableValidated<T>.lensWithBuffer(
         // In the tree only while something listens, as a lens's node is, so the issue goes when the field's editor does.
         override val node: IssueNode = IssueNode(parent = source.node)
         private var stopForwarding: Release? = null
+        private var stopWatching: Release? = null
+        private var stored: ReactiveState<T> = ReactiveState.notReady
 
         override fun activate() {
             stopForwarding = buffer.addListener { invokeAllListeners() }
+            stored = source.state
+            // What was typed was about the old value, which may even have been another record's.
+            stopWatching = source.addListener {
+                val new = source.state
+                if (new.ready && new != stored) {
+                    stored = new
+                    node.report(null)
+                    buffer.reset()
+                }
+            }
             node.connect()
         }
 
         override fun deactivate() {
             stopForwarding?.invoke()
             stopForwarding = null
+            stopWatching?.invoke()
+            stopWatching = null
             node.disconnect()
         }
 
