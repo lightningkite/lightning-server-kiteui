@@ -194,6 +194,16 @@ internal class NumberInputEditRenderer<T>(
 
 private fun Double.whole(): Double = takeIf { it % 1.0 == 0.0 } ?: throw IllegalArgumentException("Enter a whole number")
 
+// toInt and toLong turn a number out of range into the closest one in it.
+private fun Double.wholeInt(): Int =
+    if (whole() in Int.MIN_VALUE.toDouble()..Int.MAX_VALUE.toDouble()) toInt()
+    else throw IllegalArgumentException("Must be from ${Int.MIN_VALUE} to ${Int.MAX_VALUE}")
+
+// Long.MAX_VALUE.toDouble() is one more than a Long holds.
+private fun Double.wholeLong(): Long =
+    if (whole() >= Long.MIN_VALUE.toDouble() && this < Long.MAX_VALUE.toDouble()) toLong()
+    else throw IllegalArgumentException("Must be from ${Long.MIN_VALUE} to ${Long.MAX_VALUE}")
+
 // ===== Registration =====
 
 internal fun FormModule.registerPrimitives() {
@@ -212,11 +222,11 @@ internal fun FormModule.registerPrimitives() {
     val wholeNumber = RendererId("number")
     val decimal = RendererId("decimal")
     register(RendererMatch.type(Int.serializer()), Place.Line, NumberViewRenderer<Int>(wholeNumber, "Number", 10.rem) { TextFormat.Integer.reformat(it.toString()) })
-    register(RendererMatch.type(Int.serializer()), NumberInputEditRenderer(wholeNumber, "Number", 10.rem, { it.toDouble() }, { (it ?: throw IllegalArgumentException("Enter a whole number")).whole().toInt() }))
-    register(RendererMatch.type(Int.serializer().nullable), NumberInputEditRenderer(wholeNumber, "Number", 10.rem, { it?.toDouble() }, { it?.whole()?.toInt() }))
+    register(RendererMatch.type(Int.serializer()), NumberInputEditRenderer(wholeNumber, "Number", 10.rem, { it.toDouble() }, { (it ?: throw IllegalArgumentException("Enter a whole number")).wholeInt() }))
+    register(RendererMatch.type(Int.serializer().nullable), NumberInputEditRenderer(wholeNumber, "Number", 10.rem, { it?.toDouble() }, { it?.wholeInt() }))
     register(RendererMatch.type(Long.serializer()), Place.Line, NumberViewRenderer<Long>(wholeNumber, "Number", 12.rem) { TextFormat.Integer.reformat(it.toString()) })
-    register(RendererMatch.type(Long.serializer()), NumberInputEditRenderer(wholeNumber, "Number", 12.rem, { it.toDouble() }, { (it ?: throw IllegalArgumentException("Enter a whole number")).whole().toLong() }))
-    register(RendererMatch.type(Long.serializer().nullable), NumberInputEditRenderer(wholeNumber, "Number", 12.rem, { it?.toDouble() }, { it?.whole()?.toLong() }))
+    register(RendererMatch.type(Long.serializer()), NumberInputEditRenderer(wholeNumber, "Number", 12.rem, { it.toDouble() }, { (it ?: throw IllegalArgumentException("Enter a whole number")).wholeLong() }))
+    register(RendererMatch.type(Long.serializer().nullable), NumberInputEditRenderer(wholeNumber, "Number", 12.rem, { it?.toDouble() }, { it?.wholeLong() }))
     register(RendererMatch.type(Double.serializer()), Place.Line, NumberViewRenderer<Double>(decimal, "Decimal", 12.rem) { TextFormat.Decimal.reformat(it.toStringNoExponential()) })
     register(RendererMatch.type(Double.serializer()), NumberInputEditRenderer(decimal, "Decimal", 12.rem, { it }, { it ?: throw IllegalArgumentException("Enter a number") }))
     register(RendererMatch.type(Double.serializer().nullable), NumberInputEditRenderer(decimal, "Decimal", 12.rem, { it }, { it }))
