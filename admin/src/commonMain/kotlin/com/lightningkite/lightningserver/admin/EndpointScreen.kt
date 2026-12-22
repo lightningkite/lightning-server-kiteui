@@ -32,18 +32,17 @@ package com.lightningkite.lightningserver.admin
 
 import com.lightningkite.kiteui.HttpMethod
 import com.lightningkite.kiteui.Routable
-import com.lightningkite.kiteui.encodeURIComponent
 import com.lightningkite.kiteui.forms.FormModule
 import com.lightningkite.kiteui.forms.form
 import com.lightningkite.kiteui.forms.view
 import com.lightningkite.kiteui.models.px
 import com.lightningkite.kiteui.navigation.Page
-import com.lightningkite.kiteui.navigation.UrlProperties
-import com.lightningkite.kiteui.navigation.encodeToString
 import com.lightningkite.kiteui.views.*
 import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.l2.errorText
 import com.lightningkite.lightningserver.networking.lightningServer
+import com.lightningkite.lightningserver.typed.Fetcher
+import com.lightningkite.reactive.context.ReactiveContext
 import com.lightningkite.reactive.context.reactive
 import com.lightningkite.reactive.core.*
 import com.lightningkite.services.database.default
@@ -64,9 +63,7 @@ class EndpointPage(val path: String, val method: String) : Page {
                 form(formModule, type, value)
             }
         }
-        val stringValue = remember {
-            UrlProperties.encodeToString(type, value())
-        }
+        fun ReactiveContext.pathSegment(fetcher: Fetcher): String = fetcher.url(value(), type)
     }
 
     override fun ElementWriter.CanAddTheme.render() {
@@ -85,9 +82,10 @@ class EndpointPage(val path: String, val method: String) : Page {
                     RoutePage(forms, it.key, type)
                 }
                 val path = remember {
+                    val fetcher = server().fetcher(adminAuthentication())
                     var s = endpoint().path
                     for ((name, value) in parameters) {
-                        s = s.replace("{$name}", encodeURIComponent(value.stringValue()))
+                        s = s.replace("{$name}", with(value) { pathSegment(fetcher) })
                     }
                     s
                 }
