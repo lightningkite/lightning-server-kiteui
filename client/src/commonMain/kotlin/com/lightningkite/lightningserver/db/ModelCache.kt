@@ -49,7 +49,10 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
                 if (update.overload) {
                     invalidateAll()
                 } else {
-                    inFlight.forEach { it.left += update.remove }
+                    inFlight.forEach { request ->
+                        request.left += update.remove
+                        update.updates.associateByTo(request.heard) { it._id }
+                    }
                     coverage.socketDelta(
                         changed = update.updates,
                         removed = update.remove,
@@ -173,7 +176,7 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         inTurn(item._id, { item }, record = ::changed) { uncached.insert(item) }
 
     override suspend fun bulkInsert(items: List<T>): List<T> = finishing {
-        val request = InFlight<ID>()
+        val request = InFlight<T, ID>()
         val inserted = request.during { uncached.insertBulk(items) }
         val ids = inserted.mapTo(HashSet()) { it._id }
         inFlight.forEach { it.written += ids }
@@ -276,7 +279,7 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
                     throw CancellationException("No longer wanted")
                 }
                 sent = true
-                val request = InFlight<ID>()
+                val request = InFlight<T, ID>()
                 val answer = try {
                     request.during(send)
                 } finally {
@@ -284,7 +287,8 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
                 }
                 inFlight.forEach { it.written += id }
                 record(answer)
-                if (request.invalidated || id in request.written) scope.launch { reread(setOf(id)) }
+                val newerFromSocket = request.heard[id]?.let { it != answer } == true
+                if (request.invalidated || id in request.written || newerFromSocket) scope.launch { reread(setOf(id)) }
                 answer
             } finally {
                 // A dropped write gets here late, when later ones may already have a new list.
@@ -315,7 +319,7 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
     }
 
     override suspend fun bulkDelete(condition: Condition<T>): Int = finishing {
-        val request = InFlight<ID>()
+        val request = InFlight<T, ID>()
         val count = request.during { uncached.bulkDelete(condition) }
         localBulkDelete(condition)
         // The server may have got some of these only after it deleted.
@@ -441,19 +445,22 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
     ) { found, at -> coverage.identified(found, ids - found.mapTo(HashSet()) { it._id }, at) }
 
     /** What has been learned while a request was out, which its answer may not know. */
-    private class InFlight<ID> {
+    private class InFlight<T, ID> {
         var invalidated = false
 
         /** The rows the socket said left its subscriptions, which it doesn't send the new version of. */
         val left = HashSet<ID>()
 
+        /** The rows the socket sent, in their latest version. */
+        val heard = HashMap<ID, T>()
+
         /** The rows for which a write was answered. */
         val written = HashSet<ID>()
     }
 
-    private val inFlight = HashSet<InFlight<ID>>()
+    private val inFlight = HashSet<InFlight<T, ID>>()
 
-    private suspend fun <R> InFlight<ID>.during(request: suspend () -> R): R {
+    private suspend fun <R> InFlight<T, ID>.during(request: suspend () -> R): R {
         inFlight += this
         try {
             return request()
@@ -475,7 +482,7 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
     private suspend fun ask(query: Query<T>, record: (rows: List<T>, at: Instant) -> Unit): List<T> {
         var askedAgain = false
         while (true) {
-            val request = InFlight<ID>()
+            val request = InFlight<T, ID>()
             inFlight += request
             try {
                 // Stamped before the request goes out, not after it returns, so a fetch that

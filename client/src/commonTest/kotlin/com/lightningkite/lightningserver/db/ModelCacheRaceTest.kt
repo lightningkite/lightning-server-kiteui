@@ -21,6 +21,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.Uuid
 
@@ -621,6 +622,40 @@ class ModelCacheRaceTest {
         delay(1.seconds)
 
         assertEquals(null, ref.awaitOnce())
+        release()
+    }
+
+    @Test fun aSlowAnswerDoesNotReplaceANewerRowFromTheSocket() = runTest2 {
+        val row = LargeTestModel(int = 1)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val ref = cache.ref(row._id, RefreshPolicy(10.minutes, Duration.ZERO))
+        val release = ref.addListener { }
+        delay(10.seconds)
+
+        launch { cache.modify(row._id, modification { it.int assign 2 }) }
+        delay(50.milliseconds)
+        val changedByAnother = row.copy(int = 3)
+        mock.data[row._id] = changedByAnother
+        mock.change(CollectionUpdates(updates = setOf(changedByAnother)))
+        delay(1.seconds)
+
+        assertEquals(changedByAnother, ref.awaitOnce())
+        release()
+    }
+
+    @Test fun hearingOfItsOwnChangeFromTheSocketDoesNotCauseARead() = runTest2 {
+        val row = LargeTestModel(int = 1)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val release = cache.ref(row._id, RefreshPolicy(10.minutes, Duration.ZERO)).addListener { }
+        delay(10.seconds)
+        val reads = mock.queries.size
+
+        launch { cache.modify(row._id, modification { it.int assign 2 }) }
+        delay(50.milliseconds)
+        mock.change(CollectionUpdates(updates = setOf(row.copy(int = 2))))
+        delay(1.seconds)
+
+        assertEquals(reads, mock.queries.size)
         release()
     }
 
