@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixes that change behavior
+
+- `ModelCache` sends writes to one row one at a time: a write waits for earlier ones to that row, so a stuck request holds the later ones up. Bulk writes don't take turns.
+- A draft (`draftOrThrow` and the like) keeps what is typed while it saves, and its edits apply only to the record they were made on. It holds edits to one record at a time: editing another discards them.
+- Set and map editors refuse duplicates with a message instead of merging them, and whole number fields refuse numbers too big for them.
+- `lensWithBuffer` drops invalid text when the value under it changes.
+
 ### Forms: renames from the release review (breaking)
 
 - `field`/`fields` → `fieldForm` and `fieldsForm` (a `MutableValidated`, editing) and `fieldView` and `fieldsView` (a `Reactive`, read-only). The `fields` ones take `vararg paths` instead of a `List`; pass a list with `*paths.toTypedArray()`. `fieldsView` takes `enclosing` by name after the paths.
