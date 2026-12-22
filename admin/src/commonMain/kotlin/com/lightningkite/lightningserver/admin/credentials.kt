@@ -25,10 +25,13 @@ import com.lightningkite.lightningserver.typed.LightningServerKSchema
 import com.lightningkite.reactive.context.ReactiveContext
 import com.lightningkite.reactive.context.awaitOnce
 import com.lightningkite.reactive.context.invoke
+import com.lightningkite.reactive.core.MutableReactive
+import com.lightningkite.reactive.core.MutableReactiveValue
 import com.lightningkite.reactive.core.Reactive
 import com.lightningkite.reactive.core.remember
 import com.lightningkite.reactive.lensing.lens
 import com.lightningkite.reactive.core.rememberSuspending
+import com.lightningkite.reactive.extensions.flatten
 import com.lightningkite.services.database.HasId
 import com.lightningkite.services.database.ModelPermissions
 import com.lightningkite.services.database.WrappingSerializer
@@ -52,9 +55,20 @@ data class AdminCredentials(
 )
 
 val serverUrl = PersistentProperty("url", "http://localhost:8080")
-val adminCredentials = PersistentProperty<AdminCredentials?>("credentials", null)
+
+/** By server URL, like [savedViews].  Kept in this browser only. */
+private val credentialsByServer = PersistentProperty<Map<String, AdminCredentials>>("credentialsByServer", mapOf())
+
+fun credentialsFor(serverUrl: String): MutableReactiveValue<AdminCredentials?> = credentialsByServer.lens(
+    get = { it[serverUrl] },
+    modify = { all, credentials -> if (credentials == null) all - serverUrl else all + (serverUrl to credentials) },
+)
+
+/** For the server at [serverUrl]. */
+val adminCredentials: MutableReactive<AdminCredentials?> = remember { credentialsFor(serverUrl()) }.flatten()
 val adminAuthentication = remember {
-    val c = adminCredentials() ?: return@remember null
+    // Not serverUrl's, which may already be another server's while this one is still loaded.
+    val c = credentialsFor(adminServer().url)() ?: return@remember null
     if(c.session == null) return@remember null
     LightningServerAuthentication(
         subject = adminServer().authEndpoints(null).subjects[c.userType ?: return@remember null]!!,
@@ -62,11 +76,11 @@ val adminAuthentication = remember {
         c.session
     )
 }
-val serverSchema = rememberSuspending {
-    fetch(serverUrl() + "/meta/kschema")
-        .text()
-        .let { DefaultJson.decodeFromString(LightningServerKSchema.serializer(), it) }
+private val loadedSchema = rememberSuspending {
+    val url = serverUrl()
+    url to DefaultJson.decodeFromString(LightningServerKSchema.serializer(), fetch("$url/meta/kschema").text())
 }
+val serverSchema = remember { loadedSchema().second }
 
 @Serializable
 data class AdminSettings(
@@ -142,7 +156,8 @@ private val formSettings = remember {
 
 val adminServer = remember {
     try {
-        val s = ExternalLightningServer(serverSchema(), liveDataSetting())
+        val (url, schema) = loadedSchema()
+        val s = ExternalLightningServer(schema, liveDataSetting(), url = url)
         s.page = label@{ type, id ->
             type as ExternalLightningServer.ModelInfo<UnknownModel, UnknownId>
             val idAsString = DefaultUriFormat.encodeToString(type.idserializer, id as UnknownId)

@@ -85,6 +85,8 @@ class ExternalLightningServer(
     val registry: SerializationRegistry = SerializationRegistry.master,
     val json: Json = DefaultJson,
     val properties: Properties = UrlProperties,
+    /** Where [schema] was loaded from. */
+    val url: String = schema.baseUrl,
 ) {
     init {
         registry.register(schema)

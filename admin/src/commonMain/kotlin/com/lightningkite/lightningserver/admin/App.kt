@@ -62,7 +62,6 @@ import com.lightningkite.reactive.core.Signal
 import com.lightningkite.reactive.core.remember
 import com.lightningkite.reactive.core.rememberSuspending
 import com.lightningkite.reactive.extensions.debounceWrite
-import com.lightningkite.reactive.extensions.modify
 import com.lightningkite.services.data.Cents
 import com.lightningkite.services.database.Condition
 import com.lightningkite.services.database.SerializableAnnotationValue
@@ -72,6 +71,7 @@ import com.lightningkite.services.database.serializableAnnotations
 import com.lightningkite.services.database.optics.fields
 import com.lightningkite.services.files.DirectServerFileSerializer
 import com.lightningkite.services.files.ServerFile
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -292,6 +292,8 @@ private fun ViewWriter.profileMenuButton() {
                 // Fallback to toString() but limit to 40 chars to avoid UI overflow
                     ?: self.toString().take(40)
 
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // TODO: Distinguish between network errors, auth errors, and other failures
                 "No Server"
@@ -383,7 +385,7 @@ private fun ViewWriter.profileMenuButton() {
                         button {
                             centered.icon { ::source { if (copied()) Icon.done else Icon.copy } }
                             onClick("Copy token") {
-                                ExternalServices.setClipboardText(adminCredentials.value?.session ?: return@onClick)
+                                ExternalServices.setClipboardText(adminCredentials()?.session ?: return@onClick)
                                 copied.value = true
                             }
                         }
@@ -398,17 +400,10 @@ private fun ViewWriter.profileMenuButton() {
                         clearChildren()
                         if (adminCredentials()?.session != null) return@reactive
                         try {
-                            authComponent(
-                                adminServer().authEndpoints(null),
-                                userType() ?: return@reactive
-                            ) { v ->
-                                // Store the session token when authentication succeeds
-                                // This token is used for all subsequent API requests
-                                adminCredentials.modify {
-                                    it?.copy(
-                                        session = v
-                                    ) ?: AdminCredentials(session = v)
-                                }
+                            val server = adminServer()
+                            val subject = userType() ?: return@reactive
+                            authComponent(server.authEndpoints(null), subject) { session ->
+                                credentialsFor(server.url).value = AdminCredentials(session, subject)
                             }
                         } catch (e: Exception) {
                             // TODO: More specific error messaging based on exception type
@@ -428,7 +423,7 @@ private fun ViewWriter.profileMenuButton() {
                         context.confirmDanger("Log Out", "Are you sure you want to log out?", "Log Out") {
                             // TODO: Preserve current navigation state instead of always resetting to HomePage
                             context.pageNavigator.reset(HomePage())
-                            adminCredentials.value = null
+                            adminCredentials.set(null)
                         }
                     }
                 }

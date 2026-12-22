@@ -26,6 +26,7 @@
 //
 package com.lightningkite.admin
 
+import com.lightningkite.kiteui.PlatformStorage
 import com.lightningkite.kiteui.models.Color
 import com.lightningkite.kiteui.navigation.DefaultJson
 import com.lightningkite.kiteui.navigation.PageNavigator
@@ -48,6 +49,8 @@ fun main() {
         println("ON ERROR HANDLER $a $b $c $d $e")
         if (e is Exception) e.printStackTrace2()
     }
+    // Older versions kept one sign-in for every server here.
+    PlatformStorage.remove("credentials")
     (document.getElementById("injectedBackendInformation") as? HTMLScriptElement)?.innerText?.let {
         val info = DefaultJson.decodeFromString<InjectedBackendInformation>(it)
         serverUrl.value = info.url

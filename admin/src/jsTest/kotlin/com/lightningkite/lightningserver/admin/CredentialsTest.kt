@@ -76,6 +76,20 @@ class CredentialsTest {
         assertFalse(creds1 == creds2)
     }
 
+    @Test
+    fun eachServerHasItsOwnSignIn() {
+        val a = credentialsFor("https://a.example.com")
+        val b = credentialsFor("https://b.example.com")
+        a.value = AdminCredentials(session = "a", userType = "/auth")
+        assertNull(b.value)
+        b.value = AdminCredentials(session = "b", userType = "/auth")
+        assertEquals("a", a.value?.session)
+        a.value = null
+        assertNull(a.value)
+        assertEquals("b", b.value?.session)
+        b.value = null
+    }
+
     // ============================================
     // AdminSettings Tests
     // ============================================
