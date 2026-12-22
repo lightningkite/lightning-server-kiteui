@@ -513,6 +513,77 @@ class ModelCacheRaceTest {
         release()
     }
 
+    @Test fun aRowBulkDeletedWhileAnAnswerIsOnItsWayStaysOut() = runTest2 {
+        val row = LargeTestModel(int = 1)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(1.seconds)
+
+        mock.answerDelay = 500.milliseconds
+        launch { ref.set(row.copy(int = 2)) }
+        delay(10.milliseconds)
+        cache.bulkDelete(Condition.Always)
+        delay(2.seconds)
+
+        assertEquals(null, ref.awaitOnce())
+        release()
+    }
+
+    @Test fun aRowBulkModifiedByIdWhileAnAnswerIsOnItsWayIsShownAsModified() = runTest2 {
+        val row = LargeTestModel(int = 1)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(1.seconds)
+
+        mock.answerDelay = 500.milliseconds
+        launch { ref.set(row.copy(int = 2)) }
+        delay(10.milliseconds)
+        mock.answerDelay = 10.milliseconds
+        cache.bulkModify(setOf(row._id), modification { it.string assign "bulk" })
+        delay(1.seconds)
+
+        assertEquals(row.copy(int = 2, string = "bulk"), ref.awaitOnce())
+        release()
+    }
+
+    @Test fun aRowLearnedWhileABulkWriteIsOutIsShownAsModified() = runTest2 {
+        val row = LargeTestModel(int = 1)
+        val (mock, cache) = backgroundScope.fixture()
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(1.seconds)
+
+        mock.answerDelay = 20.milliseconds
+        launch { cache.upsert(row._id, row) }
+        delay(10.milliseconds)
+        mock.travelTime = 50.milliseconds
+        cache.bulkModify(MassModification(Condition.Always, modification { it.int assign 2 }))
+        delay(1.seconds)
+
+        assertEquals(row.copy(int = 2), ref.awaitOnce())
+        release()
+    }
+
+    @Test fun rowsInsertedJustAfterABulkDeleteAreShown() = runTest2 {
+        val (mock, cache) = backgroundScope.fixture(LargeTestModel(int = 1))
+        val list = cache.query(Query(Condition.Always, byInt), RefreshPolicy.CACHED_IF_ANY)
+        val release = list.addListener { }
+        delay(1.seconds)
+
+        val rows = listOf(LargeTestModel(int = 2), LargeTestModel(int = 3))
+        launch { cache.bulkDelete(Condition.Always) }
+        delay(10.milliseconds)
+        mock.answerDelay = 10.milliseconds
+        cache.upsert(rows[0]._id, rows[0])
+        cache.bulkInsert(listOf(rows[1]))
+        delay(1.seconds)
+
+        assertEquals(rows, list.awaitOnce())
+        release()
+    }
+
     @Test fun aBulkWriteOnItsWayArrivesThoughItsPageCloses() = runTest2 {
         val row = LargeTestModel(int = 1)
         val (mock, cache) = backgroundScope.fixture(row)
