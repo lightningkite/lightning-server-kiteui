@@ -266,6 +266,21 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         pollWaits.interrupt()
     }
 
+    private var staleRowWake: Job? = null
+    private var staleRowWokeAt: Instant = Instant.DISTANT_PAST
+
+    // A stale row costs other open lists their claims, and one that never polls would stay loading. Spaced out,
+    // since two lists the server filters in ways we can't see could each find the other's rows stale, forever.
+    // Until the read mask is known, that is likely enough to always wait.
+    private fun wakeAfterStaleRow() {
+        if (staleRowWake?.isActive == true) return
+        staleRowWake = scope.launch {
+            delay(if (coverage.maskKnown) 5.seconds - (scope.now() - staleRowWokeAt) else 5.seconds)
+            staleRowWokeAt = scope.now()
+            pollWaits.interrupt()
+        }
+    }
+
     private fun deletionRecorded(ids: Set<ID>) {
         coverage.deleted(ids, scope.now())
         pollWaits.interrupt()
@@ -374,7 +389,7 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
                 queries.map { query ->
                     async {
                         try {
-                            Result.success(ask(query) { rows, at -> coverage.queried(query, rows, at) })
+                            Result.success(ask(query) { rows, at -> if (coverage.queried(query, rows, at)) wakeAfterStaleRow() })
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
@@ -668,7 +683,7 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
                     limit = pageLimit,
                 )
                 ask(page) { rows, at ->
-                    if (coverage.known(currentQuery) != null) coverage.paged(currentQuery, boundary, rows, pageLimit, at)
+                    if (coverage.known(currentQuery) != null && coverage.paged(currentQuery, boundary, rows, pageLimit, at)) wakeAfterStaleRow()
                 }
                 // The rows before the page were forgotten while it loaded.
                 if (coverage.known(currentQuery) == null) retrieve()

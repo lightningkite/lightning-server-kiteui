@@ -103,6 +103,8 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
     // called, which keeps every comparison on the conservative path.
     private var masking: Mask<T>? = null
 
+    public val maskKnown: Boolean get() = masking != null
+
     /** Whether the server's read mask is known to hide nothing, so conditions mean the same here as there. */
     public val unmasked: Boolean get() = masking?.pairs?.isEmpty() == true
 
@@ -257,15 +259,17 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
      *   outranks it.
      * @param reachedEnd whether the server said it returned every row; `null` infers it from [result]
      *   being shorter than the limit.
+     * @return whether a held row turned out to be stale, which drops every other claim that included it.
      */
-    public fun queried(query: Query<T>, result: List<T>, at: Instant, reachedEnd: Boolean? = null) {
+    public fun queried(query: Query<T>, result: List<T>, at: Instant, reachedEnd: Boolean? = null): Boolean {
         requireCacheable(query)
         val extent = query.extent()
         val through = if (reachedEndOf(result, query.limit, reachedEnd)) null else result.lastOrNull()
-        reconcile(extent.effective(), query.orderBy, after = null, through = through, returned = result, at = at)
+        val staleRows = reconcile(extent.effective(), query.orderBy, after = null, through = through, returned = result, at = at)
         result.forEach { record(it, at, change = false) }
         claims[extent] = Claim(through, at)
         notifyChanged()
+        return staleRows
     }
 
     private fun reachedEndOf(result: List<T>, limit: Int, declared: Boolean?): Boolean =
@@ -278,6 +282,7 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
      *
      * @param pageLimit the limit the page was requested with.
      * @param reachedEnd as in [queried].
+     * @return as in [queried].
      * @throws IllegalArgumentException if no claim covers the rows before [after].
      */
     public fun paged(
@@ -287,16 +292,17 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
         pageLimit: Int,
         at: Instant,
         reachedEnd: Boolean? = null,
-    ) {
+    ): Boolean {
         requireCacheable(query)
         require(pageLimit > 0) { "A page of $pageLimit rows asks the server for nothing." }
         val previous = requireNotNull(backing(query)) { "Nothing covers the rows before this page." }
         val extent = query.extent()
         val through = if (reachedEndOf(result, pageLimit, reachedEnd)) null else result.lastOrNull()
-        reconcile(extent.effective(), query.orderBy, after = after, through = through, returned = result, at = at)
+        val staleRows = reconcile(extent.effective(), query.orderBy, after = after, through = through, returned = result, at = at)
         result.forEach { record(it, at, change = false) }
         claims[extent] = Claim(through, minOf(previous.at, at))
         notifyChanged()
+        return staleRows
     }
 
     /** Records a lookup by ID that found the rows [found] and confirmed the IDs [missing] don't exist. */
@@ -485,6 +491,7 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
 
     // Claude: A held row that belongs in the range the server just listed but wasn't returned is stale.
     // It is dropped, along with every claim that included it, unless we heard about it after [at].
+    // Returns whether there was one.
     private fun reconcile(
         condition: Condition<T>,
         order: List<SortPart<T>>,
@@ -492,14 +499,15 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
         through: T?,
         returned: List<T>,
         at: Instant,
-    ) {
+    ): Boolean {
         val comparator = order.comparator!!
         val returnedIds = returned.mapTo(HashSet()) { it._id }
-        items.values.filter {
+        val staleRows = items.values.filter {
             it._id !in returnedIds && condition(it) && !alreadyKnowBetter(it._id, at, incoming = null) &&
                     (after == null || comparator.compare(it, after) > 0) &&
                     (through == null || comparator.compare(it, through) <= 0)
-        }.forEach { stale ->
+        }
+        staleRows.forEach { stale ->
             noteChange(at)
             // Claude: Where the row went is unknown, so it may have left or entered any summary's condition.
             summaries.values.forEach { it.changed(at) }
@@ -507,5 +515,6 @@ internal class CoverageIndex<T : HasId<ID>, ID : Comparable<ID>>(
             seenAt.remove(stale._id)
             claims.keys.removeAll { it.effective()(stale) }
         }
+        return staleRows.isNotEmpty()
     }
 }

@@ -328,4 +328,23 @@ class ModelCacheRaceTest {
         assertEquals(rows, list.awaitOnce())
         release()
     }
+
+    @Test fun deletionsOneListNoticesDoNotBlankAnother() = runTest2 {
+        val rows = (1..4).map { LargeTestModel(int = it) }
+        val (mock, cache) = backgroundScope.fixture(*rows.toTypedArray())
+        val quiet = cache.query(Query(Condition.Always, byInt), RefreshPolicy.CACHED_IF_ANY)
+        val quietRow = cache.ref(rows[1]._id, RefreshPolicy.CACHED_IF_ANY)
+        val polling = cache.query(Query(condition { it.int lt 10 }, byInt), RefreshPolicy.poll(40.seconds))
+        val releases = listOf(quiet.addListener { }, quietRow.addListener { }, polling.addListener { })
+        delay(1.seconds)
+
+        // Someone else deletes rows, which only the polling list finds out.
+        for (deleted in 1..3) {
+            mock.data.remove(rows[deleted]._id)
+            delay(50.seconds)
+            assertEquals(rows.take(1) + rows.drop(deleted + 1), quiet.state.getOrNull(), "after deleting $deleted")
+            assertTrue(quietRow.state.ready, "the row should be known missing, not loading")
+        }
+        releases.forEach { it() }
+    }
 }
