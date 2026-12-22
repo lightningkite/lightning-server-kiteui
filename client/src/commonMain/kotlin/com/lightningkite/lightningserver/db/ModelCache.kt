@@ -173,10 +173,13 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         inTurn(item._id, { item }, record = ::changed) { uncached.insert(item) }
 
     override suspend fun bulkInsert(items: List<T>): List<T> = finishing {
-        uncached.insertBulk(items).also { inserted ->
-            inFlight.forEach { request -> inserted.mapTo(request.written) { it._id } }
-            coverage.mutated(inserted, scope.now())
-        }
+        val request = InFlight<ID>()
+        val inserted = request.during { uncached.insertBulk(items) }
+        val ids = inserted.mapTo(HashSet()) { it._id }
+        inFlight.forEach { it.written += ids }
+        coverage.mutated(inserted, scope.now())
+        reread(if (request.invalidated) ids else ids intersect request.written)
+        inserted
     }
 
     override suspend fun upsert(id: ID, item: T): T =
@@ -234,9 +237,6 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
     /** A write that changes its row by [change]. [assigns] is the paths an [assign] or [assignRow] sets. */
     private class Write<T>(val previous: Job?, val change: (T?) -> T?, val assigns: List<List<Field<*, *>>>?) {
         val finished: CompletableJob = Job()
-
-        /** A bulk write was answered since this was sent, so this one's answer may be from before it. */
-        var overtaken = false
     }
 
     /** Each row's unanswered writes in the order asked for. */
@@ -276,15 +276,15 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
                     throw CancellationException("No longer wanted")
                 }
                 sent = true
-                write.overtaken = false
+                val request = InFlight<ID>()
                 val answer = try {
-                    send()
+                    request.during(send)
                 } finally {
                     row.remove(write)
                 }
                 inFlight.forEach { it.written += id }
                 record(answer)
-                if (write.overtaken) scope.launch { rereadAfterAnswer(id) }
+                if (request.invalidated || id in request.written) scope.launch { reread(setOf(id)) }
                 answer
             } finally {
                 // A dropped write gets here late, when later ones may already have a new list.
@@ -308,7 +308,7 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
 
     override suspend fun bulkModify(ids: Set<ID>, modification: Modification<T>): Int = finishing {
         val count = uncached.bulkModify(MassModification(Condition.OnField(idProp, Condition.Inside(ids)), modification))
-        ids.forEach { id -> writes[id]?.forEach { it.overtaken = true } }
+        inFlight.forEach { it.written += ids }
         coverage.rowsModified(modification, scope.now())
         reread(ids)
         count
@@ -316,27 +316,11 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
 
     override suspend fun bulkDelete(condition: Condition<T>): Int = finishing {
         val request = InFlight<ID>()
-        inFlight += request
-        val count = try {
-            uncached.bulkDelete(condition)
-        } finally {
-            inFlight -= request
-        }
+        val count = request.during { uncached.bulkDelete(condition) }
         localBulkDelete(condition)
-        // Some of these the server may have got only after it deleted.
-        if (request.written.isNotEmpty()) reread(request.written)
+        // The server may have got some of these only after it deleted.
+        reread(request.written)
         count
-    }
-
-    private suspend fun rereadAfterAnswer(id: ID) {
-        try {
-            multigetAgain(Again(id))
-            pollWaits.interrupt()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            log?.log("Could not check $id after a bulk write: $e")
-        }
     }
 
     // Claude: Fetches rather than only forgetting, because a list that covers this ID would otherwise keep answering for it.
@@ -463,16 +447,24 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         /** The rows the socket said left its subscriptions, which it doesn't send the new version of. */
         val left = HashSet<ID>()
 
-        /** The rows whose writes were answered. */
+        /** The rows for which a write was answered. */
         val written = HashSet<ID>()
     }
 
     private val inFlight = HashSet<InFlight<ID>>()
 
+    private suspend fun <R> InFlight<ID>.during(request: suspend () -> R): R {
+        inFlight += this
+        try {
+            return request()
+        } finally {
+            inFlight -= this
+        }
+    }
+
     /** Has every request that is out asked again, since rows not held may have changed after the server read them. */
     private fun doubtAnswersOnTheirWay() {
         inFlight.forEach { it.invalidated = true }
-        writes.values.forEach { row -> row.forEach { it.overtaken = true } }
     }
 
     /**

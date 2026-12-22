@@ -122,6 +122,7 @@ class ModelCacheWriteFuzzTest {
         override suspend fun replace(id: Uuid, input: LargeTestModel) = write(id, Request.Put(input)) { super.replace(id, input) }
         override suspend fun delete(id: Uuid) = write(id, Request.Delete()) { super.delete(id) }
         override suspend fun bulkModify(input: MassModification<LargeTestModel>) = bulk { super.bulkModify(input) }
+        override suspend fun insertBulk(input: List<LargeTestModel>) = bulk { super.insertBulk(input) }
         override suspend fun bulkDelete(input: Condition<LargeTestModel>) = bulk { super.bulkDelete(input) }
     }
 
@@ -259,7 +260,7 @@ class ModelCacheWriteFuzzTest {
                 else -> bulkWrites += page.launch(start = CoroutineStart.UNDISPATCHED) {
                     val change = modification<LargeTestModel> { it.list += n }
                     try {
-                        when (random.nextInt(3)) {
+                        when (random.nextInt(4)) {
                             0 -> {
                                 history += "bulk modify $n"
                                 cache.bulkModify(MassModification(Condition.Always, change))
@@ -271,6 +272,10 @@ class ModelCacheWriteFuzzTest {
                             2 -> {
                                 history += "bulk delete $n"
                                 cache.bulkDelete(condition { it._id eq id })
+                            }
+                            3 -> {
+                                history += "bulk insert $n"
+                                cache.bulkInsert(listOf(row1.copy(_id = id, string = "inserted $n")))
                             }
                         }
                     } catch (_: ConnectionException) {

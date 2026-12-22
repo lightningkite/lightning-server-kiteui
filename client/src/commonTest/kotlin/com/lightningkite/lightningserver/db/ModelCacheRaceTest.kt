@@ -63,6 +63,8 @@ class ModelCacheRaceTest {
 
         override suspend fun delete(id: Uuid): Unit = answering { super.delete(id) }
 
+        override suspend fun insertBulk(input: List<LargeTestModel>): List<LargeTestModel> = answering { super.insertBulk(input) }
+
         override suspend fun bulkDelete(input: Condition<LargeTestModel>): Int = answering { super.bulkDelete(input) }
 
         override suspend fun bulkModify(input: MassModification<LargeTestModel>): Int {
@@ -583,6 +585,42 @@ class ModelCacheRaceTest {
         delay(1.seconds)
 
         assertEquals(rows, list.awaitOnce())
+        release()
+    }
+
+    @Test fun aSlowAnswerToABulkInsertDoesNotReplaceANewerWrite() = runTest2 {
+        val row = LargeTestModel(int = 1)
+        val (mock, cache) = backgroundScope.fixture()
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(1.seconds)
+
+        mock.answerDelay = 500.milliseconds
+        launch { cache.bulkInsert(listOf(row)) }
+        delay(10.milliseconds)
+        mock.answerDelay = 10.milliseconds
+        cache.modify(row._id, modification { it.int assign 2 })
+        delay(1.seconds)
+
+        assertEquals(row.copy(int = 2), ref.awaitOnce())
+        release()
+    }
+
+    @Test fun aRowBulkDeletedWhileItsBulkInsertIsAnsweredStaysOut() = runTest2 {
+        val row = LargeTestModel(int = 1)
+        val (mock, cache) = backgroundScope.fixture()
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(1.seconds)
+
+        mock.answerDelay = 500.milliseconds
+        launch { cache.bulkInsert(listOf(row)) }
+        delay(10.milliseconds)
+        mock.answerDelay = 10.milliseconds
+        cache.bulkDelete(Condition.Always)
+        delay(1.seconds)
+
+        assertEquals(null, ref.awaitOnce())
         release()
     }
 
