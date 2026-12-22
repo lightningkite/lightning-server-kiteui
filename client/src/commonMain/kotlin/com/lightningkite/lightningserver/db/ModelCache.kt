@@ -276,6 +276,7 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         // Claude: Read before the change; afterwards the modified rows may no longer match.
         val held = coverage.cachedItems().filter { bulkUpdate.condition(it) }.mapTo(HashSet()) { it._id }
         val count = uncached.bulkModify(bulkUpdate)
+        doubtAnswersOnTheirWay()
         coverage.bulkModified(bulkUpdate.modification, scope.now())
         reread(held)
         return count
@@ -302,7 +303,7 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
     }
 
     override fun invalidateAll() {
-        inFlight.forEach { it.invalidated = true }
+        doubtAnswersOnTheirWay()
         coverage.invalidate(scope.now())
         pollWaits.interrupt()
     }
@@ -346,6 +347,7 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
     }
 
     override fun localBulkModify(bulkUpdate: MassModification<T>) {
+        doubtAnswersOnTheirWay()
         val updated = coverage.cachedItems().filter { bulkUpdate.condition(it) }.map { bulkUpdate.modification(it) }
         coverage.bulkModified(bulkUpdate.modification, scope.now())
         coverage.mutated(updated, scope.now())
@@ -353,6 +355,7 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
     }
 
     override fun localBulkDelete(condition: Condition<T>) {
+        doubtAnswersOnTheirWay()
         coverage.bulkDeleted(condition, scope.now())
         pollWaits.interrupt()
     }
@@ -411,6 +414,11 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
     }
 
     private val inFlight = HashSet<InFlight<ID>>()
+
+    /** Has every request that is out asked again, since rows not held may have changed after the server read them. */
+    private fun doubtAnswersOnTheirWay() {
+        inFlight.forEach { it.invalidated = true }
+    }
 
     /**
      * Sends [query] and has [record] store the answer, asking again if what was held was invalidated meanwhile.

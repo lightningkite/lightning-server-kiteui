@@ -318,6 +318,34 @@ class ModelCacheRaceTest {
 
     // Fetches in flight
 
+    @Test fun rowsBulkDeletedWhileAListLoadsStayOut() = runTest2 {
+        val rows = (1..3).map { LargeTestModel(int = it) }
+        val (_, cache) = backgroundScope.fixture(*rows.toTypedArray())
+        val list = cache.query(Query(Condition.Always, byInt), RefreshPolicy.CACHED_IF_ANY)
+        val release = list.addListener { }
+        delay(50.milliseconds)
+
+        cache.bulkDelete(condition { it.int lt 3 })
+        delay(10.seconds)
+
+        assertEquals(rows.drop(2), list.awaitOnce())
+        release()
+    }
+
+    @Test fun rowsBulkModifiedWhileAListLoadsAreShownAsModified() = runTest2 {
+        val rows = (1..3).map { LargeTestModel(int = it) }
+        val (_, cache) = backgroundScope.fixture(*rows.toTypedArray())
+        val list = cache.query(Query(Condition.Always, byInt), RefreshPolicy.CACHED_IF_ANY)
+        val release = list.addListener { }
+        delay(50.milliseconds)
+
+        cache.bulkModify(MassModification(Condition.Always, modification { it.string assign "changed" }))
+        delay(10.seconds)
+
+        assertEquals(listOf("changed", "changed", "changed"), list.awaitOnce().map { it.string })
+        release()
+    }
+
     @Test fun invalidateAllDoesNotSettleForAnAnswerAlreadyOnItsWay() = runTest2 {
         val row = LargeTestModel(int = 1)
         val (mock, cache) = backgroundScope.fixture(row)
