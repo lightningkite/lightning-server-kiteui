@@ -54,6 +54,7 @@ import com.lightningkite.kiteui.views.expanding
 import com.lightningkite.kiteui.views.l2.*
 import com.lightningkite.kiteui.views.themed
 import com.lightningkite.lightningserver.LSError
+import com.lightningkite.lightningserver.LsErrorException
 import com.lightningkite.lightningserver.sessions.proofs.LiveAuthClientEndpoints
 import com.lightningkite.reactive.context.ReactiveContext
 import com.lightningkite.reactive.context.invoke
@@ -421,9 +422,16 @@ private fun ViewWriter.profileMenuButton() {
                     }
                     onClick("Log Out") {
                         context.confirmDanger("Log Out", "Are you sure you want to log out?", "Log Out") {
+                            // Null when the server can't be reached, which mustn't keep anyone signed in here.
+                            val auth = adminAuthentication.state.getOrNull()
                             // TODO: Preserve current navigation state instead of always resetting to HomePage
                             context.pageNavigator.reset(HomePage())
                             adminCredentials.set(null)
+                            if (auth != null) try {
+                                adminServer().authEndpoints(auth).subjects.getValue(auth.subjectPath).terminateSession()
+                            } catch (e: LsErrorException) {
+                                if (e.status != 401) throw e  // 401: the session had already ended
+                            }
                         }
                     }
                 }
