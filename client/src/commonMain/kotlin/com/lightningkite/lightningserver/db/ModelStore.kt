@@ -250,12 +250,12 @@ public interface ModelStore<T : HasId<ID>, ID : Comparable<ID>> {
         override fun addListener(listener: () -> Unit): () -> Unit = detail.addListener(listener)
 
         override suspend fun set(value: T?) {
-            if (value == null) return delete()
-            val held = awaitOnce()
             val cache = store as? ModelCache<T, ID>
+            if (value == null) return cache?.assignRow(id, null) ?: delete()
+            val held = awaitOnce()
             val expected = if (cache == null) held else cache.expected(id, held)
             if (expected == null) {
-                upsert(value)
+                cache?.assignRow(id, value) ?: upsert(value)
                 return
             }
             // Claude: The held row again undoes the writes still on their way, or turning a switch on and straight back off

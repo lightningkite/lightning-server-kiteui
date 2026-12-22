@@ -7,6 +7,7 @@ import com.lightningkite.lightningserver.typed.ClientModelRestEndpoints
 import com.lightningkite.lightningserver.typed.ClientModelRestUpdatesWebSocket
 import com.lightningkite.services.database.*
 import com.lightningkite.services.database.optics.AnyOptic
+import com.lightningkite.services.database.optics.Field
 import com.lightningkite.services.database.optics.NotNullOptic
 import com.lightningkite.services.database.optics.Optic
 import com.lightningkite.reactive.context.onRemove
@@ -186,7 +187,14 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
 
     /** Like [modify], for a [setting] that only assigns: it is sent even if the caller is cancelled while it waits its turn. */
     internal suspend fun assign(id: ID, setting: Modification<T>): T =
-        inTurn(id, { it?.let(setting::invoke) }, setting, record = ::changed) { uncached.modify(id, setting) }
+        inTurn(id, { it?.let(setting::invoke) }, setting.affectsPaths(), ::changed) { uncached.modify(id, setting) }
+
+    /** Makes the row [item], or deletes it for `null`. It is sent like [assign]. */
+    internal suspend fun assignRow(id: ID, item: T?) {
+        val wholeRow = listOf(emptyList<Field<*, *>>())
+        if (item == null) inTurn(id, { null }, wholeRow, { deletionRecorded(setOf(id)) }) { uncached.delete(id) }
+        else inTurn(id, { item }, wholeRow, ::changed) { uncached.upsert(id, item) }
+    }
 
     override suspend fun delete(id: ID): Unit =
         inTurn(id, { null }, record = { deletionRecorded(setOf(id)) }) { uncached.delete(id) }
@@ -205,8 +213,8 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         currentCoroutineContext().ensureActive()
     }
 
-    /** A write that changes its row by [change]. [setting] is what an [assign] sends. */
-    private class Write<T>(val previous: Job?, val change: (T?) -> T?, val setting: Modification<T>?) {
+    /** A write that changes its row by [change]. [assigns] is the paths an [assign] or [assignRow] sets. */
+    private class Write<T>(val previous: Job?, val change: (T?) -> T?, val assigns: List<List<Field<*, *>>>?) {
         val finished: CompletableJob = Job()
     }
 
@@ -225,12 +233,12 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
     private suspend fun <R> inTurn(
         id: ID,
         change: (T?) -> T?,
-        setting: Modification<T>? = null,
+        assigns: List<List<Field<*, *>>>? = null,
         record: (R) -> Unit,
         send: suspend () -> R,
     ): R {
         val row = writes.getOrPut(id) { ArrayList() }
-        val write = Write(row.lastOrNull()?.finished, change, setting)
+        val write = Write(row.lastOrNull()?.finished, change, assigns)
         row += write
 
         suspend fun sendNow(): R = finishing {
@@ -251,14 +259,14 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         try {
             write.previous?.join()
         } catch (e: CancellationException) {
-            if (setting == null) {
+            if (assigns == null) {
                 row.remove(write)
                 write.previous?.invokeOnCompletion { write.finished.complete() }
             } else scope.launch {
                 // The page closed, or a bound control has a newer value.
                 write.previous?.join()
                 val superseded = row.drop(row.indexOf(write) + 1).any { later ->
-                    later.setting?.affectsPaths()?.containsAll(setting.affectsPaths()) == true
+                    assigns.all { path -> later.assigns.orEmpty().any { path.take(it.size) == it } }
                 }
                 if (superseded) {
                     row.remove(write)

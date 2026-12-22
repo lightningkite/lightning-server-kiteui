@@ -476,6 +476,43 @@ class ModelCacheRaceTest {
         release()
     }
 
+    @Test fun settingARowBeingDeletedBringsItBackThoughItsPageCloses() = runTest2 {
+        val row = LargeTestModel(int = 1)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(1.seconds)
+
+        launch { cache.delete(row._id) }
+        delay(10.milliseconds)
+        val page = launch { ref.set(row) }
+        delay(10.milliseconds)
+        page.cancel()
+        delay(1.seconds)
+
+        assertEquals(row, mock.data[row._id])
+        release()
+    }
+
+    @Test fun settingARowToNullIsSentThoughItsPageCloses() = runTest2 {
+        val row = LargeTestModel(int = 1)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val ref = cache.ref(row._id, RefreshPolicy.CACHED_IF_ANY)
+        val release = ref.addListener { }
+        delay(1.seconds)
+
+        val page = launch {
+            launch { ref.set(row.copy(int = 2)) }
+            launch { ref.set(null) }
+        }
+        delay(10.milliseconds)
+        page.cancel()
+        delay(1.seconds)
+
+        assertEquals(null, mock.data[row._id])
+        release()
+    }
+
     @Test fun aBulkWriteOnItsWayArrivesThoughItsPageCloses() = runTest2 {
         val row = LargeTestModel(int = 1)
         val (mock, cache) = backgroundScope.fixture(row)
