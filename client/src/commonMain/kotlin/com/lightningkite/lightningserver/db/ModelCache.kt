@@ -682,11 +682,17 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
                     orderBy = currentQuery.orderBy,
                     limit = pageLimit,
                 )
+                val order = currentQuery.orderBy.comparator!!
+                var connects = true
                 ask(page) { rows, at ->
-                    if (coverage.known(currentQuery) != null && coverage.paged(currentQuery, boundary, rows, pageLimit, at)) wakeAfterStaleRow()
+                    val reached = coverage.boundary(currentQuery)
+                    connects = coverage.known(currentQuery) != null && (reached == null || order.compare(reached, boundary) >= 0)
+                    // Another page may have arrived first and reached further.
+                    val extends = reached != null && (rows.size < pageLimit || order.compare(rows.last(), reached) > 0)
+                    if (connects && extends && coverage.paged(currentQuery, boundary, rows, pageLimit, at)) wakeAfterStaleRow()
                 }
                 // The rows before the page were forgotten while it loaded.
-                if (coverage.known(currentQuery) == null) retrieve()
+                if (!connects) retrieve()
             }
         }
 

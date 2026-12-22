@@ -402,4 +402,22 @@ class ModelCacheRaceTest {
         }
         releases.forEach { it() }
     }
+
+    @Test fun aShortPageArrivingAfterALongerOneDoesNotShortenTheList() = runTest2 {
+        val rows = (1..12).map { LargeTestModel(int = it) }
+        val (mock, cache) = backgroundScope.fixture(*rows.toTypedArray())
+        val list = cache.query(Query(Condition.Always, byInt, limit = 3), RefreshPolicy.CACHED_IF_ANY)
+        val release = list.addListener { }
+        delay(1.seconds)
+
+        mock.answerDelay = 300.milliseconds
+        val short = async { list.limit(6) }
+        delay(10.milliseconds)
+        mock.answerDelay = 50.milliseconds
+        list.limit(9)
+        short.await()
+
+        assertEquals(rows.take(9), list.state.getOrNull())
+        release()
+    }
 }
