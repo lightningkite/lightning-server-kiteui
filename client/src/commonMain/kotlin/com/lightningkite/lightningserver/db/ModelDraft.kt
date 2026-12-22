@@ -13,6 +13,8 @@ import com.lightningkite.reactive.core.remember
 import com.lightningkite.reactive.extensions.withWrite
 import com.lightningkite.services.database.HasId
 import com.lightningkite.services.database.Modification
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 public fun <T : HasId<ID>?, ID : Comparable<ID>> Reactive<ModelStore.Reference<T & Any, ID>>.draftOrElse(
     notFound: (ModelStore.Reference<T & Any, ID>) -> T,
@@ -29,7 +31,17 @@ internal class ModelDraft<T : HasId<ID>?, ID : Comparable<ID>>(
     private val ref: Reactive<ModelStore.Reference<T & Any, ID>>,
     private val notFound: (ModelStore.Reference<T & Any, ID>) -> T,
 ) : Draft<T>, ReactiveWithMutableValue<T> {
-    private val edits = Signal<Modification<T & Any>?>(null)
+    /** Edits to the record [id]: [sending] is being published, and [unsent] was made on top of it. */
+    private data class Edits<T, ID>(val id: ID, val sending: Modification<T>?, val unsent: Modification<T>?)
+
+    private val edits = Signal<Edits<T & Any, ID>?>(null)
+    private val publishing = Mutex()
+
+    private fun editsTo(id: ID): Edits<T & Any, ID>? = edits.value?.takeIf { it.id == id }
+
+    private fun hold(new: Edits<T & Any, ID>) {
+        edits.value = new.takeUnless { it.sending == null && it.unsent == null }
+    }
 
     private val live: Reactive<T> = remember {
         val ref = ref()
@@ -38,8 +50,9 @@ internal class ModelDraft<T : HasId<ID>?, ID : Comparable<ID>>(
 
     private val shown: Reactive<T> = remember {
         val live = live()
-        val edits = edits()
-        if (live != null && edits != null) edits(live) else live
+        val edits = edits()?.takeIf { it.id == ref().id }
+        if (live == null || edits == null) live
+        else listOfNotNull(edits.sending, edits.unsent).fold<_, T & Any>(live) { value, edit -> edit(value) }
     }
 
     override val state: ReactiveState<T> get() = shown.state
@@ -49,20 +62,29 @@ internal class ModelDraft<T : HasId<ID>?, ID : Comparable<ID>>(
         val ref = ref.state.getOrNull()
         val live = live.state.getOrNull()
         check(ref != null && live != null && value != null) { "A draft can only be edited while it holds a record" }
-        edits.value = modification(ref.store.serializer, live, value)
+        val sending = editsTo(ref.id)?.sending
+        hold(Edits(ref.id, sending, unsent = modification(ref.store.serializer, sending?.invoke(live) ?: live, value)))
     }
 
     override val published: MutableReactive<T> = live.withWrite { ref.awaitOnce().set(it) }
 
-    override val changesMade: Reactive<Boolean> = remember { edits() != null }
+    override val changesMade: Reactive<Boolean> = remember { edits()?.let { it.id == ref().id } == true }
 
-    override suspend fun publish(): T {
+    override suspend fun publish(): T = publishing.withLock {
         val ref = ref.awaitOnce()
         // Claude: A missing record is shown via notFound, so publishing creates it.
-        if (ref.awaitOnce() == null) awaitOnce()?.let { ref.upsert(it) }
-        else edits.value?.let { ref.modify(it) }
-        edits.value = null
-        return awaitOnce()
+        val creating = if (ref.awaitOnce() == null) awaitOnce() else null
+        val sending = editsTo(ref.id)?.unsent
+        if (sending != null) hold(Edits(ref.id, sending, unsent = null))
+        try {
+            if (creating != null) ref.upsert(creating)
+            else if (sending != null) ref.modify(sending)
+        } catch (e: Throwable) {
+            editsTo(ref.id)?.let { hold(it.copy(sending = null, unsent = Modification.Chain(listOfNotNull(it.sending, it.unsent)))) }
+            throw e
+        }
+        editsTo(ref.id)?.let { hold(it.copy(sending = null)) }
+        live.awaitOnce()
     }
 
     override fun cancel() {

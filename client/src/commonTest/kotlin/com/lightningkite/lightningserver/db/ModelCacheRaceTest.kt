@@ -1,0 +1,163 @@
+package com.lightningkite.lightningserver.db
+
+import com.lightningkite.kiteui.ConnectionException
+import com.lightningkite.reactive.context.awaitOnce
+import com.lightningkite.reactive.context.reactive
+import com.lightningkite.reactive.core.Constant
+import com.lightningkite.reactive.core.Signal
+import com.lightningkite.services.database.*
+import com.lightningkite.services.database.optics.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.Uuid
+
+/** What [ModelCache] and [ModelDraft] hold when changes overlap requests, which the server answers in any order. */
+class ModelCacheRaceTest {
+
+    /** Reads and changes rows when a request arrives, then takes [answerDelay] to answer. */
+    private class SlowAnswersMock(scope: CoroutineScope) :
+        ClientModelRestEndpointsPlusUpdatesWebSocketMock<LargeTestModel, Uuid>(scope, delayAmount = Duration.ZERO) {
+        var answerDelay: Duration = 100.milliseconds
+        var fails: Boolean = false
+        val writes: MutableList<Modification<LargeTestModel>> = mutableListOf()
+
+        private suspend fun <R> answering(action: suspend () -> R): R {
+            val delay = answerDelay
+            val failing = fails
+            val answer = if (failing) null else action()
+            delay(delay)
+            if (failing) throw ConnectionException("down")
+            @Suppress("UNCHECKED_CAST")
+            return answer as R
+        }
+
+        override suspend fun query(input: Query<LargeTestModel>): List<LargeTestModel> = answering { super.query(input) }
+
+        override suspend fun modify(id: Uuid, input: Modification<LargeTestModel>): LargeTestModel {
+            writes += input
+            return answering { super.modify(id, input) }
+        }
+
+        override suspend fun upsert(id: Uuid, input: LargeTestModel): LargeTestModel = answering { super.upsert(id, input) }
+    }
+
+    private fun CoroutineScope.fixture(vararg rows: LargeTestModel): Pair<SlowAnswersMock, ModelCache<LargeTestModel, Uuid>> {
+        val mock = SlowAnswersMock(this)
+        mock.data.putAll(rows.associateBy { it._id })
+        return mock to ModelCache(mock, LargeTestModel.serializer(), scope = this)
+    }
+
+    private val byInt get() = sort<LargeTestModel> { it.int.ascending() }
+
+    // Drafts
+
+    @Test fun textTypedDuringASaveIsKept() = runTest2 {
+        val row = LargeTestModel(string = "a")
+        val (mock, cache) = backgroundScope.fixture(row)
+        val draft = Constant(cache.ref(row._id)).draftOrThrow()
+        backgroundScope.reactive { draft() }
+        delay(1.seconds)
+
+        draft.valueSet(row.copy(string = "ab"))
+        val publish = async { draft.publish() }
+        delay(50.milliseconds)
+        assertTrue(draft.changesMade.awaitOnce(), "the save hasn't finished")
+        draft.valueSet(draft.awaitOnce().copy(string = "abc"))
+
+        assertEquals("ab", publish.await().string)
+        assertEquals("abc", draft.awaitOnce().string)
+        assertTrue(draft.changesMade.awaitOnce())
+
+        draft.publish()
+        assertEquals("abc", mock.data[row._id]?.string)
+        assertFalse(draft.changesMade.awaitOnce())
+    }
+
+    @Test fun typingBackToTheOldTextDuringASaveIsKept() = runTest2 {
+        val row = LargeTestModel(string = "a")
+        val (mock, cache) = backgroundScope.fixture(row)
+        val draft = Constant(cache.ref(row._id)).draftOrThrow()
+        backgroundScope.reactive { draft() }
+        delay(1.seconds)
+
+        draft.valueSet(row.copy(string = "ab"))
+        val publish = async { draft.publish() }
+        delay(50.milliseconds)
+        draft.valueSet(row)
+        publish.await()
+
+        assertEquals("a", draft.awaitOnce().string)
+        draft.publish()
+        assertEquals("a", mock.data[row._id]?.string)
+    }
+
+    @Test fun aFailedSaveKeepsWhatWasTypedBeforeAndDuringIt() = runTest2 {
+        val row = LargeTestModel(string = "a", int = 1)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val draft = Constant(cache.ref(row._id)).draftOrThrow()
+        backgroundScope.reactive { draft() }
+        delay(1.seconds)
+
+        draft.valueSet(row.copy(string = "ab"))
+        mock.fails = true
+        val publish = async { runCatching { draft.publish() } }
+        delay(50.milliseconds)
+        draft.valueSet(draft.awaitOnce().copy(int = 2))
+        assertTrue(publish.await().isFailure)
+        assertEquals(row.copy(string = "ab", int = 2), draft.awaitOnce())
+        assertTrue(draft.changesMade.awaitOnce())
+
+        mock.fails = false
+        draft.publish()
+        assertEquals(row.copy(string = "ab", int = 2), mock.data[row._id])
+    }
+
+    @Test fun textTypedWhileARecordIsCreatedIsKept() = runTest2 {
+        val row = LargeTestModel(string = "a")
+        val (mock, cache) = backgroundScope.fixture()
+        val draft = Constant(cache.ref(row._id)).draftOrElse { row }
+        backgroundScope.reactive { draft() }
+        delay(1.seconds)
+
+        val publish = async { draft.publish() }
+        delay(50.milliseconds)
+        draft.valueSet(row.copy(string = "ab"))
+        publish.await()
+
+        assertEquals("ab", draft.awaitOnce().string)
+        draft.publish()
+        assertEquals("ab", mock.data[row._id]?.string)
+    }
+
+    // Writes to one row
+
+    // Fetches in flight
+
+    // Paging
+
+    @Test fun editsStayWithTheRecordTheyWereMadeOn() = runTest2 {
+        val first = LargeTestModel(string = "first")
+        val second = LargeTestModel(string = "second")
+        val (_, cache) = backgroundScope.fixture(first, second)
+        val selected = Signal(cache.ref(first._id))
+        val draft = selected.draftOrThrow()
+        backgroundScope.reactive { draft() }
+        delay(1.seconds)
+
+        draft.valueSet(first.copy(string = "edited"))
+        selected.value = cache.ref(second._id)
+        delay(1.seconds)
+
+        assertEquals("second", draft.awaitOnce().string)
+    }
+}
