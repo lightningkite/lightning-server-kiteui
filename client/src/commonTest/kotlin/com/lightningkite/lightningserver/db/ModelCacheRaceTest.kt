@@ -643,6 +643,39 @@ class ModelCacheRaceTest {
         release()
     }
 
+    @Test fun aRowDeletedByAnotherWhileAWriteIsAnsweredStaysOut() = runTest2 {
+        val row = LargeTestModel(int = 1)
+        val (mock, cache) = backgroundScope.fixture(row)
+        val list = cache.query(Query(Condition.Always, byInt), RefreshPolicy.LIVE)
+        val release = list.addListener { }
+        delay(20.seconds)
+
+        launch { cache.modify(row._id, modification { it.int assign 2 }) }
+        delay(50.milliseconds)
+        mock.change(CollectionUpdates(remove = setOf(row._id)))
+        delay(1.seconds)
+
+        assertEquals(emptyList(), list.awaitOnce())
+        release()
+    }
+
+    @Test fun aSlowAnswerToABulkInsertDoesNotReplaceANewerRowFromTheSocket() = runTest2 {
+        val row = LargeTestModel(int = 1)
+        val (mock, cache) = backgroundScope.fixture()
+        val list = cache.query(Query(Condition.Always, byInt), RefreshPolicy.LIVE)
+        val release = list.addListener { }
+        delay(20.seconds)
+
+        launch { cache.bulkInsert(listOf(row)) }
+        delay(50.milliseconds)
+        val changedByAnother = row.copy(int = 3)
+        mock.change(CollectionUpdates(updates = setOf(changedByAnother)))
+        delay(1.seconds)
+
+        assertEquals(listOf(changedByAnother), list.awaitOnce())
+        release()
+    }
+
     @Test fun aRowAnotherAddsWhileABulkDeleteIsAnsweredIsShown() = runTest2 {
         val (mock, cache) = backgroundScope.fixture(LargeTestModel(int = 1))
         val list = cache.query(Query(Condition.Always, byInt), RefreshPolicy.LIVE)

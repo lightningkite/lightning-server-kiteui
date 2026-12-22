@@ -173,7 +173,7 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
     // =============================================================================
 
     override suspend fun insert(item: T): T =
-        inTurn(item._id, { item }, record = ::changed) { uncached.insert(item) }
+        inTurn(item._id, { item }, row = { it }) { uncached.insert(item) }
 
     override suspend fun bulkInsert(items: List<T>): List<T> = finishing {
         val request = InFlight<T, ID>()
@@ -181,36 +181,32 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         val ids = inserted.mapTo(HashSet()) { it._id }
         inFlight.forEach { it.written += ids }
         coverage.mutated(inserted, scope.now())
-        reread(if (request.invalidated) ids else ids intersect request.written)
+        reread(inserted.filter { request.mayBeNewerThan(it._id, it) }.mapTo(HashSet()) { it._id })
         inserted
     }
 
     override suspend fun upsert(id: ID, item: T): T =
-        inTurn(id, { item }, record = ::changed) { uncached.upsert(id, item) }
+        inTurn(id, { item }, row = { it }) { uncached.upsert(id, item) }
 
     override suspend fun replace(id: ID, item: T): T =
-        inTurn(id, { item }, record = ::changed) { uncached.replace(id, item) }
+        inTurn(id, { item }, row = { it }) { uncached.replace(id, item) }
 
     override suspend fun modify(id: ID, modification: Modification<T>): T =
-        inTurn(id, { it?.let(modification::invoke) }, record = ::changed) { uncached.modify(id, modification) }
+        inTurn(id, { it?.let(modification::invoke) }, row = { it }) { uncached.modify(id, modification) }
 
     /** Like [modify], for a [setting] that only assigns: it is sent even if the caller is cancelled while it waits its turn. */
     internal suspend fun assign(id: ID, setting: Modification<T>): T =
-        inTurn(id, { it?.let(setting::invoke) }, setting.affectsPaths(), ::changed) { uncached.modify(id, setting) }
+        inTurn(id, { it?.let(setting::invoke) }, setting.affectsPaths(), { it }) { uncached.modify(id, setting) }
 
     /** Makes the row [item], or deletes it for `null`. It is sent like [assign]. */
     internal suspend fun assignRow(id: ID, item: T?) {
         val wholeRow = listOf(emptyList<Field<*, *>>())
-        if (item == null) inTurn(id, { null }, wholeRow, { deletionRecorded(setOf(id)) }) { uncached.delete(id) }
-        else inTurn(id, { item }, wholeRow, ::changed) { uncached.upsert(id, item) }
+        if (item == null) inTurn(id, { null }, wholeRow, { null }) { uncached.delete(id) }
+        else inTurn(id, { item }, wholeRow, { it }) { uncached.upsert(id, item) }
     }
 
     override suspend fun delete(id: ID): Unit =
-        inTurn(id, { null }, record = { deletionRecorded(setOf(id)) }) { uncached.delete(id) }
-
-    private fun changed(item: T) {
-        coverage.mutated(listOf(item), scope.now())
-    }
+        inTurn(id, { null }, row = { null }) { uncached.delete(id) }
 
     /**
      * Runs [write] to its end though its caller is cancelled, which calls [onLeave]: stopping it wouldn't tell whether
@@ -249,7 +245,8 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
     internal fun expected(id: ID, held: T?): T? = writes[id].orEmpty().fold(held) { row, write -> write.change(row) }
 
     /**
-     * Runs [send] once every earlier write to the row [id] has finished, then has [record] store the answer.
+     * Runs [send] once every earlier write to the row [id] has finished, then records its answer. [row] is the row an answer
+     * holds, or `null` once deleted.
      *
      * Requests sent together can reach the server, and be answered, in any order, so an older edit could
      * otherwise replace a newer one.
@@ -258,24 +255,24 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         id: ID,
         change: (T?) -> T?,
         assigns: List<List<Field<*, *>>>? = null,
-        record: (R) -> Unit,
+        row: (R) -> T?,
         send: suspend () -> R,
     ): R {
-        val row = writes.getOrPut(id) { ArrayList() }
-        val write = Write(row.lastOrNull()?.finished, change, assigns)
-        row += write
+        val queue = writes.getOrPut(id) { ArrayList() }
+        val write = Write(queue.lastOrNull()?.finished, change, assigns)
+        queue += write
 
         val caller = currentCoroutineContext()
         var sent = false
-        return finishing(onLeave = { if (assigns == null && !sent) row.remove(write) }) {
+        return finishing(onLeave = { if (assigns == null && !sent) queue.remove(write) }) {
             try {
                 write.previous?.join()
                 // The page closed, or a bound control has a newer value.
-                val unwanted = !caller.isActive && (assigns == null || row.drop(row.indexOf(write) + 1).any { later ->
+                val unwanted = !caller.isActive && (assigns == null || queue.drop(queue.indexOf(write) + 1).any { later ->
                     assigns.all { path -> later.assigns.orEmpty().any { path.take(it.size) == it } }
                 })
                 if (unwanted) {
-                    row.remove(write)
+                    queue.remove(write)
                     throw CancellationException("No longer wanted")
                 }
                 sent = true
@@ -283,16 +280,16 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
                 val answer = try {
                     request.during(send)
                 } finally {
-                    row.remove(write)
+                    queue.remove(write)
                 }
                 inFlight.forEach { it.written += id }
-                record(answer)
-                val newerFromSocket = request.heard[id]?.let { it != answer } == true
-                if (request.invalidated || id in request.written || newerFromSocket) scope.launch { reread(setOf(id)) }
+                val written = row(answer)
+                if (written == null) deletionRecorded(setOf(id)) else coverage.mutated(listOf(written), scope.now())
+                if (request.mayBeNewerThan(id, written)) scope.launch { reread(setOf(id)) }
                 answer
             } finally {
                 // A dropped write gets here late, when later ones may already have a new list.
-                if (row.isEmpty() && writes[id] === row) writes.remove(id)
+                if (queue.isEmpty() && writes[id] === queue) writes.remove(id)
                 write.finished.complete()
             }
         }
@@ -456,6 +453,12 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
 
         /** The rows for which a write was answered. */
         val written = HashSet<ID>()
+
+        /** Whether what was learned about the row [id] may be newer than [answer], or than its deletion for `null`. */
+        fun mayBeNewerThan(id: ID, answer: T?): Boolean {
+            val heardOtherwise = if (answer == null) id in heard else id in left || heard[id].let { it != null && it != answer }
+            return invalidated || id in written || heardOtherwise
+        }
     }
 
     private val inFlight = HashSet<InFlight<T, ID>>()
