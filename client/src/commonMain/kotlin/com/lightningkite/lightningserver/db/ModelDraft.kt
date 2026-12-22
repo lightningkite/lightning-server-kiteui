@@ -76,15 +76,18 @@ internal class ModelDraft<T : HasId<ID>?, ID : Comparable<ID>>(
         val creating = if (ref.awaitOnce() == null) awaitOnce() else null
         val sending = editsTo(ref.id)?.unsent
         if (sending != null) hold(Edits(ref.id, sending, unsent = null))
-        try {
-            if (creating != null) ref.upsert(creating)
-            else if (sending != null) ref.modify(sending)
+        val saved = try {
+            when {
+                creating != null -> ref.upsert(creating)
+                sending != null -> ref.modify(sending)
+                else -> ref.awaitOnce() ?: notFound(ref)
+            }
         } catch (e: Throwable) {
             editsTo(ref.id)?.let { hold(it.copy(sending = null, unsent = Modification.Chain(listOfNotNull(it.sending, it.unsent)))) }
             throw e
         }
         editsTo(ref.id)?.let { hold(it.copy(sending = null)) }
-        live.awaitOnce()
+        saved
     }
 
     override fun cancel() {

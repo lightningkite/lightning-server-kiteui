@@ -10,7 +10,9 @@ import com.lightningkite.services.database.optics.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -30,6 +32,7 @@ class ModelCacheRaceTest {
         var answerDelay: Duration = 100.milliseconds
         var fails: Boolean = false
         val writes: MutableList<Modification<LargeTestModel>> = mutableListOf()
+        val queries: MutableList<Query<LargeTestModel>> = mutableListOf()
 
         private suspend fun <R> answering(action: suspend () -> R): R {
             val delay = answerDelay
@@ -41,7 +44,10 @@ class ModelCacheRaceTest {
             return answer as R
         }
 
-        override suspend fun query(input: Query<LargeTestModel>): List<LargeTestModel> = answering { super.query(input) }
+        override suspend fun query(input: Query<LargeTestModel>): List<LargeTestModel> {
+            queries += input
+            return answering { super.query(input) }
+        }
 
         override suspend fun modify(id: Uuid, input: Modification<LargeTestModel>): LargeTestModel {
             writes += input
@@ -156,6 +162,23 @@ class ModelCacheRaceTest {
     }
 
     // Writes to one row
+
+    @Test fun aSaveReturnsTheRecordItSaved() = runTest2 {
+        val a = LargeTestModel(string = "a")
+        val b = LargeTestModel(string = "b")
+        val (_, cache) = backgroundScope.fixture(a, b)
+        val ref = Signal(cache.ref(a._id))
+        val draft = ref.draftOrThrow()
+        backgroundScope.reactive { draft() }
+        delay(1.seconds)
+
+        draft.valueSet(a.copy(string = "a2"))
+        val publish = async { draft.publish() }
+        delay(50.milliseconds)
+        ref.value = cache.ref(b._id)
+
+        assertEquals(a.copy(string = "a2"), publish.await())
+    }
 
     @Test fun aSlowAnswerToAnOlderWriteDoesNotReplaceANewerOne() = runTest2 {
         val row = LargeTestModel(string = "a")
