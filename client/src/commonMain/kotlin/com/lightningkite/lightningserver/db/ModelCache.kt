@@ -17,6 +17,7 @@ import com.lightningkite.reactive.extensions.use
 import com.lightningkite.reactive.lensing.lens
 import com.lightningkite.reactive.lensing.lensListenable
 import kotlinx.coroutines.*
+import kotlin.coroutines.ContinuationInterceptor
 import kotlin.time.Instant
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -216,7 +217,9 @@ public class ModelCache<T : HasId<ID>, ID : Comparable<ID>>(
         val answer = CompletableDeferred<R>()
         var left = false
         // Not NonCancellable: a closed page would keep running until the answer came.
-        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        // The rest of the caller's context still applies to the request, such as suppressConnectivityIssues.
+        val callerContext = currentCoroutineContext().minusKey(Job).minusKey(ContinuationInterceptor)
+        scope.launch(callerContext, start = CoroutineStart.UNDISPATCHED) {
             try {
                 answer.complete(write())
             } catch (e: Throwable) {

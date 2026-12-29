@@ -1,6 +1,9 @@
 package com.lightningkite.lightningserver.db
 
 import com.lightningkite.kiteui.ConnectionException
+import com.lightningkite.kiteui.ConnectivityGate
+import com.lightningkite.kiteui.runRequest
+import com.lightningkite.kiteui.suppressConnectivityIssues
 import com.lightningkite.reactive.context.awaitOnce
 import com.lightningkite.reactive.context.reactive
 import com.lightningkite.reactive.core.Constant
@@ -13,10 +16,12 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -441,6 +446,23 @@ class ModelCacheRaceTest {
         assertEquals("b", mock.data[row._id]?.string)
         assertEquals("b", ref.awaitOnce()?.string)
         release()
+    }
+
+    @Test fun aWriteThatSuppressesConnectivityIssuesFailsAtOnceWhenOffline() = runTest2 {
+        val gate = ConnectivityGate(scope = { backgroundScope })
+        val offline = object : ClientModelRestEndpointsPlusUpdatesWebSocketMock<LargeTestModel, Uuid>(backgroundScope) {
+            override suspend fun modify(id: Uuid, input: Modification<LargeTestModel>): LargeTestModel {
+                gate.runRequest("modify") { throw ConnectionException("offline") }
+                error("unreachable")
+            }
+        }
+        val cache = ModelCache(offline, LargeTestModel.serializer(), scope = backgroundScope)
+
+        assertFailsWith<ConnectionException> {
+            withTimeout(1.seconds) {
+                suppressConnectivityIssues { cache.modify(Uuid.random(), modification { it.int assign 2 }) }
+            }
+        }
     }
 
     @Test fun aWriteWaitsForAnEarlierOneThatWasCancelledOnItsWay() = runTest2 {
