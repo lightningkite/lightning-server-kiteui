@@ -149,16 +149,12 @@ class AppThemeTest {
      */
     @Test
     fun testImportantSemantic() {
-        val theme = lk()
-        val background = Color.fromHex(0x08181D)
-        val card = Color.fromHex(0x133C4A)
-
-        // Apply ImportantSemantic to base theme
-        val importantTheme = theme[ImportantSemantic].theme
-
-        // Important should use card background on base theme
-        assertEquals(card, importantTheme.background, "Important should have card background")
-        assertEquals(Color.white, importantTheme.foreground, "Important foreground should be white")
+        // The same on every environment, so that a primary button never looks like a danger button on production.
+        for (theme in listOf(lk(), lk(accentFor("https://example.com")))) {
+            val importantTheme = theme[ImportantSemantic].theme
+            assertEquals(Color.white, importantTheme.background)
+            assertEquals(theme.background, importantTheme.foreground)
+        }
     }
 
     /**
@@ -242,11 +238,7 @@ class AppThemeTest {
         val cardImportantTheme = theme[CardSemantic][ImportantSemantic].theme
         assertNotNull(cardImportantTheme, "Nested semantics should work")
 
-        // The background should be lightened since card is not the base background
-        val background = Color.fromHex(0x08181D)
-        val card = Color.fromHex(0x133C4A)
-        val expected = Color.interpolate(background, card, 0.25f).lighten(0.05f)
-        assertEquals(expected, cardImportantTheme.background, "Nested semantic should lighten card background")
+        assertEquals(theme[ImportantSemantic].theme.background, cardImportantTheme.background, "A primary button looks the same on a card")
     }
 
     /**

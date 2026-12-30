@@ -346,15 +346,17 @@ enum class ArticleSection {
 @AdminTitleFields(["businessName"])
 data class BusinessSettings(
     override val _id: Uuid = Uuid.random(),
-    @MaxLength(80) val businessName: String = "",
+    @Group("names") @MaxLength(80) val businessName: String = "",
     @Description("As registered, for invoices and tax forms.")
-    @MaxLength(120) val legalName: String = "",
-    val phone: PhoneNumber? = null,
-    val email: EmailAddress? = null,
-    val address: Address = Address(),
-    val logo: ServerFile? = null,
-    @Description("A hex colour such as #2E7D32, used on invoices and emails.")
+    @Group("names") @MaxLength(120) val legalName: String = "",
+
+    @Group("branding") val logo: ServerFile? = null,
+    @Group("branding") @Description("A hex colour such as #2E7D32, used on invoices and emails.")
     @ExpectedPattern("#[0-9a-fA-F]{6}") val brandColor: String = "#2E7D32",
+
+    @Group("contact") val phone: PhoneNumber? = null,
+    @Group("contact") val email: EmailAddress? = null,
+    val address: Address = Address(),
     @Serializable(with = TimeZoneSerializer::class) val timeZone: TimeZone = TimeZone.of("America/New_York"),
     val weekStartsOn: DayOfWeek = DayOfWeek.SUNDAY,
     val dateFormat: DateStyle = DateStyle.MonthDayYear,

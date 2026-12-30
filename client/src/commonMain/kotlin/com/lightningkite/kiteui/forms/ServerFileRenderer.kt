@@ -5,6 +5,7 @@ import com.lightningkite.kiteui.FileReference
 import com.lightningkite.kiteui.models.Icon
 import com.lightningkite.kiteui.models.ImageLocal
 import com.lightningkite.kiteui.models.ImageRemote
+import com.lightningkite.kiteui.models.px
 import com.lightningkite.kiteui.models.rem
 import com.lightningkite.kiteui.navigation.Page
 import com.lightningkite.kiteui.requestFile
@@ -60,7 +61,7 @@ internal object FileLinkViewRenderer : ViewRenderer<ServerFile> {
                 ::shown { value().url() == null }
                 content = "No file"
             }
-            externalLink {
+            unpadded.externalLink {
                 newTab = true
                 ::shown { value().url() != null }
                 ::to { value().url() ?: "" }
@@ -88,23 +89,25 @@ internal object UploadEditRenderer : EditRenderer<ServerFile?> {
     override val id = RendererId("upload")
     override val name = "Upload"
     override val intent = "Shows the file with a preview, and uploads a new one."
-    override fun width(context: RenderContext<ServerFile?>, module: FormModule): Dimension = 12.rem
+    override fun width(context: RenderContext<ServerFile?>, module: FormModule): Dimension = 20.rem
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.edit(context: RenderContext<ServerFile?>, value: MutableValidated<ServerFile?>) {
-        fieldTheme.row {
+        // The parts are padded rather than the row, and the preview is a line high, to be as tall as a text field.
+        fieldTheme.unpadded.row {
+            gap = 0.px
             val localFile = Signal<FileReference?>(null)
-            centered.expanding.text {
+            centered.expanding.padded.text {
                 ::shown { value().url() == null }
                 content = "No file"
             }
-            expanding.externalLink {
+            expanding.padded.externalLink {
                 newTab = true
                 ::shown { value().url() != null }
                 ::to { value().url() }
                 row {
-                    sizeConstraints(width = 3.rem, height = 3.rem).card.unpadded.frame {
-                        centered.icon(Icon.download, "File")
+                    centered.sizeConstraints(width = 1.25.rem, height = 1.25.rem).card.unpadded.frame {
+                        centered.icon(Icon.download.resize(1.rem), "File")
                         image {
                             ::source { localFile()?.let(::ImageLocal) ?: value().url()?.let(::ImageRemote) }
                         }
@@ -118,7 +121,7 @@ internal object UploadEditRenderer : EditRenderer<ServerFile?> {
             }
             centered.button {
                 ::shown { module.fileUpload != null }
-                icon(Icon.upload, "Upload")
+                icon(Icon.upload.resize(1.rem), "Upload")
                 val rContext = this.context  // The button's element context, not the RenderContext parameter
                 onClick {
                     val fileUpload = module.fileUpload ?: return@onClick
@@ -130,7 +133,7 @@ internal object UploadEditRenderer : EditRenderer<ServerFile?> {
             }
             centered.button {
                 ::shown { context.serializer.descriptor.isNullable && value() != null }
-                icon(Icon.close, "Remove")
+                icon(Icon.close.resize(1.rem), "Remove")
                 onClick {
                     localFile.set(null)
                     value set null

@@ -140,7 +140,7 @@ fun ViewWriter.app(navigator: PageNavigator) {
         val compactBreakpoint = 40.rem
 
         val nav = Nav(this,
-            appLogo = ImageRemote("/icon.svg"),
+            appLogo = Resources.icon,
             appName = APP_NAME,
             showNav = { true },
             menuItems = { collectionMenuItems() },
@@ -182,36 +182,40 @@ fun ViewWriter.app(navigator: PageNavigator) {
  * permissions. Reactive: it rebuilds when either changes.
  */
 private fun ReactiveContext.collectionMenuItems(): List<Nav.Item> {
-    val permissions = loadedPermissions()
+    val groups = readableCollections().mapValues { (_, collections) ->
+        collections.map { (key, model) -> Nav.Link(title = model.navTitle, icon = Icon.list) { CollectionAdminPage(key) } }
+    }
     return buildList {
         add(Nav.Link(title = "Home", icon = Icon.home) { HomePage() })
-
-        // A link to each collection unless the user is known not to read it (a link grants nothing; the server decides),
-        // grouped by @Group and sorted alphabetically.
-        val groups = adminServer().models.entries
-            .filter { permissions[it.key]?.getOrNull()?.read != Condition.Never }
-            .groupBy {
-                it.value.serializer.serializableAnnotations
-                    .find { it.fqn == "com.lightningkite.services.data.Group" }
-                    ?.values
-                    ?.get("name")
-                    ?.let { it as? SerializableAnnotationValue.StringValue }
-                    ?.value
-                    ?: "Other"
-            }
-            .entries.sortedBy { it.key }
-            .map { (group, models) ->
-                group to models
-                    .map { (key, model) -> Nav.Link(title = model.navTitle, icon = Icon.list) { CollectionAdminPage(key) } }
-                    .sortedBy { it.title }
-            }
         addAll(
-            groups.singleOrNull()?.second
+            groups.values.singleOrNull()
                 ?: groups.map { (group, links) -> Nav.Group(title = group, icon = Icon.menu, children = links) }
         )
-
         add(Nav.Link(title = "Endpoints", icon = Icon.menu) { EndpointsPage() })
     }
+}
+
+/**
+ * Every collection by its key, unless the user is known not to read it (a link grants nothing; the server decides),
+ * grouped by @Group and sorted alphabetically.
+ */
+internal fun ReactiveContext.readableCollections(): Map<String, List<Pair<String, ExternalLightningServer.ModelInfo<*, *>>>> {
+    val permissions = loadedPermissions()
+    return adminServer().models.entries
+        .filter { permissions[it.key]?.getOrNull()?.read != Condition.Never }
+        .sortedBy { it.value.navTitle }
+        .map { it.key to it.value }
+        .groupBy { (_, model) ->
+            model.serializer.serializableAnnotations
+                .find { it.fqn == "com.lightningkite.services.data.Group" }
+                ?.values
+                ?.get("name")
+                ?.let { it as? SerializableAnnotationValue.StringValue }
+                ?.value
+                ?: "Other"
+        }
+        .entries.sortedBy { it.key }
+        .associate { it.key to it.value }
 }
 
 /**

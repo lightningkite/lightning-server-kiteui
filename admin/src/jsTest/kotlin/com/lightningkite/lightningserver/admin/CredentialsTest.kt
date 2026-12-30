@@ -86,7 +86,6 @@ class CredentialsTest {
         assertFalse(settings.showHiddenFields)
         assertFalse(settings.editAllFields)
         assertFalse(settings.developerRenderers)
-        assertFalse(settings.showEndpoints)
         assertNull(settings.unlockDestructiveActions)
         assertTrue(settings.liveData)
     }
@@ -98,14 +97,12 @@ class CredentialsTest {
             showHiddenFields = true,
             editAllFields = true,
             developerRenderers = true,
-            showEndpoints = true,
             unlockDestructiveActions = now,
             liveData = false
         )
         assertTrue(settings.showHiddenFields)
         assertTrue(settings.editAllFields)
         assertTrue(settings.developerRenderers)
-        assertTrue(settings.showEndpoints)
         assertEquals(now, settings.unlockDestructiveActions)
         assertFalse(settings.liveData)
     }
@@ -186,7 +183,6 @@ class CredentialsTest {
             editAllFields = true,
             developerRenderers = true,
             fieldsInDeclaredOrder = true,
-            showEndpoints = true,
             unlockDestructiveActions = now,
             liveData = false
         )
@@ -194,7 +190,6 @@ class CredentialsTest {
         assertTrue(settings.editAllFields)
         assertTrue(settings.developerRenderers)
         assertTrue(settings.fieldsInDeclaredOrder)
-        assertTrue(settings.showEndpoints)
         assertEquals(now, settings.unlockDestructiveActions)
         assertFalse(settings.liveData)
     }

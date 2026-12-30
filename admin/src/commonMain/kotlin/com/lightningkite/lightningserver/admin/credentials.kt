@@ -76,13 +76,17 @@ data class AdminSettings(
     val fieldsInDeclaredOrder: Boolean = false,
     /** A record's related records are listed on its page when there are at most this many; 0 shows only links. */
     val inlineRelatedUpTo: Int = 10,
-    val showEndpoints: Boolean = false,
     val unlockDestructiveActions: Instant? = null,
     val liveData: Boolean = true,
     /** On a wide window, a list opens the selected record beside it instead of in its place. */
     val sideBySide: Boolean = true,
     /** How each list, section and field was last chosen to be shown: the form module's [FormModule.remembered]. */
     val rendererChoices: Map<ChoiceKey, RendererId> = emptyMap(),
+    /**
+     * The columns last chosen for each table of related records, by the related collection and its referencing field, as
+     * [CollectionAdminPage.columnsString] holds them.
+     */
+    val relatedColumns: Map<String, String> = emptyMap(),
 )
 
 val adminSettings = PersistentProperty("adminSettings", AdminSettings())

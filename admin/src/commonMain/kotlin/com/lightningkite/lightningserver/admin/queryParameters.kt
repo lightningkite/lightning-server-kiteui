@@ -22,7 +22,7 @@ import kotlinx.serialization.KSerializer
  * @param default Lambda returning the default value when the string is null or parsing fails
  * @return A MutableReactiveValue that reads/writes JSON strings to/from this signal
  */
-fun <T> Signal<String?>.lensJson(
+fun <T> MutableReactiveValue<String?>.lensJson(
     serializer: KSerializer<T>,
     default: () -> T
 ): MutableReactiveValue<T> = lens(

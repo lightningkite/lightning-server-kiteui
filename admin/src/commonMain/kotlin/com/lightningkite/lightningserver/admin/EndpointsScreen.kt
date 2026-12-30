@@ -17,7 +17,7 @@
 //
 // 4. MISSING KDOC: No documentation explaining the page purpose or usage.
 //
-// 5. VISIBILITY: This page may need to be gated by adminSettings().showEndpoints
+// 5. VISIBILITY: This page is always in the navigation
 //    for consistency with the app navigation.
 //
 // 6. LOADING STATE: No indicator while serverSchema() is loading.

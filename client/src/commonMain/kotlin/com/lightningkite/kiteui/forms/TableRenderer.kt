@@ -12,6 +12,7 @@ import com.lightningkite.kiteui.views.direct.*
 import com.lightningkite.kiteui.views.l2.TableColumn
 import com.lightningkite.kiteui.views.l2.TableRowContainer
 import com.lightningkite.kiteui.views.l2.tableWindowed
+import com.lightningkite.kiteui.reactive.AppState
 import com.lightningkite.kiteui.views.direct.icon
 import com.lightningkite.kiteui.views.fieldTheme
 import com.lightningkite.reactive.context.invoke
@@ -179,36 +180,24 @@ public fun <T> ColumnInfo<T>.tableColumn(module: FormModule, enclosing: List<Enc
     )
 }
 
+private val STACKED_BELOW = 40.rem
+
 /**
- * A windowed table of [items], one column per entry of [columns], which the viewer can reorder by dragging headers,
- * remove and add to, and, with [FormModule.offerDeveloperRenderers], draw by another renderer.
+ * The table columns for [columns], whose headers let the viewer change it: reorder by dragging, remove, add from the
+ * fields of [innerSerializer] (a data class), and, with [FormModule.offerDeveloperRenderers], draw by another renderer.
+ * For a table stacking below the usual 40rem; stacked, a row is headed by its title.
  *
- * @param items The list to show.  When it is a [LimitReactiveList], its limit is raised as the viewer scrolls.
- * @param linkTo Makes each row a link.
- * @param action Makes each row a button, used when [linkTo] is null.
  * @param extraColumns Computed columns, shown after [columns] and not editable by the viewer.
- * @param rowTheme An extra theme for a row, such as [com.lightningkite.kiteui.models.SelectedSemantic] for the selected one.
  * @param enclosing What the table is drawn inside, when a renderer draws it, so its cells are drawn inside that too.
  */
 @Suppress("UNCHECKED_CAST")
 @ExperimentalKiteUi
-public fun <T> ElementWriter.CanAddTheme.renderTable(
-    module: FormModule,
+public fun <T> FormModule.editableColumns(
     innerSerializer: KSerializer<T>,
-    items: Reactive<Reactive<List<T>>>,
     columns: MutableReactive<List<ColumnInfo<T>>>,
-    linkTo: ((T) -> () -> Page)? = null,
-    action: (suspend (T) -> Unit)? = null,
     extraColumns: List<TableColumn<T>> = emptyList(),
-    rowTheme: ReactiveContext.(T) -> ThemeDerivation = { ThemeDerivation.None },
     enclosing: List<Enclosure> = emptyList(),
-) {
-    val properties = innerSerializer.fields as? Array<Field<T, Any?>>
-    if (properties == null) {
-        text("Not a data class")
-        return
-    }
-
+): Reactive<List<TableColumn<T>>> {
     fun ElementWriter.CanAddTheme.headerControls(col: ColumnInfo<T>, name: ReactiveContext.() -> String) = row {
         val mimeType = "x-lskui/column"
         val colSer = ColumnInfo.serializer(innerSerializer)
@@ -237,24 +226,28 @@ public fun <T> ElementWriter.CanAddTheme.renderTable(
             ellipsis = true
             ::content { name() }
         }
-        centered.row {
-            gap = 0.px
-            val line = col.ctx.copy(enclosing = enclosing).notNull()
-            val options = module.options(line)
-            // Only the chevron: the column's name needs the room.
-            if (module.offersChoice(line, options)) centered.menuButton {
-                requireClick = true
-                centered.icon(Icon.chevronDown.resize(1.rem), "Show as")
-                val current = Constant(options.firstOrNull { it.id == col.rendererSelected } ?: options.first())
-                opensMenu {
-                    rendererChoices(options, current) { id ->
-                        columns set columns().map { if (it == col) it.copy(rendererSelected = id) else it }
+        // Only the chevron: the column's name needs the room.
+        centered.menuButton {
+            requireClick = true
+            centered.icon(Icon.chevronDown.resize(1.rem), "Column options")
+            opensMenu {
+                col {
+                    val line = col.ctx.copy(enclosing = enclosing).notNull()
+                    val options = options(line)
+                    if (offersChoice(line, options)) {
+                        val current = Constant(options.firstOrNull { it.id == col.rendererSelected } ?: options.first())
+                        rendererChoices(options, current) { id ->
+                            columns set columns().map { if (it == col) it.copy(rendererSelected = id) else it }
+                        }
+                    }
+                    button {
+                        row {
+                            centered.icon(Icon.close.resize(1.rem), "Remove")
+                            centered.text("Remove column")
+                        }
+                        onClick { columns set (columns() - col) }
                     }
                 }
-            }
-            button {
-                centered.icon(Icon.close.copy(width = 1.rem, height = 1.rem), "Remove Column")
-                onClick { columns set (columns() - col) }
             }
         }
     }
@@ -274,7 +267,7 @@ public fun <T> ElementWriter.CanAddTheme.renderTable(
                         // A ceiling rather than a fixed height, so a short list doesn't leave a gap
                         // and a long one scrolls instead of running out of the dialog.
                         sizeConstraints(maxHeight = 30.rem, minWidth = 16.rem).scrolling.col {
-                            (properties as Array<Field<T, *>>)
+                            (innerSerializer.fields as Array<Field<T, *>>)
                                 .walkDataClassPathsLimitedRecursion(innerSerializer)
                                 .forEach { path ->
                                     val name = path.fields.joinToString(" - ") { it.displayName }
@@ -294,13 +287,50 @@ public fun <T> ElementWriter.CanAddTheme.renderTable(
         }
     }, render = {})
 
-    val tableColumns = remember {
-        columns().map { col ->
-            val plain = col.tableColumn(module, enclosing)
+    val titleFields = innerSerializer.defaultTitleFields().map { it.fields }
+    val stacked = remember { AppState.windowInfo().width <= STACKED_BELOW }
+    return remember {
+        val (titles, others) = columns().partition { stacked() && it.path.fields in titleFields }
+        // Stacked, a row is headed by its title, which needs no label.
+        titles.map { col ->
+            val plain = col.tableColumn(this@editableColumns, enclosing)
+            TableColumn<T>(name = { "" }, sizing = plain.sizing, render = { row -> themed(H4Semantic).frame { plain.render(this, row) } })
+        } + others.map { col ->
+            val plain = col.tableColumn(this@editableColumns, enclosing)
             TableColumn(name = plain.name, sizing = plain.sizing, header = { headerControls(col, plain.name) }, render = plain.render)
         } + extraColumns + addColumn
     }
+}
 
+/**
+ * A windowed table of [items], one column per entry of [columns], which the viewer can change; see [editableColumns].
+ *
+ * @param items The list to show.  When it is a [LimitReactiveList], its limit is raised as the viewer scrolls.
+ * @param linkTo Makes each row a link.
+ * @param action Makes each row a button, used when [linkTo] is null.
+ * @param extraColumns Computed columns, shown after [columns] and not editable by the viewer.
+ * @param rowTheme An extra theme for a row, such as [com.lightningkite.kiteui.models.SelectedSemantic] for the selected one.
+ * @param enclosing What the table is drawn inside, when a renderer draws it, so its cells are drawn inside that too.
+ */
+@Suppress("UNCHECKED_CAST")
+@ExperimentalKiteUi
+public fun <T> ElementWriter.CanAddTheme.renderTable(
+    module: FormModule,
+    innerSerializer: KSerializer<T>,
+    items: Reactive<Reactive<List<T>>>,
+    columns: MutableReactive<List<ColumnInfo<T>>>,
+    linkTo: ((T) -> () -> Page)? = null,
+    action: (suspend (T) -> Unit)? = null,
+    extraColumns: List<TableColumn<T>> = emptyList(),
+    rowTheme: ReactiveContext.(T) -> ThemeDerivation = { ThemeDerivation.None },
+    enclosing: List<Enclosure> = emptyList(),
+) {
+    if (innerSerializer.fields == null) {
+        text("Not a data class")
+        return
+    }
+
+    val tableColumns = module.editableColumns(innerSerializer, columns, extraColumns, enclosing)
     val rowContainer: TableRowContainer<T> = when {
         linkTo != null -> com.lightningkite.kiteui.views.l2.linkTo { linkTo(it)() }
         action != null -> { item -> button { onClick { action(item()) } } }
@@ -311,6 +341,7 @@ public fun <T> ElementWriter.CanAddTheme.renderTable(
         id = { (it as? HasId<*>)?._id ?: it },
         columns = tableColumns,
         rowTheme = rowTheme,
+        stackedBelow = STACKED_BELOW,
         rowContainer = rowContainer,
         onLastVisible = { index ->
             val list = items.state.raw as? LimitReactiveList<T>

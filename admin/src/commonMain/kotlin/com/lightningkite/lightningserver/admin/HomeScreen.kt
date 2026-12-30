@@ -41,6 +41,56 @@ class HomePage : Page {
                     text("Sign in from the Account menu at the top right to see this server's collections and status.")
                 }
                 pinnedViews()
+                collections()
+                shownWhen { adminAuthentication() != null }.card.col {
+                    h2("Server Status")
+                    val status = asyncReactive {
+                        val endpoint = adminServer().health ?: return@asyncReactive null
+                        val fetcher = adminServer().fetcher(adminAuthentication() ?: return@asyncReactive null)
+                        val health =
+                            fetcher(endpoint.path, LsHttpMethod.GET, Unit.serializer(), Unit, ServerHealth.serializer())
+                        health
+                    }
+                    subtext {
+                        ::content {
+                            val features = status()?.features?.values
+                            when {
+                                adminServer().health == null -> "This server doesn't report its health."
+                                features == null -> "Checking..."
+                                features.all { it.level == HealthStatus.Level.OK } -> "All ${features.size} checks OK"
+                                else -> "${features.count { it.level != HealthStatus.Level.OK }} of ${features.size} checks need attention"
+                            }
+                        }
+                    }
+                    row {
+                        expanding.card.text {
+                            ::content {
+                                "CPU: ${status()?.loadAverageCpu?.let { (it * 100).roundToInt() } ?: "-"}%"
+                            }
+                        }
+                        expanding.card.text {
+                            ::content {
+                                "Memory: ${status()?.memory?.usage?.let { (it * 100).roundToInt() } ?: "-"}%"
+                            }
+                        }
+                    }
+                    col {
+                        forEach(remember { status()?.features?.entries?.sortedBy { it.key } ?: listOf() }) {
+                            row {
+                                dynamicTheme {
+                                    when (it.value.level) {
+                                        HealthStatus.Level.OK -> CardSemantic
+                                        HealthStatus.Level.WARNING -> WarningSemantic
+                                        HealthStatus.Level.URGENT -> DangerSemantic
+                                        HealthStatus.Level.ERROR -> ErrorSemantic
+                                    }
+                                }
+                                expanding.text { ::content { it.key } }
+                                text { ::content { it.value.additionalMessage ?: it.value.level.name } }
+                            }
+                        }
+                    }
+                }
                 card.col {
                     h2("Settings")
                     settingRow(
@@ -97,64 +147,28 @@ class HomePage : Page {
                             )
                         }
                     }
-                    separator()
-                    subtext("Developer")
-                    settingRow(
-                        "Show Endpoints",
-                        { "Adds the API endpoint explorer to the navigation." },
-                        adminSettings.lens(get = { it.showEndpoints }, modify = { o, it -> o.copy(showEndpoints = it) })
-                    )
                 }
-                shownWhen { adminAuthentication() != null }.card.col {
-                    h2("Server Status")
-                    val status = asyncReactive {
-                        val endpoint = adminServer().health ?: return@asyncReactive null
-                        val fetcher = adminServer().fetcher(adminAuthentication() ?: return@asyncReactive null)
-                        val health =
-                            fetcher(endpoint.path, LsHttpMethod.GET, Unit.serializer(), Unit, ServerHealth.serializer())
-                        health
-                    }
-                    subtext {
-                        ::content {
-                            val features = status()?.features?.values
-                            when {
-                                adminServer().health == null -> "This server doesn't report its health."
-                                features == null -> "Checking..."
-                                features.all { it.level == HealthStatus.Level.OK } -> "All ${features.size} checks OK"
-                                else -> "${features.count { it.level != HealthStatus.Level.OK }} of ${features.size} checks need attention"
-                            }
-                        }
-                    }
-                    row {
-                        expanding.card.text {
-                            ::content {
-                                "CPU: ${status()?.loadAverageCpu?.let { (it * 100).roundToInt() } ?: "-"}%"
-                            }
-                        }
-                        expanding.card.text {
-                            ::content {
-                                "Memory: ${status()?.memory?.usage?.let { (it * 100).roundToInt() } ?: "-"}%"
-                            }
-                        }
-                    }
-                    col {
-                        forEach(remember { status()?.features?.entries?.sortedBy { it.key } ?: listOf() }) {
-                            row {
-                                dynamicTheme {
-                                    when (it.value.level) {
-                                        HealthStatus.Level.OK -> CardSemantic
-                                        HealthStatus.Level.WARNING -> WarningSemantic
-                                        HealthStatus.Level.URGENT -> DangerSemantic
-                                        HealthStatus.Level.ERROR -> ErrorSemantic
-                                    }
-                                }
-                                expanding.text { ::content { it.key } }
-                                text { ::content { it.value.additionalMessage ?: it.value.level.name } }
-                            }
-                        }
-                    }
-                }
+            }
+        }
+    }
 
+    private fun ViewWriter.collections() {
+        shownWhen { adminAuthentication() != null }.col {
+            h2("Collections")
+            col {
+                reactive {
+                    clearChildren()
+                    val groups = readableCollections()
+                    for ((group, collections) in groups) {
+                        if (groups.size > 1) h4(group)
+                        rowWrapping {
+                            for ((key, model) in collections) card.link {
+                                text(model.navTitle)
+                                to = { CollectionAdminPage(key) }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

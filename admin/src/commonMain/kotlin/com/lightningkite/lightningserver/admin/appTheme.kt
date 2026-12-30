@@ -35,6 +35,7 @@ package com.lightningkite.lightningserver.admin
 // - All tests passing
 
 import com.lightningkite.kiteui.models.*
+import com.lightningkite.kiteui.views.l2.TableHeaderSemantic
 import com.lightningkite.reactive.context.invoke
 import com.lightningkite.reactive.core.remember
 
@@ -205,10 +206,13 @@ fun lk(accent: Color = lkAccent): Theme {
                     foreground = foreground
                 )
             },
-            ImportantSemantic to {
+            // Not the accent, which says which environment this is: on production it is red, as Delete is.
+            ImportantSemantic to { it.withBack(background = foreground, foreground = background, iconOverride = background) },
+            TableHeaderSemantic to {
                 it.withBack(
-                    background = if(it.background == background) card else it.background.lighten(0.05f),
-                    foreground = foreground
+                    background = card,
+                    foreground = foreground,
+                    font = it.font.copy(allCaps = true, size = it.font.size * 0.8),
                 )
             },
             CriticalSemantic to {

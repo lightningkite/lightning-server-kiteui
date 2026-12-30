@@ -97,7 +97,8 @@ internal object ReferenceRenderer : ViewRenderer<Any?>, EditRenderer<Any?> {
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<Any?>, value: Reactive<Any?>) {
         val typeInfo = referencedType(context, module)
-        link {
+        // A link is padded by default, which would set it in from the fields around it.
+        unpadded.link {
             @Suppress("UNCHECKED_CAST")
             ::to { typeInfo.page(value() as Comparable<Comparable<*>>) }
             text {

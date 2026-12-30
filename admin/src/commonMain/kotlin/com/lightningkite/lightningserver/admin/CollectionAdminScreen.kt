@@ -50,16 +50,24 @@ private val advancedFilter = Signal(false)
 
 private val refreshIcon = Icon(1.5.rem, 1.5.rem, 0, -960, 960, 960, listOf("M480-160q-134 0-227-93t-93-227q0-134 93-227t227-93q69 0 132 28.5T720-690v-110h80v280H520v-80h168q-32-56-87.5-88T480-720q-100 0-170 70t-70 170q0 100 70 170t170 70q77 0 139-44t87-116h84q-28 106-114 173t-196 67Z"))
 
+/** Whether a page can show [collectionName]'s changes as they happen, over its update socket. */
+private fun ReactiveContext.offersLiveUpdates(collectionName: String): Boolean =
+    adminServer().useLiveData && adminServer().models[collectionName]?.hasUpdatesWs == true
+
 /**
  * Switches one page to live updates over the update socket (hidden when the collection has none),
  * and refreshes it on demand while it isn't live.
  */
 fun ViewWriter.liveControls(collectionName: String, live: Signal<Boolean>, mc: ModelCache<*, *>) {
-    shownWhen { adminServer().useLiveData && adminServer().models[collectionName]?.hasUpdatesWs == true }.button {
+    shownWhen { offersLiveUpdates(collectionName) }.button {
         dynamicTheme { if (live()) SelectedSemantic else null }
         icon(Icon.sync, "Live updates")
         onClick { live.value = !live.value }
     }
+    refreshButton(live, mc)
+}
+
+private fun ViewWriter.refreshButton(live: Signal<Boolean>, mc: ModelCache<*, *>) {
     shownWhen { !live() }.button {
         icon(refreshIcon, "Refresh")
         action = Action("Refresh", refreshIcon) { mc.invalidateAll() }
@@ -129,31 +137,53 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
     @QueryParameter("selected")
     val selectedId: Signal<String?> = Signal(null)
 
-    /** The record the side pane shows: [selectedId], once the one it showed may be left; see [guardSelection]. */
-    private val shownId = Signal<String?>(null)
+    /** Whether a new record is being filled in beside the list, in place of the selected one. */
+    @QueryParameter("new")
+    val creating: Signal<Boolean> = Signal(false)
 
-    /** The record page in the side pane, whose unsaved changes leaving this page asks about. */
-    private val opened = Signal<DetailAdminPage?>(null)
+    private sealed interface SidePane {
+        data class Record(val id: String) : SidePane
+        data object New : SidePane
+    }
+
+    /** What is beside the list, null for nothing: what the URL asks for, once what was there may be left; see [guardSidePane]. */
+    private val shownPane = Signal<SidePane?>(null)
+
+    /** The page in the side pane, whose unsaved changes leaving this page asks about. */
+    private val opened = Signal<CanBlockBack?>(null)
+
+    // [guardSidePane] sees each assignment as it's made, so the record is selected before the new one is left for it.
+    private fun requestPane(pane: SidePane?) = when (pane) {
+        SidePane.New -> creating.value = true
+        is SidePane.Record -> {
+            selectedId.value = pane.id
+            creating.value = false
+        }
+        null -> {
+            selectedId.value = null
+            creating.value = false
+        }
+    }
 
     override fun onNavigateAwayAttempt(): Boolean = opened.value?.onNavigateAwayAttempt() ?: true
 
     /**
-     * Follows [selectedId] however it changes (a row, Close, the URL, back and forward), but asks before discarding the
-     * shown record's unsaved changes; declined, [selectedId] goes back to the shown record.
+     * Follows [selectedId] and [creating] however they change (a row, Add, Close, the URL, back and forward), but asks
+     * before discarding unsaved changes in the side pane; declined, they go back to what is shown.
      */
-    private fun ElementWriter.CanAddTheme.guardSelection() {
+    private fun ElementWriter.CanAddTheme.guardSidePane() {
         reactive {
-            val wanted = selectedId()
-            val shown = shownId.value
+            val wanted = if (creating()) SidePane.New else selectedId()?.let { SidePane.Record(it) }
+            val shown = shownPane.value
             if (wanted == shown) return@reactive
             if (opened.value?.onNavigateAwayAttempt() != false) {
-                shownId.value = wanted
+                shownPane.value = wanted
                 return@reactive
             }
-            selectedId.value = shown
+            requestPane(shown)
             context.confirmDanger("Discard changes?", "Your changes to this record haven't been saved.", "Discard") {
-                shownId.value = wanted
-                selectedId.value = wanted
+                shownPane.value = wanted
+                requestPane(wanted)
             }
         }
     }
@@ -194,7 +224,7 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
     }
 
     override fun ElementWriter.CanAddTheme.render() {
-        guardSelection()
+        guardSidePane()
         col {
             reactive<Unit> {
                 clearChildren()
@@ -272,7 +302,12 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
         fun ViewWriter.render() {
             // A record being edited beside the list stays there when the window narrows, rather than losing the edit.
             val sideBySide = remember {
-                adminSettings().sideBySide && (AppState.windowInfo().width >= SIDE_BY_SIDE_FROM || opened()?.editing?.invoke() == true)
+                val editing = when (val page = opened()) {
+                    is DetailAdminPage -> page.editing()
+                    is NewItemAdminPage -> true
+                    else -> false
+                }
+                adminSettings().sideBySide && (AppState.windowInfo().width >= SIDE_BY_SIDE_FROM || editing)
             }
             expanding.swapView {
                 swapping(current = { sideBySide() }) { wide ->
@@ -282,15 +317,27 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
                             renderSummary()
                             renderTable(wide = true)
                         }
-                        weight(3f).swapView {
-                            swapping(current = { shownId() }) { id ->
-                                if (id == null) {
-                                    opened.value = null
-                                    centered.subtext("Select a ${mc.serializer.displayName.lowercase()} to see it here.")
-                                } else {
-                                    val page = DetailAdminPage(collectionName, id).also { it.closePane = { selectedId.value = null } }
-                                    opened.value = page
-                                    with(page) { render() }
+                        weight(3f).shownWhen { shownPane() != null }.swapView {
+                            swapping(current = { shownPane() }) { pane ->
+                                when (pane) {
+                                    null -> opened.value = null
+                                    is SidePane.Record -> {
+                                        val page = DetailAdminPage(collectionName, pane.id).also { it.closePane = { requestPane(null) } }
+                                        opened.value = page
+                                        with(page) { render() }
+                                    }
+                                    SidePane.New -> {
+                                        val page = NewItemAdminPage(collectionName).also {
+                                            it.conditionString.value = conditionString.value
+                                            it.leavePane = { createdId ->
+                                                // Cancelled, the record selected before, if any, is shown again.
+                                                if (createdId == null) creating.value = false
+                                                else requestPane(SidePane.Record(createdId))
+                                            }
+                                        }
+                                        opened.value = page
+                                        with(page) { render() }
+                                    }
                                 }
                             }
                         }
@@ -305,26 +352,25 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
         }
 
         private fun ViewWriter.renderToolbar(wide: Boolean) {
-            fun RowCollapsingToColumn.contents() {
+            rowCollapsingToColumn(50.rem) {
                 expanding.fieldTheme.textInput {
                     hint = "Search ${mc.serializer.displayName.pluralize().lowercase()}"
                     content bind textSearch
                 }
 
-                // Wraps so the last buttons stay reachable on a phone, where the saved view's name can be long.
-                rowWrapping {
+                row {
                     renderFilterButton()
                     renderSortButton()
-                    centered.row {
-                        gap = 0.25.rem
-                        val chosen = forms.chosen(page)
-                        centered.subtext { ::content { chosen().name } }
-                        with(forms) { centered.rendererMenu(page, forms.options(page)) }
-                    }
-                    liveControls(collectionName, live, mc)
+                    expanding.frame {}
+                    refreshButton(live, mc)
                     renderMoreMenu()
 
-                    shownWhen { permissionsOf(collectionName).create != Condition.Never }.link {
+                    val mayCreate = shownWhen { permissionsOf(collectionName).create != Condition.Never }
+                    if (wide) mayCreate.button {
+                        icon(Icon.add, "Add New")
+                        onClick { requestPane(SidePane.New) }
+                    }
+                    else mayCreate.link {
                         icon(Icon.add, "Add New")
                         to = {
                             NewItemAdminPage(collectionName).apply {
@@ -334,9 +380,6 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
                     }
                 }
             }
-            // Beside a record, the list is too narrow for the search and the buttons on one line.
-            if (wide) rowCollapsingToColumn(50.rem, SIDE_BY_SIDE_FROM) { contents() }
-            else rowCollapsingToColumn(50.rem) { contents() }
         }
 
         @Suppress("UNCHECKED_CAST")
@@ -378,13 +421,13 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
         private val views = remember { savedViews().filter { it.collection == collectionName } }
         private val shownViewName = remember { views().find { it.showsSameAs(shownView()) }?.name }
 
-        /** Built-in "is me" views and the saved views, then statistics and the bulk actions, then the user's permissions. */
+        /** Built-in "is me" views and the saved views, then how the list is shown and whether it is live, statistics and the bulk actions, then the user's permissions. */
         private fun ViewWriter.renderMoreMenu() {
             menuButton {
                 icon(Icon.moreVert, "More")
                 requireClick = true
                 opensMenu {
-                    col {
+                    scrolling.col {
                         subtext("Views")
                         // Known once the server says who is signed in; the list doesn't wait for it.
                         colOfExpensive(remember { forms.isMeFilters(mc.serializer) }) { (label, mine) ->
@@ -436,6 +479,19 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
                         }
                         menuItem(Icon.add, "Save current view…") { nameViewDialog(shownView(), renaming = null) }
                         separator()
+                        subtext("Show as")
+                        with(forms) { rendererChoices(page, forms.options(page)) }
+                        separator()
+                        shownWhen { offersLiveUpdates(collectionName) }.button {
+                            row {
+                                centered.icon(Icon.done.resize(1.rem), "On") { ::opacity { if (live()) 1.0 else 0.0 } }
+                                centered.text("Live updates")
+                            }
+                            onClick {
+                                live.value = !live.value
+                                closePopovers()
+                            }
+                        }
                         link {
                             row {
                                 centered.icon(statisticsIcon, "Statistics")
@@ -616,8 +672,8 @@ class CollectionAdminPage(val collectionName: String) : Page, CanBlockBack {
                             val id = idOf(row)
                             ;{ DetailAdminPage(collectionName, id) }
                         },
-                        action = if (!wide) null else { row -> selectedId.value = idOf(row) },
-                        rowTheme = { if (wide && idOf(it) == shownId()) SelectedSemantic else ThemeDerivation.None },
+                        action = if (!wide) null else { row -> requestPane(SidePane.Record(idOf(row))) },
+                        rowTheme = { if (wide && shownPane() == SidePane.Record(idOf(it))) SelectedSemantic else ThemeDerivation.None },
                     )
                     else scrolling.col {
                         val rows = remember { items()() }

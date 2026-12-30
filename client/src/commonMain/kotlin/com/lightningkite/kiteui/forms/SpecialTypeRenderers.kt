@@ -117,7 +117,7 @@ internal object EmailLinkViewRenderer : ViewRenderer<EmailAddress> {
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<EmailAddress>, value: Reactive<EmailAddress>) {
-        externalLink {
+        unpadded.externalLink {
             text {
                 ::content { value().raw }
                 wraps = false
@@ -149,7 +149,7 @@ internal object PhoneLinkRenderer : ViewRenderer<PhoneNumber>, EditRenderer<Phon
 
     context(module: FormModule)
     override fun ElementWriter.CanAddTheme.view(context: RenderContext<PhoneNumber>, value: Reactive<PhoneNumber>) {
-        externalLink {
+        unpadded.externalLink {
             text {
                 ::content { value().raw }
                 wraps = false

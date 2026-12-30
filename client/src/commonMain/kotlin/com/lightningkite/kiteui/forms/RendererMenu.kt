@@ -20,27 +20,32 @@ import com.lightningkite.reactive.core.remember
 /**
  * A small three-dot menu choosing which of [options] draws [context], remembered in [FormModule.remembered]; meant for
  * the end of the line that labels what it switches.  Each option shows
- * its name and intent; developer ones come last, marked.  It is shown only where a choice is offered: for a collection
- * or a card when there are two or more options, and for a single value only with [FormModule.offerDeveloperRenderers].
+ * its name and intent; developer ones come last, marked.  It is shown only where a choice is offered: for a collection,
+ * a card or a record's page when there are two or more options, and for a single value only with [FormModule.offerDeveloperRenderers].
  */
 context(module: FormModule)
 public fun ElementWriter.CanAddTheme.rendererMenu(context: RenderContext<*>, options: List<Renderer<*>>) {
     if (!module.offersChoice(context, options)) return
-    val key = module.choiceKey(context)
-    val current = remember { options.firstOrNull { it.id == module.remembered()[key] } ?: options.first() }
     // Small and unpadded, so drawn at the end of a label's line it stays on that line.
     themed(SubtextSemantic).unpadded.menuButton {
         requireClick = true
         preferredDirection = PopoverPreferredDirection.belowLeft
         icon(Icon.moreHoriz.resize(1.rem), "Show as")
-        opensMenu {
-            rendererChoices(options, current) { id -> module.remembered set (module.remembered.awaitOnce() + (key to id)) }
-        }
+        opensMenu { rendererChoices(context, options) }
     }
 }
 
+/** What [rendererMenu] opens, for a menu that offers other things too; nothing where [rendererMenu] would show nothing. */
+context(module: FormModule)
+public fun ElementWriter.CanAddTheme.rendererChoices(context: RenderContext<*>, options: List<Renderer<*>>) {
+    if (!module.offersChoice(context, options)) return
+    val key = module.choiceKey(context)
+    val current = remember { options.firstOrNull { it.id == module.remembered()[key] } ?: options.first() }
+    rendererChoices(options, current) { id -> module.remembered set (module.remembered.awaitOnce() + (key to id)) }
+}
+
 internal fun FormModule.offersChoice(context: RenderContext<*>, options: List<Renderer<*>>): Boolean =
-    options.size >= 2 && (offerDeveloperRenderers || context.place == Place.Page || context.place == Place.Section || context.place == Place.Card)
+    options.size >= 2 && (offerDeveloperRenderers || context.place in setOf(Place.Page, Place.Section, Place.Card, Place.Detail))
 
 /** Each of [options] by name over its intent, a tick on [current], developer ones marked; choosing one calls [choose]. */
 internal fun ElementWriter.CanAddTheme.rendererChoices(

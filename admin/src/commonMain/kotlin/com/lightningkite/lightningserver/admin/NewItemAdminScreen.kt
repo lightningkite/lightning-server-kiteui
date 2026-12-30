@@ -37,14 +37,23 @@ import com.lightningkite.reactive.extensions.flatten
 import com.lightningkite.services.database.optics.Field
 import com.lightningkite.services.database.default
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.serialization.KSerializer
 
 @Routable("collections/{collectionName}/new-item")
-class NewItemAdminPage(val collectionName: String) : Page {
+class NewItemAdminPage(val collectionName: String) : Page, CanBlockBack {
     override val title: Reactive<String> = remember { "New ${itemTypeTitle(collectionName)}" }
 
     @QueryParameter("condition")
     val conditionString: Signal<String?> = Signal(null)
+
+    /** Set when shown beside the list rather than as the page: leaves it, given the created record's ID, or null if cancelled. */
+    var leavePane: ((createdId: String?) -> Unit)? = null
+
+    /** Whether something was filled in that was neither created nor cancelled. */
+    private var hasUnsaved: () -> Boolean = { false }
+
+    override fun onNavigateAwayAttempt(): Boolean = !hasUnsaved()
 
     private val mcOrNull = remember { adminServer().models[collectionName]?.cache(adminAuthentication()) as? ModelCache<UnknownModel, UnknownId> }
     private val mc = remember { mcOrNull()!! }
@@ -81,6 +90,12 @@ class NewItemAdminPage(val collectionName: String) : Page {
                 }
             } ?: Condition.Always
         }
+        hasUnsaved = { false }
+        // Not a Draft, which the form module takes for a saved record, with its ID and restricted fields read-only.
+        launch {
+            val untouched = item.awaitOnce()
+            hasUnsaved = { item.state.getOrNull() != untouched }
+        }
         scrolling.col {
             sizeConstraints(maxWidth = FORM_MAX_WIDTH).card.col {
                 reactive {
@@ -92,7 +107,10 @@ class NewItemAdminPage(val collectionName: String) : Page {
                     atEnd.rowWrapping {
                         button {
                             text("Cancel")
-                            onClick { pageNavigator.replace(CollectionAdminPage(collectionName)) }
+                            onClick {
+                                hasUnsaved = { false }
+                                leavePane?.invoke(null) ?: pageNavigator.replace(CollectionAdminPage(collectionName))
+                            }
                         }
                         important.button {
                             text("Add ${mc.serializer.displayName}")
@@ -116,9 +134,10 @@ class NewItemAdminPage(val collectionName: String) : Page {
         }
         // add() throws on failure, which is shown to the user; insert()!! crashed.
         val created = mc.insert(item())
+        hasUnsaved = { false }
         context.toast("${mc.serializer.displayName} created")
         val id = UrlProperties.encodeToString(mc.serializer._id().serializer, created._id)
-        pageNavigator.replace(DetailAdminPage(collectionName, id))
+        leavePane?.invoke(id) ?: pageNavigator.replace(DetailAdminPage(collectionName, id))
     }
 }
 

@@ -18,7 +18,10 @@ import kotlinx.serialization.descriptors.StructureKind
 
 /** A field on [type] that points at another type, seen from that other side: the records of [type] pointing at one of it. */
 public class ReverseRelation<T : HasId<ID>, ID : Comparable<ID>>(
-    /** The field's @Reverse name if given, else derived from the field's name. */
+    /**
+     * The field's @Reverse name if given, else [type]'s plural name, after the field's name when [type] has several
+     * fields pointing at the same type and this one isn't named after it.
+     */
     public val name: String,
     public val type: TypeInfo<T, ID>,
     public val field: Optic<T, *>,
@@ -42,7 +45,8 @@ public fun FormModule.reverseRelations(typeName: String): List<ReverseRelation<*
 
 private fun <T : HasId<ID>, ID : Comparable<ID>> FormModule.relationsFrom(type: TypeInfo<T, ID>, typeName: String): List<ReverseRelation<T, ID>> {
     val ownTypeName = type.serializer.descriptor.serialName
-    return type.serializer.fields.orEmpty().mapNotNull { field ->
+    val models = type.serializer.displayName.pluralize()
+    val givenNames = type.serializer.fields.orEmpty().mapNotNull { field ->
         val annotations = field.serializableAnnotations + field.elementAnnotations()
         val reference = annotations.firstOrNull { it.fqn == Annotations.References || it.fqn == Annotations.MultipleReferences }
             ?: return@mapNotNull null
@@ -54,8 +58,7 @@ private fun <T : HasId<ID>, ID : Comparable<ID>> FormModule.relationsFrom(type: 
         }
         // A typed ID names its own type; on the record's own _id that is the record itself, not a relation.
         if (field.name == "_id" && targetName == ownTypeName) return@mapNotNull null
-        val target = typeInfo(targetName)
-        if (target == null) {
+        if (typeInfo(targetName) == null) {
             println("WARN: $where references $targetName, which is not a known type; it is not listed as a relation.")
             return@mapNotNull null
         }
@@ -64,10 +67,14 @@ private fun <T : HasId<ID>, ID : Comparable<ID>> FormModule.relationsFrom(type: 
             println("WARN: $where is a map, whose references can't be matched; it is not listed as a relation.")
             return@mapNotNull null
         }
-        val models = type.serializer.displayName.pluralize()
-        val name = annotations.stringValue(REVERSE_FQN, "name")
+        val givenName = annotations.stringValue(REVERSE_FQN, "name")
             ?: reference.values["reverseName"].let { it as? SerializableAnnotationValue.StringValue }?.value?.takeIf { it.isNotEmpty() }
-            ?: if (field.displayName == target.serializer.displayName) models else "${field.displayName} – $models"
+        field to givenName
+    }
+    val targetDisplayName = typeInfo(typeName)?.serializer?.displayName
+    return givenNames.map { (field, givenName) ->
+        val name = givenName
+            ?: if (givenNames.size == 1 || field.displayName == targetDisplayName) models else "${field.displayName} – $models"
         ReverseRelation(name, type, field)
     }
 }

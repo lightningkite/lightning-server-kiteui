@@ -48,6 +48,13 @@ data class RelPlayer(
     @References(RelNotAModel::class) val unknown: Uuid? = null,
 ) : HasId<Uuid>
 
+@Queryable
+data class RelTrophy(
+    override val _id: Uuid = Uuid.random(),
+    val wonBy: RelTeam.ID,
+    @References(RelPlayer::class) val presentedBy: Uuid? = null,
+) : HasId<Uuid>
+
 class ReverseRelationTest {
     private fun <T : HasId<ID>, ID : Comparable<ID>> info(serializer: KSerializer<T>) = TypeInfo(
         serializer,
@@ -81,6 +88,18 @@ class ReverseRelationTest {
                 "fanOf" to "Fan Of – Rel Players",
             ),
             module.reverseRelations(teamName).associate { it.field.fields.single().name to it.name },
+        )
+    }
+
+    @Test
+    fun theOnlyFieldPointingAtATypeIsNamedForItsModelAlone() {
+        val withTrophies = FormModule().apply { types = listOf(team, player, info(RelTrophy.serializer())) }
+        val fromTrophies = listOf(teamName, RelPlayer.serializer().descriptor.serialName)
+            .flatMap { withTrophies.reverseRelations(it) }
+            .filter { it.type.serializer.descriptor.serialName == RelTrophy.serializer().descriptor.serialName }
+        assertEquals(
+            mapOf("wonBy" to "Rel Trophies", "presentedBy" to "Rel Trophies"),
+            fromTrophies.associate { it.field.fields.single().name to it.name },
         )
     }
 

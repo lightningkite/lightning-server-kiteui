@@ -142,7 +142,7 @@ private suspend fun ViewWriter.openItemActionDialog(collectionName: String, item
  */
 @Suppress("UNCHECKED_CAST")
 private fun ViewWriter.itemActionDialog(collectionName: String, itemId: String, itemAction: ItemAction, server: ExternalLightningServer, forms: FormModule) = dialog { close ->
-    col {
+    scrolling.col {
         val submitAttempted = Signal(false)
         context.submitAttempted = submitAttempted
         h3(itemAction.title)

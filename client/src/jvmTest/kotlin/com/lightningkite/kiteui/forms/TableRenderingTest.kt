@@ -56,8 +56,9 @@ class TableRenderingTest {
     fun headersShowColumnNamesWithTheirControls() = uiTest(content = { table(racers) }) {
         val snapshot = snapshot("page")
         assertTrue(snapshot.indexOf("\"Name\"") in 0 until snapshot.indexOf("\"Club\""), snapshot)
-        // A remove button per column, then the add-column button.
-        assertEquals(3, buttons().size, snapshot)
+        // Removing is in the column menus, so the only button is the add-column one.
+        assertEquals(columns.value.size, findClickable("MenuButton").size, snapshot)
+        assertEquals(1, buttons().size, snapshot)
         assertFalse(snapshot.contains("No items"), snapshot)
     }
 
@@ -90,10 +91,26 @@ class TableRenderingTest {
 
     @Test
     fun removingAColumn() = uiTest(content = { table(racers) }) {
-        click(buttons()[1])
+        click(findClickable("MenuButton")[1].path)
+        click(findClickable("Remove column").first().path)
         waitFor(description = "the club column to be removed") { columns.value.map { it.path } == listOf(FieldsTestRacer.name) }
         waitFor(description = "the club header to disappear") { !snapshot("page").contains("\"Club\"") }
         assertTextVisible("Name", "page")
+    }
+
+    @Test
+    fun removingAColumnOfAPlainTable() = uiTest(content = {
+        col {
+            debugName = "page"
+            table(Constant(racers), module.editableColumns(FieldsTestRacer.serializer(), columns))
+        }
+    }) {
+        assertTextVisible("Striders", "page")
+        click(findClickable("MenuButton")[1].path)
+        click(findClickable("Remove column").first().path)
+        waitFor(description = "the club cells to disappear") { !snapshot("page").contains("Striders") }
+        assertEquals(listOf(FieldsTestRacer.name), columns.value.map { it.path })
+        assertTextVisible("Ann", "page")
     }
 
     @Test

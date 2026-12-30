@@ -70,7 +70,7 @@ public class CachingSdk(
 
         appendLine("open class Cached${data.info.interfaceName}(")
         appendLine("\tval uncached: ${data.info.interfaceName},")
-        appendLine("\tdefaultRefreshPolicy: RefreshPolicy = RefreshPolicy.maxAge(5.minutes),")
+        appendLine("\tprivate val defaultRefreshPolicy: RefreshPolicy = RefreshPolicy.maxAge(5.minutes),")
         appendLine(") {")
 
         fun SDK.Module.appendCaches(chain: List<SDK.Module>) {
@@ -85,7 +85,16 @@ public class CachingSdk(
                             ?: throw IllegalArgumentException("${info.interfaceName} inherits ClientModelRestEndpoints but does not have a type parameter serializer")
                     )
 
-                    appendLine("\topen val $typeName = ModelCache(uncached.${(chain + this).drop(1).joinToString(".") { it.info.valueName }}, ${interfaceInfo.typeParameters[0].kotlinSerializer()}, defaultRefreshPolicy = defaultRefreshPolicy)")
+                    val cacheType = "ModelCache<${interfaceInfo.typeParameters.joinToString { it.kotlinTypeString() }}>"
+
+                    // Do not simplify this to `= ModelCache(...)` or `by lazy { ModelCache(...) }`.  Both put the
+                    // cache's creation where the constructor reaches it (`lazy` through its lambda), and compilers keep
+                    // whatever a constructor reaches, so every app would ship the URLs and models of the whole API.
+                    // Here the constructor only sets a null, and a getter the app never calls is removed along with
+                    // its model.  The field is needed because a cache holds state: there must be only one.
+                    appendLine("\tprivate var _$typeName: $cacheType? = null")
+                    appendLine("\topen val $typeName: $cacheType")
+                    appendLine("\t\tget() = _$typeName ?: ModelCache(uncached.${(chain + this).drop(1).joinToString(".") { it.info.valueName }}, ${interfaceInfo.typeParameters[0].kotlinSerializer()}, defaultRefreshPolicy = defaultRefreshPolicy).also { _$typeName = it }")
                 }
 
             for (child in children) child.appendCaches(chain + this)

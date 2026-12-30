@@ -173,6 +173,12 @@ public class FormModule {
         viewRenderer(context.notNull()) as ViewRenderer<T>
     }
 
+    /** The renderer [form] edits [context] with, changing when [rendererMenu] chooses another. */
+    public fun <T> chosenEditor(context: RenderContext<T>): Reactive<EditRenderer<T>> = remember {
+        remembered()
+        editRenderer(context)
+    }
+
     /** The fields of a type that annotations don't hide, in [fieldOrder]. */
     public fun <T> defaultFields(serializer: KSerializer<T>): List<Field<T, *>> {
         val shown = (serializer.fields ?: error("${serializer.descriptor.serialName} has no fields"))
