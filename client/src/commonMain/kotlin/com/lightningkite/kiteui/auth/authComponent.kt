@@ -123,12 +123,8 @@ public open class AuthComponent(
      * Server validation result for the current set of proofs.
      * Automatically re-checks whenever proofs change.
      * Contains available next proof options, strength requirements, and ready-to-login status.
-     *
-     * These reactives aren't made in a view, so they name the main thread themselves.  rememberSuspending's default,
-     * Dispatchers.Unconfined, resumes after a server call on whichever thread answered it, racing the UI's own
-     * reactive calculations (seen as a ReactiveReentrancyException once the login code was accepted).
      */
-    public val authResult: Reactive<ProofsCheckResult<out Comparable<*>>?> = rememberSuspending(Dispatchers.Main.immediate) {
+    public val authResult: Reactive<ProofsCheckResult<out Comparable<*>>?> = rememberSuspending {
         subject.checkProofs(proofs().also { if (it.isEmpty()) return@rememberSuspending null })
     }
 
@@ -142,7 +138,7 @@ public open class AuthComponent(
      *
      * This list updates reactively as authentication progresses.
      */
-    public val proofOptions: Reactive<List<ProofComponent>> = rememberSuspending(Dispatchers.Main.immediate) {
+    public val proofOptions: Reactive<List<ProofComponent>> = rememberSuspending {
         val primaryIdentifier = primaryIdentifier()
         val result = authResult()
         // Track which proof methods have already been used
